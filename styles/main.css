@@ -11,7 +11,10 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
   background-color: #f4efe6;
+  color: #2c323b;
+  user-select: none;
 }
 
 #zone-jeu {
@@ -30,4 +33,516 @@ body {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+.masque {
+  display: none !important;
+}
+
+/* Menu principal en carrousel */
+.overlay-ecran {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background-color: #f4efe6;
+  background-image:
+    linear-gradient(to right, rgba(210, 200, 182, 0.45) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(210, 200, 182, 0.45) 1px, transparent 1px);
+  background-size: 36px 36px;
+  padding: 24px;
+}
+
+.entete-menu {
+  text-align: center;
+  margin-bottom: 28px;
+}
+
+.titre-jeu {
+  font-size: 2.3rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #363d47;
+}
+
+.sous-titre-jeu {
+  margin-top: 6px;
+  font-size: 1rem;
+  color: #6c737d;
+}
+
+.zone-carrousel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  width: 100%;
+  max-width: 1120px;
+}
+
+.btn-nav-carrousel {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: none;
+  background: #ffffff;
+  color: #363d47;
+  font-size: 1.8rem;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(54, 61, 71, 0.12);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.btn-nav-carrousel:hover {
+  transform: scale(1.07);
+  box-shadow: 0 8px 22px rgba(54, 61, 71, 0.18);
+}
+
+.piste-carrousel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  flex-wrap: nowrap;
+}
+
+.carte-ville {
+  width: 240px;
+  background: #ffffff;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 10px 26px rgba(54, 61, 71, 0.12);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 0.24s ease, opacity 0.24s ease, box-shadow 0.24s ease;
+  opacity: 0.72;
+  transform: scale(0.9);
+  cursor: pointer;
+}
+
+.carte-ville.active {
+  width: 280px;
+  opacity: 1;
+  transform: scale(1.04);
+  box-shadow: 0 18px 38px rgba(54, 61, 71, 0.2);
+  cursor: default;
+}
+
+.entete-carte-ville {
+  width: 100%;
+  padding: 16px 18px 12px;
+  color: #ffffff;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.nom-carte-ville {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.best-carte-ville {
+  font-size: 0.85rem;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.24);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.corps-carte-ville {
+  padding: 18px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  width: 100%;
+}
+
+.apercu-rond-ville {
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 0, 0, 0.08);
+  border: 4px solid #f4efe6;
+}
+
+.pastilles-themes {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+.pastille-theme {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.pastille-theme.selectionnee {
+  transform: scale(1.22);
+  outline: 2px solid #363d47;
+}
+
+.description-carte-ville {
+  font-size: 0.86rem;
+  line-height: 1.4;
+  color: #5c6470;
+  min-height: 3.6em;
+}
+
+.btn-jouer-carte {
+  width: 100%;
+  padding: 11px 18px;
+  border: none;
+  border-radius: 12px;
+  background: #363d47;
+  color: #ffffff;
+  font-size: 0.98rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.18s ease, transform 0.15s ease;
+}
+
+.btn-jouer-carte:hover {
+  background: #232830;
+  transform: translateY(-1px);
+}
+
+/* HUD en jeu */
+.hud-jeu {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.btn-hud-rond {
+  pointer-events: auto;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.92);
+  color: #363d47;
+  font-size: 1.35rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+  transition: transform 0.15s ease;
+}
+
+.btn-hud-rond:hover {
+  transform: scale(1.06);
+}
+
+.btn-haut-gauche {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+}
+
+.hud-haut-droite {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.epingle-score {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #363d47;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+}
+
+.icone-epingle {
+  color: #5bc0be;
+}
+
+.bloc-horloge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.92);
+  padding: 6px 14px;
+  border-radius: 999px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+}
+
+.texte-jour {
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #363d47;
+}
+
+.cadran-horloge {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2.5px solid #363d47;
+  position: relative;
+  background: #f4efe6;
+}
+
+.aiguille-horloge {
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  width: 2.5px;
+  height: 10px;
+  background: #363d47;
+  border-radius: 2px;
+  transform-origin: bottom center;
+  transform: translateX(-50%) rotate(0deg);
+}
+
+/* Dock d'outils circulaire en bas */
+.dock-outils {
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  padding: 10px 18px;
+  border-radius: 999px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+  pointer-events: auto;
+}
+
+.btn-dock {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: #f4efe6;
+  color: #363d47;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.btn-dock:hover {
+  transform: translateY(-2px);
+}
+
+.btn-dock.actif {
+  border-color: #363d47;
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgba(54, 61, 71, 0.18);
+}
+
+.btn-edition.edition-active {
+  background: #5bc0be;
+  color: #ffffff;
+  border-color: #3f9e9c;
+}
+
+.losange-route {
+  width: 24px;
+  height: 24px;
+  background: #2c323b;
+  color: #ffffff;
+  transform: rotate(45deg);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.losange-route > span {
+  transform: rotate(-45deg);
+}
+
+.libelle-dock {
+  font-size: 0.62rem;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+.icone-dock {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.badge-stock {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #363d47;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.info-passifs-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0 6px;
+  font-size: 0.75rem;
+  color: #5c6470;
+}
+
+/* Modales (Lundi & Game Over) */
+.overlay-modale {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgba(27, 34, 44, 0.45);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.boite-modale {
+  background: #ffffff;
+  border-radius: 24px;
+  padding: 28px 32px;
+  max-width: 540px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.22);
+}
+
+.titre-modale {
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: #363d47;
+}
+
+.texte-modale {
+  margin-top: 8px;
+  font-size: 0.95rem;
+  color: #6c737d;
+}
+
+.grille-offres-lundi {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+.carte-offre-lundi {
+  background: #f4efe6;
+  border: 2px solid transparent;
+  border-radius: 18px;
+  padding: 18px 14px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.carte-offre-lundi:hover {
+  transform: translateY(-3px);
+  border-color: #363d47;
+  background: #ffffff;
+}
+
+.titre-offre-lundi {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #363d47;
+}
+
+.desc-offre-lundi {
+  font-size: 0.82rem;
+  color: #5c6470;
+}
+
+.resume-scores {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+
+.carte-stat {
+  background: #f4efe6;
+  padding: 14px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.etiquette-stat {
+  font-size: 0.8rem;
+  color: #6c737d;
+}
+
+.valeur-stat {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: #363d47;
+}
+
+.actions-modale {
+  margin-top: 24px;
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+.btn-primaire,
+.btn-secondaire {
+  padding: 11px 22px;
+  border-radius: 12px;
+  border: none;
+  font-size: 0.98rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-primaire {
+  background: #363d47;
+  color: #ffffff;
+}
+
+.btn-secondaire {
+  background: #eae4d3;
+  color: #363d47;
 }

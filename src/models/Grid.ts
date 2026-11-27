@@ -15,6 +15,7 @@ import {
   ParametresMassif,
   ParametresRiviereSinus,
   TAILLE_GRILLE,
+  TypeBonusHebdomadaire,
   TypeCase,
 } from '../config';
 
@@ -124,6 +125,49 @@ export class Grille {
 
   public obtenirStockAutoroutes(): number {
     return this.stockAutoroutes;
+  }
+
+  public crediterRoutes(quantite: number): void {
+    if (quantite > 0) {
+      this.stockRoutes += quantite;
+    }
+  }
+
+  public crediterBonus(typeBonus: TypeBonusHebdomadaire, quantite: number): void {
+    if (quantite <= 0) {
+      return;
+    }
+    if (typeBonus === 'PONT') {
+      this.stockPonts += quantite;
+    } else if (typeBonus === 'TUNNEL') {
+      this.stockTunnels += quantite;
+    } else if (typeBonus === 'FEU_CIRCULATION') {
+      this.stockFeux += quantite;
+    } else if (typeBonus === 'ROND_POINT') {
+      this.stockRondsPoints += quantite;
+    } else if (typeBonus === 'AUTOROUTE') {
+      this.stockAutoroutes += quantite;
+    }
+  }
+
+  public trouverSortieLibreAdjacente(
+    x: number,
+    y: number,
+  ): CoordonneesGrille | null {
+    const directions: readonly CoordonneesGrille[] = [
+      { x: 1, y: 0 },
+      { x: -1, y: 0 },
+      { x: 0, y: 1 },
+      { x: 0, y: -1 },
+    ];
+    for (const dir of directions) {
+      const sx = x + dir.x;
+      const sy = y + dir.y;
+      if (this.estDansGrille(sx, sy) && this.obtenirCase(sx, sy) === CASE_VIDE) {
+        return { x: sx, y: sy };
+      }
+    }
+    return null;
   }
 
   public estDansGrille(x: number, y: number): boolean {

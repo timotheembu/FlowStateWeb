@@ -49,10 +49,11 @@ export class PixiRenderer {
   private readonly calqueAutoroutes: Container;
   private readonly graphiquesVoitures: Map<string, Graphics>;
   private readonly calqueVignettage: Graphics;
-  private readonly theme: ThemeVisuel;
-  private readonly grille: Grille;
+  private theme: ThemeVisuel;
+  private grille: Grille;
   private modeEdition: boolean;
   private zoomActuel: number;
+  private facteurZoomExpansion: number;
   private enCoursDeDeplacement: boolean;
   private dernierPointeurX: number;
   private dernierPointeurY: number;
@@ -76,6 +77,7 @@ export class PixiRenderer {
     this.theme = THEMES_VISUELS[themeId];
     this.modeEdition = CONFIG_CONTROLES.modeEditionInitial;
     this.zoomActuel = CONFIG_CAMERA.zoomInitial;
+    this.facteurZoomExpansion = 1;
     this.enCoursDeDeplacement = false;
     this.dernierPointeurX = 0;
     this.dernierPointeurY = 0;
@@ -107,6 +109,25 @@ export class PixiRenderer {
   public definirModeEdition(actif: boolean): void {
     this.modeEdition = actif;
     this.calqueGrille.visible = actif;
+  }
+
+  public changerCarteEtTheme(
+    nouvelleGrille: Grille,
+    nouveauThemeId: keyof typeof THEMES_VISUELS,
+  ): void {
+    this.grille = nouvelleGrille;
+    this.theme = THEMES_VISUELS[nouveauThemeId];
+    this.application.renderer.background.color = this.theme.fondExterieur;
+    this.graphiquesVoitures.clear();
+    this.calqueVoitures.removeChildren();
+    this.dessinerScene();
+    this.centrerCamera();
+    this.dessinerVignettage();
+  }
+
+  public definirFacteurZoomExpansion(facteur: number): void {
+    this.facteurZoomExpansion = facteur;
+    this.centrerCamera();
   }
 
   public convertirEcranVersGrille(
@@ -844,7 +865,9 @@ export class PixiRenderer {
     const echelleX = largeurEcran / largeurMonde;
     const echelleY = hauteurEcran / hauteurMonde;
     const zoomAdapte =
-      Math.min(echelleX, echelleY) * CONFIG_CAMERA.facteurCadrageInitial;
+      Math.min(echelleX, echelleY) *
+      CONFIG_CAMERA.facteurCadrageInitial *
+      this.facteurZoomExpansion;
 
     this.zoomActuel = this.bornerZoom(zoomAdapte);
     this.conteneurMonde.scale.set(this.zoomActuel);

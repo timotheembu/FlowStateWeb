@@ -11,14 +11,14 @@ import { PixiRenderer } from '../views/PixiRenderer';
 
 /**
  * Contrôleur des entrées clavier et souris :
- * basculement Mode Édition [E], sélection d'outils [1-4], tracé fluide,
+ * basculement Mode Édition [E], sélection d'outils [1-5], tracé fluide,
  * réorientation des sorties, gomme au clic droit et pose d'infrastructures.
  */
 export class InputHandler {
-  private readonly grille: Grille;
+  private grille: Grille;
   private readonly rendu: PixiRenderer;
-  private readonly maisons: readonly Maison[];
-  private readonly usines: readonly Usine[];
+  private maisons: readonly Maison[];
+  private usines: readonly Usine[];
   private readonly surChangementReseau: () => void;
 
   private modeEdition: boolean;
@@ -54,12 +54,40 @@ export class InputHandler {
     this.attacherEvenements();
   }
 
+  public definirContextePartie(
+    grille: Grille,
+    maisons: readonly Maison[],
+    usines: readonly Usine[],
+  ): void {
+    this.grille = grille;
+    this.maisons = maisons;
+    this.usines = usines;
+    this.modeEdition = CONFIG_CONTROLES.modeEditionInitial;
+    this.outilActif = 'ROUTE';
+    this.reinitialiserGestes();
+    this.rendu.definirModeEdition(this.modeEdition);
+  }
+
   public estModeEdition(): boolean {
     return this.modeEdition;
   }
 
+  public basculerModeEdition(): void {
+    this.modeEdition = !this.modeEdition;
+    this.reinitialiserGestes();
+    this.rendu.definirModeEdition(this.modeEdition);
+  }
+
   public obtenirOutilActif(): OutilEdition {
     return this.outilActif;
+  }
+
+  public definirOutilActif(outil: OutilEdition): void {
+    this.outilActif = outil;
+    if (!this.modeEdition) {
+      this.modeEdition = true;
+      this.rendu.definirModeEdition(true);
+    }
   }
 
   private attacherEvenements(): void {
@@ -67,20 +95,20 @@ export class InputHandler {
 
     window.addEventListener('keydown', (evenement: KeyboardEvent) => {
       if (evenement.code === CONFIG_CONTROLES.toucheModeEdition) {
-        this.modeEdition = !this.modeEdition;
-        this.reinitialiserGestes();
-        this.rendu.definirModeEdition(this.modeEdition);
+        this.basculerModeEdition();
         return;
       }
 
       if (evenement.code === CONFIG_CONTROLES.toucheOutilRoute) {
-        this.outilActif = 'ROUTE';
+        this.definirOutilActif('ROUTE');
       } else if (evenement.code === CONFIG_CONTROLES.toucheOutilFeu) {
-        this.outilActif = 'FEU_CIRCULATION';
+        this.definirOutilActif('FEU_CIRCULATION');
       } else if (evenement.code === CONFIG_CONTROLES.toucheOutilRondPoint) {
-        this.outilActif = 'ROND_POINT';
+        this.definirOutilActif('ROND_POINT');
       } else if (evenement.code === CONFIG_CONTROLES.toucheOutilAutoroute) {
-        this.outilActif = 'AUTOROUTE';
+        this.definirOutilActif('AUTOROUTE');
+      } else if (evenement.code === CONFIG_CONTROLES.toucheOutilGomme) {
+        this.definirOutilActif('GOMME');
       }
     });
 
@@ -101,7 +129,11 @@ export class InputHandler {
         return;
       }
 
-      if (evenement.button === CONFIG_CONTROLES.boutonSourisDroit) {
+      if (
+        evenement.button === CONFIG_CONTROLES.boutonSourisDroit ||
+        (evenement.button === CONFIG_CONTROLES.boutonSourisGauche &&
+          this.outilActif === 'GOMME')
+      ) {
         this.enTrainDeGommer = true;
         if (this.grille.supprimerRouteOuInfrastructure(cellule.x, cellule.y)) {
           this.surChangementReseau();

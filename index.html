@@ -8,6 +8,112 @@
   </head>
   <body>
     <main id="zone-jeu" aria-label="Carte du jeu"></main>
+
+    <!-- Menu principal en carrousel -->
+    <section id="ecran-menu" class="overlay-ecran" aria-label="Sélection de la carte">
+      <header class="entete-menu">
+        <h1 class="titre-jeu">MINI MOTORWAYS</h1>
+        <p class="sous-titre-jeu">Choisissez une métropole et reliez ses quartiers</p>
+      </header>
+
+      <div class="zone-carrousel">
+        <button id="btn-carrousel-prec" class="btn-nav-carrousel" type="button" aria-label="Carte précédente">
+          &#8249;
+        </button>
+        <div id="piste-carrousel" class="piste-carrousel"></div>
+        <button id="btn-carrousel-suiv" class="btn-nav-carrousel" type="button" aria-label="Carte suivante">
+          &#8250;
+        </button>
+      </div>
+    </section>
+
+    <!-- HUD minimaliste en jeu -->
+    <section id="hud-jeu" class="hud-jeu masque" aria-label="Interface de jeu">
+      <button id="btn-retour-menu" class="btn-hud-rond btn-haut-gauche" type="button" title="Retour au menu">
+        &#8592;
+      </button>
+
+      <div class="hud-haut-droite">
+        <div class="epingle-score" title="Trajets effectués">
+          <span class="icone-epingle">&#9679;</span>
+          <span id="valeur-score">0</span>
+        </div>
+        <div class="bloc-horloge">
+          <span id="texte-jour" class="texte-jour">LUN</span>
+          <div class="cadran-horloge">
+            <div id="aiguille-horloge" class="aiguille-horloge"></div>
+          </div>
+        </div>
+      </div>
+
+      <nav class="dock-outils" aria-label="Outils de construction">
+        <button id="btn-outil-route" class="btn-dock actif" data-outil="ROUTE" type="button" title="Route [1]">
+          <span class="losange-route"><span id="stock-routes">30</span></span>
+          <span class="libelle-dock">Route</span>
+        </button>
+
+        <button id="btn-outil-feu" class="btn-dock" data-outil="FEU_CIRCULATION" type="button" title="Feu tricolore [2]">
+          <span class="icone-dock">🚦</span>
+          <span id="stock-feux" class="badge-stock">0</span>
+        </button>
+
+        <button id="btn-outil-rond-point" class="btn-dock" data-outil="ROND_POINT" type="button" title="Rond-point [3]">
+          <span class="icone-dock">🔄</span>
+          <span id="stock-ronds-points" class="badge-stock">0</span>
+        </button>
+
+        <button id="btn-outil-autoroute" class="btn-dock" data-outil="AUTOROUTE" type="button" title="Autoroute [4]">
+          <span class="icone-dock">🛣️</span>
+          <span id="stock-autoroutes" class="badge-stock">0</span>
+        </button>
+
+        <div class="info-passifs-dock" title="Ponts et Tunnels automatiques">
+          <span class="pastille-passif">🌉 <strong id="stock-ponts">0</strong></span>
+          <span class="pastille-passif">⛰️ <strong id="stock-tunnels">0</strong></span>
+        </div>
+
+        <button id="btn-outil-gomme" class="btn-dock" data-outil="GOMME" type="button" title="Gomme [5 / Clic droit]">
+          <span class="icone-dock">✕</span>
+        </button>
+
+        <button id="btn-mode-edition" class="btn-dock btn-edition" type="button" title="Basculer Mode Édition [E]">
+          <span class="icone-dock">✎</span>
+          <span class="libelle-dock">[E]</span>
+        </button>
+      </nav>
+    </section>
+
+    <!-- Modale du choix hebdomadaire du lundi -->
+    <section id="modale-lundi" class="overlay-modale masque" aria-label="Choix hebdomadaire">
+      <div class="boite-modale">
+        <h2 class="titre-modale">Nouvelle Semaine</h2>
+        <p class="texte-modale">Choisissez votre dotation d'infrastructures pour la semaine :</p>
+        <div id="conteneur-offres-lundi" class="grille-offres-lundi"></div>
+      </div>
+    </section>
+
+    <!-- Modale de Game Over -->
+    <section id="modale-gameover" class="overlay-modale masque" aria-label="Fin de partie">
+      <div class="boite-modale">
+        <h2 class="titre-modale">Trafic Saturé</h2>
+        <p class="texte-modale">Une usine n'a pas pu être desservie à temps.</p>
+        <div class="resume-scores">
+          <div class="carte-stat">
+            <span class="etiquette-stat">Trajets livrés</span>
+            <strong id="score-final-gameover" class="valeur-stat">0</strong>
+          </div>
+          <div class="carte-stat">
+            <span class="etiquette-stat">Meilleur (Best)</span>
+            <strong id="meilleur-score-gameover" class="valeur-stat">0</strong>
+          </div>
+        </div>
+        <div class="actions-modale">
+          <button id="btn-rejouer" class="btn-primaire" type="button">Rejouer</button>
+          <button id="btn-gameover-menu" class="btn-secondaire" type="button">Menu</button>
+        </div>
+      </div>
+    </section>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

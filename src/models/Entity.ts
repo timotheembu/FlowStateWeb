@@ -29,6 +29,7 @@ export class Usine {
   private readonly placesParking: Array<Voiture | null>;
   private demandesEnAttente: number;
   private demandesAssignees: number;
+  private totalDemandesLivrees: number;
   private chronoDemande: number;
 
   constructor(
@@ -49,6 +50,7 @@ export class Usine {
     }
     this.demandesEnAttente = 0;
     this.demandesAssignees = 0;
+    this.totalDemandesLivrees = 0;
     this.chronoDemande =
       CONFIG_ENTITES.intervalleDemandeUsineSec -
       CONFIG_ENTITES.delaiPremiereDemandeSec;
@@ -60,6 +62,10 @@ export class Usine {
 
   public obtenirDemandesAssignees(): number {
     return this.demandesAssignees;
+  }
+
+  public obtenirTotalDemandesLivrees(): number {
+    return this.totalDemandesLivrees;
   }
 
   public aPlaceParkingLibre(): boolean {
@@ -137,6 +143,7 @@ export class Usine {
     if (this.demandesAssignees > 0) {
       this.demandesAssignees -= 1;
     }
+    this.totalDemandesLivrees += 1;
   }
 }
 

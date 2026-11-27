@@ -150,17 +150,44 @@ export interface ParametresMassif {
 export interface DefinitionCarte {
   readonly id: IdentifiantCarte;
   readonly nom: string;
+  readonly description: string;
+  readonly couleurEnteteCss: string;
   readonly themeParDefaut: IdentifiantTheme;
+  readonly variantesThemes: readonly [
+    IdentifiantTheme,
+    IdentifiantTheme,
+    IdentifiantTheme,
+  ];
   readonly rivieres: readonly ParametresRiviereSinus[];
   readonly bassins: readonly ParametresBassin[];
   readonly massifs: readonly ParametresMassif[];
 }
 
+export const ORDRE_CARTES_CARROUSEL: readonly IdentifiantCarte[] = [
+  'orleans',
+  'zurich',
+  'manila',
+  'rio_de_janeiro',
+];
+
+export const ORDRE_COULEURS_RESEAU: readonly CouleurReseau[] = [
+  'cyan',
+  'corail',
+  'jaune_pastel',
+  'vert_menthe',
+  'violet_doux',
+  'orange',
+];
+
 export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
   orleans: {
     id: 'orleans',
     nom: 'Orléans',
+    description:
+      'Franchissez la courbe majestueuse de la Loire pour relier les deux rives en pleine expansion.',
+    couleurEnteteCss: '#7EB3B1',
     themeParDefaut: 'creme_sauge',
+    variantesThemes: ['creme_sauge', 'mode_nuit', 'corail_lagon'],
     rivieres: [
       {
         axe: 'horizontal',
@@ -196,7 +223,11 @@ export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
   zurich: {
     id: 'zurich',
     nom: 'Zurich',
+    description:
+      'Naviguez entre les rives de la Limmat, le lac au sud et les contreforts alpins.',
+    couleurEnteteCss: '#8FA98F',
     themeParDefaut: 'creme_sauge',
+    variantesThemes: ['creme_sauge', 'mode_nuit', 'corail_lagon'],
     rivieres: [
       {
         axe: 'vertical',
@@ -239,7 +270,11 @@ export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
   manila: {
     id: 'manila',
     nom: 'Manila',
+    description:
+      'Organisez un réseau dense autour de la baie et du fleuve Pasig malgré les reliefs côtiers.',
+    couleurEnteteCss: '#E58876',
     themeParDefaut: 'corail_lagon',
+    variantesThemes: ['corail_lagon', 'mode_nuit', 'creme_sauge'],
     rivieres: [
       {
         axe: 'horizontal',
@@ -282,7 +317,11 @@ export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
   rio_de_janeiro: {
     id: 'rio_de_janeiro',
     nom: 'Rio de Janeiro',
+    description:
+      'Contournez les célèbres pains de sucre ou percez des tunnels face à la baie de Guanabara.',
+    couleurEnteteCss: '#64BEB9',
     themeParDefaut: 'corail_lagon',
+    variantesThemes: ['corail_lagon', 'mode_nuit', 'creme_sauge'],
     rivieres: [],
     bassins: [
       {
@@ -341,10 +380,11 @@ export type OutilEdition =
   | 'ROUTE'
   | 'FEU_CIRCULATION'
   | 'ROND_POINT'
-  | 'AUTOROUTE';
+  | 'AUTOROUTE'
+  | 'GOMME';
 
 export const TOUCHE_MODE_EDITION = 'KeyE';
-export const MODE_EDITION_INITIAL = true;
+export const MODE_EDITION_INITIAL = false;
 
 export const CONFIG_CONTROLES = {
   toucheModeEdition: TOUCHE_MODE_EDITION,
@@ -353,9 +393,106 @@ export const CONFIG_CONTROLES = {
   toucheOutilFeu: 'Digit2',
   toucheOutilRondPoint: 'Digit3',
   toucheOutilAutoroute: 'Digit4',
+  toucheOutilGomme: 'Digit5',
   boutonSourisGauche: 0,
   boutonSourisMilieu: 1,
   boutonSourisDroit: 2,
+} as const;
+
+export type TypeBonusHebdomadaire =
+  | 'PONT'
+  | 'TUNNEL'
+  | 'FEU_CIRCULATION'
+  | 'ROND_POINT'
+  | 'AUTOROUTE';
+
+export interface OffreHebdomadaire {
+  readonly id: string;
+  readonly titre: string;
+  readonly description: string;
+  readonly routesBonus: number;
+  readonly typeBonus: TypeBonusHebdomadaire;
+  readonly quantiteBonus: number;
+}
+
+export const CONFIG_PROGRESSION = {
+  intervalleSpawnInitialSec: 8.5,
+  facteurAccelerationSpawn: 0.94,
+  intervalleSpawnMinSec: 3.6,
+  probabiliteNouvelleUsine: 0.28,
+  nbMaxUsines: 8,
+  nbMaxMaisons: 28,
+  rayonSpawnInitialCases: 6,
+  pasExpansionRayonCases: 1.2,
+  rayonSpawnMaxCases: 14,
+  facteurZoomDebutPartie: 1.38,
+  facteurZoomFinExpansion: 1.0,
+  vitesseInterpolationZoomCamera: 2.5,
+  seuilCritiqueDemandesUsine: 6,
+  distanceMinEntreUsinesCases: 4,
+  distanceMinMaisonUsineCases: 3,
+  nbMaxTentativesPlacement: 80,
+  margeBordGrilleSpawn: 2,
+} as const;
+
+export const CONFIG_TEMPS_ET_RECOMPENSES = {
+  dureeJourneeSec: 6.5,
+  joursSemaine: ['LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM', 'DIM'] as const,
+  nbOffresParLundi: 2,
+  offresHebdomadaires: [
+    {
+      id: 'lot_pont',
+      titre: '1 Pont + 15 Routes',
+      description: 'Permet de franchir les rivières et bras de mer.',
+      routesBonus: 15,
+      typeBonus: 'PONT',
+      quantiteBonus: 1,
+    },
+    {
+      id: 'lot_tunnel',
+      titre: '1 Tunnel + 15 Routes',
+      description: 'Permet de traverser les massifs montagneux.',
+      routesBonus: 15,
+      typeBonus: 'TUNNEL',
+      quantiteBonus: 1,
+    },
+    {
+      id: 'lot_feu',
+      titre: '2 Feux + 20 Routes',
+      description: 'Régule les carrefours à fort trafic.',
+      routesBonus: 20,
+      typeBonus: 'FEU_CIRCULATION',
+      quantiteBonus: 2,
+    },
+    {
+      id: 'lot_rond_point',
+      titre: '1 Rond-point + 15 Routes',
+      description: 'Fluidifie les croisements sans arrêt.',
+      routesBonus: 15,
+      typeBonus: 'ROND_POINT',
+      quantiteBonus: 1,
+    },
+    {
+      id: 'lot_autoroute',
+      titre: '1 Autoroute + 10 Routes',
+      description: 'Liaison rapide point-à-point au-dessus de la ville.',
+      routesBonus: 10,
+      typeBonus: 'AUTOROUTE',
+      quantiteBonus: 1,
+    },
+  ] as readonly OffreHebdomadaire[],
+} as const;
+
+export const CONFIG_SAUVEGARDE = {
+  cleLocalStorage: 'mini_motorways_meilleurs_scores_v1',
+} as const;
+
+export const CONFIG_APERCU_CARTE = {
+  tailleCanvasApercuPx: 140,
+  decalageOmbreMontagnePx: 2,
+  degresTourComplet: 360,
+  hexPrefixeLongueur: 6,
+  baseHexadecimale: 16,
 } as const;
 
 export const CONFIG_INFRASTRUCTURES = {

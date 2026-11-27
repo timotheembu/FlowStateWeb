@@ -1,110 +1,16 @@
 import {
-  CASE_MAISON,
-  CASE_USINE,
-  CONFIG_DEMO_ETAPE_2,
-  CouleurReseau,
+  CONFIG_TEST_ETAPE_1,
+  IdentifiantCarte,
+  IdentifiantTheme,
+  OffreHebdomadaire,
+  OutilEdition,
   THEMES_VISUELS,
 } from './config';
+import { GameEngine } from './controllers/GameEngine';
 import { InputHandler } from './controllers/InputHandler';
-import { Maison, Usine, Voiture } from './models/Entity';
-import { CoordonneesGrille, Grille } from './models/Grid';
-import { trouverChemin } from './models/Pathfinding';
+import { ScoreManager } from './models/ScoreManager';
 import { PixiRenderer } from './views/PixiRenderer';
-
-interface ConfigPaireDemo {
-  readonly maison: CoordonneesGrille;
-  readonly sortieMaison: CoordonneesGrille;
-  readonly usine: CoordonneesGrille;
-  readonly sortieUsine: CoordonneesGrille;
-  readonly route: readonly CoordonneesGrille[];
-}
-
-function construirePaireDemo(
-  grille: Grille,
-  idPrefixe: string,
-  couleur: CouleurReseau,
-  configPaire: ConfigPaireDemo,
-): { maison: Maison; usine: Usine } {
-  grille.enregistrerBatiment(
-    configPaire.maison.x,
-    configPaire.maison.y,
-    CASE_MAISON,
-    configPaire.sortieMaison.x,
-    configPaire.sortieMaison.y,
-  );
-
-  grille.enregistrerBatiment(
-    configPaire.usine.x,
-    configPaire.usine.y,
-    CASE_USINE,
-    configPaire.sortieUsine.x,
-    configPaire.sortieUsine.y,
-  );
-
-  for (let i = 0; i < configPaire.route.length - 1; i += 1) {
-    const a = configPaire.route[i];
-    const b = configPaire.route[i + 1];
-    grille.connecterCases(a.x, a.y, b.x, b.y);
-  }
-
-  const maison = new Maison(
-    `maison_${idPrefixe}`,
-    configPaire.maison.x,
-    configPaire.maison.y,
-    couleur,
-    configPaire.sortieMaison,
-  );
-
-  const usine = new Usine(
-    `usine_${idPrefixe}`,
-    configPaire.usine.x,
-    configPaire.usine.y,
-    couleur,
-    configPaire.sortieUsine,
-  );
-
-  return { maison, usine };
-}
-
-function assignerTrajetsDisponibles(
-  grille: Grille,
-  maisons: readonly Maison[],
-  usines: readonly Usine[],
-): void {
-  for (const usine of usines) {
-    while (usine.aDemandeNonAssignee()) {
-      let voitureTrouvee: Voiture | null = null;
-      let cheminTrouve: CoordonneesGrille[] | null = null;
-
-      for (const maison of maisons) {
-        if (maison.couleur !== usine.couleur) {
-          continue;
-        }
-        const candidate = maison.obtenirVoitureDisponible();
-        if (candidate === null) {
-          continue;
-        }
-        const chemin = trouverChemin(
-          grille,
-          { x: maison.x, y: maison.y },
-          { x: usine.x, y: usine.y },
-        );
-        if (chemin !== null) {
-          voitureTrouvee = candidate;
-          cheminTrouve = chemin;
-          break;
-        }
-      }
-
-      if (voitureTrouvee === null || cheminTrouve === null) {
-        break;
-      }
-
-      usine.assignerDemande();
-      voitureTrouvee.assignerTrajetVersUsine(usine, cheminTrouve);
-    }
-  }
-}
+import { UiManager } from './views/UiManager';
 
 async function demarrer(): Promise<void> {
   const conteneur = document.getElementById('zone-jeu');
@@ -112,53 +18,137 @@ async function demarrer(): Promise<void> {
     throw new Error("Élément #zone-jeu introuvable dans le DOM.");
   }
 
-  const theme = THEMES_VISUELS[CONFIG_DEMO_ETAPE_2.themeDemo];
-  document.body.style.backgroundColor = theme.fondExterieurCss;
+  const scoreManager = new ScoreManager();
+  let rendu: PixiRenderer | null = null;
+  let entrees: InputHandler | null = null;
+  let ui: UiManager | null = null;
 
-  const grille = new Grille(CONFIG_DEMO_ETAPE_2.carteDemo);
-
-  const paireCyan = construirePaireDemo(
-    grille,
-    'cyan',
-    'cyan',
-    CONFIG_DEMO_ETAPE_2.paireCyan,
+  const moteur = new GameEngine(
+    scoreManager,
+    CONFIG_TEST_ETAPE_1.carteParDefaut,
+    CONFIG_TEST_ETAPE_1.themeParDefaut,
+    {
+      surMiseAJourReseau: () => {
+        if (rendu !== null) {
+          rendu.rafraichirReseau(
+            moteur.obtenirMaisons(),
+            moteur.obtenirUsines(),
+          );
+        }
+      },
+      surChoixHebdomadaire: (offres: readonly OffreHebdomadaire[]) => {
+        if (ui !== null) {
+          ui.afficherModaleLundi(offres);
+        }
+      },
+      surGameOver: (scoreFinal: number, meilleurScore: number) => {
+        if (ui !== null) {
+          ui.afficherModaleGameOver(scoreFinal, meilleurScore);
+        }
+      },
+      surChangementFacteurZoomExpansion: (facteurZoom: number) => {
+        if (rendu !== null) {
+          rendu.definirFacteurZoomExpansion(facteurZoom);
+        }
+      },
+    },
   );
-  const paireCorail = construirePaireDemo(
-    grille,
-    'corail',
-    'corail',
-    CONFIG_DEMO_ETAPE_2.paireCorail,
+
+  rendu = new PixiRenderer(
+    moteur.obtenirGrille(),
+    CONFIG_TEST_ETAPE_1.themeParDefaut,
   );
-
-  const maisons: Maison[] = [paireCyan.maison, paireCorail.maison];
-  const usines: Usine[] = [paireCyan.usine, paireCorail.usine];
-  const toutesLesVoitures: Voiture[] = [
-    ...paireCyan.maison.voitures,
-    ...paireCorail.maison.voitures,
-  ];
-
-  const rendu = new PixiRenderer(grille, CONFIG_DEMO_ETAPE_2.themeDemo);
   await rendu.initialiser(conteneur);
-  rendu.rafraichirReseau(maisons, usines);
 
-  new InputHandler(grille, rendu, maisons, usines, () => {
-    rendu.rafraichirReseau(maisons, usines);
+  entrees = new InputHandler(
+    moteur.obtenirGrille(),
+    rendu,
+    moteur.obtenirMaisons(),
+    moteur.obtenirUsines(),
+    () => {
+      if (rendu !== null) {
+        rendu.rafraichirReseau(moteur.obtenirMaisons(), moteur.obtenirUsines());
+      }
+    },
+  );
+
+  const lancerNouvelleSession = (
+    carteId: IdentifiantCarte,
+    themeId: IdentifiantTheme,
+  ): void => {
+    const theme = THEMES_VISUELS[themeId];
+    document.body.style.backgroundColor = theme.fondExterieurCss;
+
+    moteur.demarrerNouvellePartie(carteId, themeId);
+
+    if (rendu !== null) {
+      rendu.changerCarteEtTheme(moteur.obtenirGrille(), themeId);
+      rendu.rafraichirReseau(moteur.obtenirMaisons(), moteur.obtenirUsines());
+    }
+
+    if (entrees !== null) {
+      entrees.definirContextePartie(
+        moteur.obtenirGrille(),
+        moteur.obtenirMaisons(),
+        moteur.obtenirUsines(),
+      );
+    }
+
+    if (ui !== null) {
+      ui.afficherHudJeu();
+    }
+  };
+
+  ui = new UiManager(scoreManager, {
+    surLancerPartie: (carteId: IdentifiantCarte, themeId: IdentifiantTheme) => {
+      lancerNouvelleSession(carteId, themeId);
+    },
+    surRetourMenu: () => {
+      moteur.arreterPartie();
+      if (ui !== null) {
+        ui.afficherMenuPrincipal();
+      }
+    },
+    surRejouer: () => {
+      lancerNouvelleSession(moteur.obtenirCarteId(), moteur.obtenirThemeId());
+    },
+    surChoixOffreLundi: (indexOffre: number) => {
+      moteur.appliquerChoixHebdomadaire(indexOffre);
+    },
+    surSelectionOutil: (outil: OutilEdition) => {
+      if (entrees !== null) {
+        entrees.definirOutilActif(outil);
+      }
+    },
+    surBasculeModeEdition: () => {
+      if (entrees !== null) {
+        entrees.basculerModeEdition();
+      }
+    },
   });
 
+  ui.afficherMenuPrincipal();
+
   rendu.ajouterBoucle((dtSecondes: number) => {
-    grille.mettreAJourFeux(dtSecondes);
+    moteur.mettreAJour(dtSecondes);
 
-    for (const usine of usines) {
-      usine.mettreAJour(dtSecondes);
+    if (rendu !== null) {
+      rendu.mettreAJourEntites(
+        moteur.obtenirUsines(),
+        moteur.obtenirVoitures(),
+      );
     }
 
-    assignerTrajetsDisponibles(grille, maisons, usines);
-
-    for (const voiture of toutesLesVoitures) {
-      voiture.mettreAJour(dtSecondes, toutesLesVoitures, grille);
+    if (ui !== null && entrees !== null && moteur.estEnCoursDePartie()) {
+      ui.mettreAJourHud(
+        moteur.obtenirGrille(),
+        moteur.obtenirScoreActuel(),
+        moteur.obtenirJourAbrege(),
+        moteur.obtenirProgressionJour(),
+        entrees.obtenirOutilActif(),
+        entrees.estModeEdition(),
+      );
     }
-
-    rendu.mettreAJourEntites(usines, toutesLesVoitures);
   });
 }
 
