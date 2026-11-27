@@ -6,8 +6,12 @@ import {
   CONFIG_RENDU,
   CONFIG_TEMPS_ET_RECOMPENSES,
   CouleurReseau,
+  HAUTEUR_DOUBLE_USINE_CASES,
+  HAUTEUR_USINE_CASES,
   IdentifiantCarte,
   IdentifiantTheme,
+  LARGEUR_DOUBLE_USINE_CASES,
+  LARGEUR_USINE_CASES,
   ORDRE_COULEURS_RESEAU,
   OffreHebdomadaire,
   TAILLE_GRILLE,
@@ -28,9 +32,17 @@ export interface CallbacksGameEngine {
   readonly surChangementFacteurZoomExpansion: (facteurZoom: number) => void;
 }
 
+interface ExtensionDoubleReservee {
+  readonly usinePrincipale: Usine;
+  readonly origineExtX: number;
+  readonly origineExtY: number;
+  readonly largeurExt: number;
+  readonly hauteurExt: number;
+}
+
 /**
- * Contrôleur principal de la boucle temporelle, de l'apparition procédurale,
- * du choix hebdomadaire du lundi et de la détection du Game Over.
+ * Contrôleur principal de la boucle temporelle, de l'apparition procédurale
+ * (usines 3x2 et doubles usines 4x2), du choix hebdomadaire du lundi et du Game Over.
  */
 export class GameEngine {
   private readonly scoreManager: ScoreManager;
@@ -41,6 +53,7 @@ export class GameEngine {
   private maisons: Maison[];
   private usines: Usine[];
   private voitures: Voiture[];
+  private extensionsDoublesEnAttente: ExtensionDoubleReservee[];
   private scoreActuel: number;
   private jourIndex: number;
   private chronoJourSec: number;
@@ -69,6 +82,7 @@ export class GameEngine {
     this.maisons = [];
     this.usines = [];
     this.voitures = [];
+    this.extensionsDoublesEnAttente = [];
     this.scoreActuel = 0;
     this.jourIndex = 0;
     this.chronoJourSec = 0;
@@ -147,6 +161,7 @@ export class GameEngine {
     this.maisons = [];
     this.usines = [];
     this.voitures = [];
+    this.extensionsDoublesEnAttente = [];
     this.scoreActuel = 0;
     this.jourIndex = 0;
     this.chronoJourSec = 0;
@@ -273,6 +288,15 @@ export class GameEngine {
       Math.random() < CONFIG_PROGRESSION.probabiliteNouvelleUsine;
 
     if (peutCreerUsine) {
+      if (this.extensionsDoublesEnAttente.length > 0) {
+        const extension = this.extensionsDoublesEnAttente.shift();
+        if (extension !== undefined) {
+          this.completerDoubleUsine(extension);
+          this.callbacks.surMiseAJourReseau();
+          return;
+        }
+      }
+
       const couleur = this.obtenirProchaineCouleurReseau();
       this.faireApparaitreUsineEtMaisonAssociee(couleur);
       this.callbacks.surMiseAJourReseau();
@@ -291,46 +315,132 @@ export class GameEngine {
     }
   }
 
-  private faireApparaitreUsineEtMaisonAssociee(couleur: CouleurReseau): void {
-    const posUsine = this.trouverEmplacementValide(true);
-    if (posUsine === null) {
-      return;
-    }
-    const sortieUsine = this.grille.trouverSortieLibreAdjacente(
-      posUsine.x,
-      posUsine.y,
-    );
-    if (sortieUsine === null) {
-      return;
+  private completerDoubleUsine(extension: ExtensionDoubleReservee): void {
+    let couleur = this.obtenirProchaineCouleurReseau();
+    if (couleur === extension.usinePrincipale.couleur) {
+      couleur = this.obtenirProchaineCouleurReseau();
     }
 
     if (
-      !this.grille.enregistrerBatiment(
-        posUsine.x,
-        posUsine.y,
-        CASE_USINE,
-        sortieUsine.x,
-        sortieUsine.y,
+      !this.grille.activerExtensionDoubleUsine(
+        extension.usinePrincipale.id,
+        extension.origineExtX,
+        extension.origineExtY,
+        extension.largeurExt,
+        extension.hauteurExt,
       )
     ) {
       return;
     }
 
     this.compteurEntites += 1;
-    const usine = new Usine(
+    const secondeUsine = new Usine(
       `usine_${this.compteurEntites}`,
+      extension.origineExtX,
+      extension.origineExtY,
+      couleur,
+      extension.usinePrincipale.caseSortie,
+      extension.usinePrincipale.caseAncrageSortie,
+    );
+
+    extension.usinePrincipale.fusionnerEnDoubleUsine(secondeUsine);
+    this.usines.push(secondeUsine);
+    this.faireApparaitreMaisonPourCouleur(couleur);
+  }
+
+  private faireApparaitreUsineEtMaisonAssociee(couleur: CouleurReseau): void {
+    const tenterDouble =
+      Math.random() < CONFIG_PROGRESSION.probabiliteDoubleUsine;
+
+    let largeurRecherche = LARGEUR_USINE_CASES;
+    let hauteurRecherche = HAUTEUR_USINE_CASES;
+    if (tenterDouble) {
+      largeurRecherche = LARGEUR_DOUBLE_USINE_CASES;
+      hauteurRecherche = HAUTEUR_DOUBLE_USINE_CASES;
+    }
+
+    let posUsine = this.trouverEmplacementUsineMultiCases(
+      largeurRecherche,
+      hauteurRecherche,
+    );
+    let estDoubleReservee = tenterDouble && posUsine !== null;
+
+    if (posUsine === null && tenterDouble) {
+      posUsine = this.trouverEmplacementUsineMultiCases(
+        LARGEUR_USINE_CASES,
+        HAUTEUR_USINE_CASES,
+      );
+      estDoubleReservee = false;
+    }
+
+    if (posUsine === null) {
+      return;
+    }
+
+    const acces = this.grille.trouverSortiePerimetreRectangle(
+      posUsine.x,
+      posUsine.y,
+      LARGEUR_USINE_CASES,
+      HAUTEUR_USINE_CASES,
+    );
+    if (acces === null) {
+      return;
+    }
+
+    this.compteurEntites += 1;
+    const idUsine = `usine_${this.compteurEntites}`;
+
+    if (
+      !this.grille.enregistrerBatimentMultiCases(
+        idUsine,
+        posUsine.x,
+        posUsine.y,
+        LARGEUR_USINE_CASES,
+        HAUTEUR_USINE_CASES,
+        CASE_USINE,
+        acces.ancrage,
+        acces.sortie,
+      )
+    ) {
+      return;
+    }
+
+    const usine = new Usine(
+      idUsine,
       posUsine.x,
       posUsine.y,
       couleur,
-      sortieUsine,
+      acces.sortie,
+      acces.ancrage,
     );
     this.usines.push(usine);
+
+    if (estDoubleReservee) {
+      const origineExtX = posUsine.x + LARGEUR_USINE_CASES;
+      const origineExtY = posUsine.y;
+      const largeurExt = LARGEUR_DOUBLE_USINE_CASES - LARGEUR_USINE_CASES;
+      const hauteurExt = HAUTEUR_DOUBLE_USINE_CASES;
+
+      this.grille.reserverZoneExtensionUsine(
+        origineExtX,
+        origineExtY,
+        largeurExt,
+        hauteurExt,
+      );
+      this.extensionsDoublesEnAttente.push({
+        usinePrincipale: usine,
+        origineExtX,
+        origineExtY,
+        largeurExt,
+        hauteurExt,
+      });
+    }
 
     this.faireApparaitreMaisonPourCouleur(couleur);
   }
 
   private faireApparaitreMaisonPourCouleur(couleur: CouleurReseau): boolean {
-    const posMaison = this.trouverEmplacementValide(false);
+    const posMaison = this.trouverEmplacementMaisonValide();
     if (posMaison === null) {
       return false;
     }
@@ -342,6 +452,9 @@ export class GameEngine {
       return false;
     }
 
+    this.compteurEntites += 1;
+    const idMaison = `maison_${this.compteurEntites}`;
+
     if (
       !this.grille.enregistrerBatiment(
         posMaison.x,
@@ -349,14 +462,14 @@ export class GameEngine {
         CASE_MAISON,
         sortieMaison.x,
         sortieMaison.y,
+        idMaison,
       )
     ) {
       return false;
     }
 
-    this.compteurEntites += 1;
     const maison = new Maison(
-      `maison_${this.compteurEntites}`,
+      idMaison,
       posMaison.x,
       posMaison.y,
       couleur,
@@ -367,7 +480,62 @@ export class GameEngine {
     return true;
   }
 
-  private trouverEmplacementValide(estUsine: boolean): CoordonneesGrille | null {
+  private trouverEmplacementUsineMultiCases(
+    largeurCases: number,
+    hauteurCases: number,
+  ): CoordonneesGrille | null {
+    const centre = Math.floor(TAILLE_GRILLE / CONFIG_RENDU.diviseurDemiCase);
+    const rayon = Math.round(this.rayonExpansionActuel);
+    const marge = CONFIG_PROGRESSION.margeBordGrilleSpawn;
+
+    const minX = Math.max(marge, centre - rayon);
+    const maxX = Math.min(
+      TAILLE_GRILLE - largeurCases - marge,
+      centre + rayon,
+    );
+    const minY = Math.max(marge, centre - rayon);
+    const maxY = Math.min(
+      TAILLE_GRILLE - hauteurCases - marge,
+      centre + rayon,
+    );
+
+    if (maxX < minX || maxY < minY) {
+      return null;
+    }
+
+    for (
+      let tentative = 0;
+      tentative < CONFIG_PROGRESSION.nbMaxTentativesPlacement;
+      tentative += 1
+    ) {
+      const x = minX + Math.floor(Math.random() * (maxX - minX + 1));
+      const y = minY + Math.floor(Math.random() * (maxY - minY + 1));
+
+      if (!this.grille.zoneEstVide(x, y, largeurCases, hauteurCases)) {
+        continue;
+      }
+
+      if (
+        this.grille.trouverSortiePerimetreRectangle(
+          x,
+          y,
+          LARGEUR_USINE_CASES,
+          HAUTEUR_USINE_CASES,
+        ) === null
+      ) {
+        continue;
+      }
+
+      if (!this.respecteDistanceEntreUsines(x, y)) {
+        continue;
+      }
+
+      return { x, y };
+    }
+    return null;
+  }
+
+  private trouverEmplacementMaisonValide(): CoordonneesGrille | null {
     const centre = Math.floor(TAILLE_GRILLE / CONFIG_RENDU.diviseurDemiCase);
     const rayon = Math.round(this.rayonExpansionActuel);
     const marge = CONFIG_PROGRESSION.margeBordGrilleSpawn;
@@ -393,11 +561,7 @@ export class GameEngine {
         continue;
       }
 
-      if (estUsine && !this.respecteDistanceEntreUsines(x, y)) {
-        continue;
-      }
-
-      if (!estUsine && !this.respecteDistanceMaisonUsines(x, y)) {
+      if (!this.respecteDistanceMaisonUsines(x, y)) {
         continue;
       }
 
@@ -480,7 +644,10 @@ export class GameEngine {
           const chemin = trouverChemin(
             this.grille,
             { x: maison.x, y: maison.y },
-            { x: usine.x, y: usine.y },
+            {
+              x: usine.caseAncrageSortie.x,
+              y: usine.caseAncrageSortie.y,
+            },
           );
           if (chemin !== null) {
             voitureTrouvee = candidate;

@@ -12,6 +12,7 @@ export const CASE_MONTAGNE = 2;
 export const CASE_ROUTE = 3;
 export const CASE_MAISON = 4;
 export const CASE_USINE = 5;
+export const CASE_RESERVEE_USINE = 6;
 
 export type TypeCase =
   | typeof CASE_VIDE
@@ -19,7 +20,8 @@ export type TypeCase =
   | typeof CASE_MONTAGNE
   | typeof CASE_ROUTE
   | typeof CASE_MAISON
-  | typeof CASE_USINE;
+  | typeof CASE_USINE
+  | typeof CASE_RESERVEE_USINE;
 
 export type CouleurReseau =
   | 'cyan'
@@ -415,23 +417,32 @@ export interface OffreHebdomadaire {
   readonly quantiteBonus: number;
 }
 
+export const DUREE_REPOS_MAISON = 2.0;
+export const SEUIL_DEFAITE_USINE = 10;
+export const LARGEUR_USINE_CASES = 3;
+export const HAUTEUR_USINE_CASES = 2;
+export const LARGEUR_DOUBLE_USINE_CASES = 4;
+export const HAUTEUR_DOUBLE_USINE_CASES = 2;
+export const PROBABILITE_DOUBLE_USINE = 0.15;
+
 export const CONFIG_PROGRESSION = {
   intervalleSpawnInitialSec: 8.5,
   facteurAccelerationSpawn: 0.94,
   intervalleSpawnMinSec: 3.6,
   probabiliteNouvelleUsine: 0.28,
+  probabiliteDoubleUsine: PROBABILITE_DOUBLE_USINE,
   nbMaxUsines: 8,
   nbMaxMaisons: 28,
-  rayonSpawnInitialCases: 6,
+  rayonSpawnInitialCases: 7,
   pasExpansionRayonCases: 1.2,
   rayonSpawnMaxCases: 14,
-  facteurZoomDebutPartie: 1.38,
+  facteurZoomDebutPartie: 1.32,
   facteurZoomFinExpansion: 1.0,
   vitesseInterpolationZoomCamera: 2.5,
-  seuilCritiqueDemandesUsine: 6,
-  distanceMinEntreUsinesCases: 4,
+  seuilCritiqueDemandesUsine: SEUIL_DEFAITE_USINE,
+  distanceMinEntreUsinesCases: 5,
   distanceMinMaisonUsineCases: 3,
-  nbMaxTentativesPlacement: 80,
+  nbMaxTentativesPlacement: 120,
   margeBordGrilleSpawn: 2,
 } as const;
 
@@ -583,9 +594,10 @@ export const CONFIG_ENTITES = {
   voituresParMaison: 2,
   vitesseVoitureCasesParSec: 3.4,
   dureeArretUsineSec: 1.5,
-  intervalleDemandeUsineSec: 4.0,
-  delaiPremiereDemandeSec: 0.8,
-  maxDemandesParUsine: 6,
+  dureeReposMaisonSec: DUREE_REPOS_MAISON,
+  intervalleDemandeUsineSec: 6.2,
+  delaiPremiereDemandeSec: 1.5,
+  maxDemandesParUsine: SEUIL_DEFAITE_USINE,
   distanceDetectionTraficCases: 0.75,
   distanceArretTraficCases: 0.42,
   facteurRalentissementTrafic: 0.35,
@@ -599,7 +611,8 @@ export const CONFIG_PATHFINDING = {
   coutDiagonal: 1.414,
 } as const;
 
-export const NOMBRE_PLACES_PARKING_USINE = 4;
+export const NOMBRE_PLACES_PARKING_USINE = 6;
+export const NOMBRE_PLACES_PARKING_DOUBLE_USINE = 8;
 
 export interface DecalagePlaceParking {
   readonly decalageX: number;
@@ -607,18 +620,31 @@ export interface DecalagePlaceParking {
 }
 
 export const CONFIG_PARKING_USINE = {
-  nombrePlaces: NOMBRE_PLACES_PARKING_USINE,
-  placesRelativeCases: [
-    { decalageX: -0.375, decalageY: 0.18 },
-    { decalageX: -0.125, decalageY: 0.18 },
-    { decalageX: 0.125, decalageY: 0.18 },
-    { decalageX: 0.375, decalageY: 0.18 },
+  nombrePlacesSimple: NOMBRE_PLACES_PARKING_USINE,
+  nombrePlacesDouble: NOMBRE_PLACES_PARKING_DOUBLE_USINE,
+  placesSimpleDepuisOrigineCases: [
+    { decalageX: -0.05, decalageY: 1.05 },
+    { decalageX: 0.37, decalageY: 1.05 },
+    { decalageX: 0.79, decalageY: 1.05 },
+    { decalageX: 1.21, decalageY: 1.05 },
+    { decalageX: 1.63, decalageY: 1.05 },
+    { decalageX: 2.05, decalageY: 1.05 },
   ] as readonly DecalagePlaceParking[],
-  demiLargeurPlaceCases: 0.125,
+  placesDoubleDepuisOrigineCases: [
+    { decalageX: 0.03, decalageY: 1.05 },
+    { decalageX: 0.45, decalageY: 1.05 },
+    { decalageX: 0.87, decalageY: 1.05 },
+    { decalageX: 1.29, decalageY: 1.05 },
+    { decalageX: 1.71, decalageY: 1.05 },
+    { decalageX: 2.13, decalageY: 1.05 },
+    { decalageX: 2.55, decalageY: 1.05 },
+    { decalageX: 2.97, decalageY: 1.05 },
+  ] as readonly DecalagePlaceParking[],
+  demiLargeurPlaceCases: 0.21,
   angleOrientationRad: -Math.PI / 2,
-  vitesseManoeuvreCasesParSec: 2.2,
-  hauteurLigneParkingPx: 14,
-  margeParkingBasPx: 4,
+  vitesseManoeuvreCasesParSec: 2.4,
+  hauteurLigneParkingPx: 22,
+  margeParkingBasPx: 6,
 } as const;
 
 export const CONFIG_RENDU_ENTITES = {
@@ -626,17 +652,19 @@ export const CONFIG_RENDU_ENTITES = {
   rayonMaisonPx: 5,
   largeurAlleeMaisonPx: 10,
   couleurCorpsMaison: 0xffffff,
-  largeurUsinePx: 42,
-  hauteurUsinePx: 38,
-  rayonUsinePx: 7,
+  margeExterieureUsinePx: 3,
+  ecartToitsDoubleUsinePx: 6,
+  largeurUsinePx: LARGEUR_USINE_CASES * TAILLE_CASE_PX - 6,
+  hauteurUsinePx: HAUTEUR_USINE_CASES * TAILLE_CASE_PX - 6,
+  rayonUsinePx: 8,
   couleurParkingUsine: 0x4a525e,
   couleurMarquageParking: 0xffffff,
   alphaMarquageParking: 0.75,
   epaisseurMarquageParking: 1.5,
-  nbColonnesPastillesUsine: 3,
+  nbColonnesPastillesUsine: 5,
   rayonPastilleDemandePx: 3.2,
-  espacementPastillesPx: 9,
-  hauteurToitUsinePx: 14,
+  espacementPastillesPx: 11,
+  hauteurToitUsinePx: 32,
   longueurVoiturePx: 13,
   largeurVoiturePx: 8,
   rayonVoiturePx: 3,
@@ -645,7 +673,7 @@ export const CONFIG_RENDU_ENTITES = {
   alphaOmbreEntite: 0.22,
   couleurPareBriseVoiture: 0x2f3640,
   alphaPareBriseVoiture: 0.45,
-  margePastillesHautPx: 7,
+  margePastillesHautPx: 10,
   diviseurMoitie: 2,
   diviseurQuart: 4,
   decalageAlleeFacteur: 0.42,

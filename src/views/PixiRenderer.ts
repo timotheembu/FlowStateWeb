@@ -531,19 +531,39 @@ export class PixiRenderer {
     }
 
     for (const usine of usines) {
-      const cx = usine.x * TAILLE_CASE_PX + demiCase;
-      const cy = usine.y * TAILLE_CASE_PX + demiCase;
-      const largeur = CONFIG_RENDU_ENTITES.largeurUsinePx;
-      const hauteur = CONFIG_RENDU_ENTITES.hauteurUsinePx;
-      const demiL = largeur / CONFIG_RENDU_ENTITES.diviseurMoitie;
-      const demiH = hauteur / CONFIG_RENDU_ENTITES.diviseurMoitie;
+      if (usine.estSecondaireDouble) {
+        continue;
+      }
+
+      const marge = CONFIG_RENDU_ENTITES.margeExterieureUsinePx;
+      const x0 = usine.x * TAILLE_CASE_PX + marge;
+      const y0 = usine.y * TAILLE_CASE_PX + marge;
+      const largeur =
+        usine.largeurCases * TAILLE_CASE_PX -
+        marge * CONFIG_RENDU_ENTITES.diviseurMoitie;
+      const hauteur =
+        usine.hauteurCases * TAILLE_CASE_PX -
+        marge * CONFIG_RENDU_ENTITES.diviseurMoitie;
       const rayon = CONFIG_RENDU_ENTITES.rayonUsinePx;
-      const palette = COULEURS_RESEAU[usine.couleur];
+
+      const ax = usine.caseAncrageSortie.x * TAILLE_CASE_PX + demiCase;
+      const ay = usine.caseAncrageSortie.y * TAILLE_CASE_PX + demiCase;
+      const sx = usine.caseSortie.x * TAILLE_CASE_PX + demiCase;
+      const sy = usine.caseSortie.y * TAILLE_CASE_PX + demiCase;
+
+      this.calqueBatiments
+        .moveTo(ax, ay)
+        .lineTo(sx, sy)
+        .stroke({
+          color: CONFIG_ROUTES.couleurAsphalte,
+          width: CONFIG_ROUTES.largeurChausseePx,
+          cap: 'round',
+        });
 
       this.calqueBatiments
         .roundRect(
-          cx - demiL + CONFIG_RENDU_ENTITES.decalageOmbreEntiteX,
-          cy - demiH + CONFIG_RENDU_ENTITES.decalageOmbreEntiteY,
+          x0 + CONFIG_RENDU_ENTITES.decalageOmbreEntiteX,
+          y0 + CONFIG_RENDU_ENTITES.decalageOmbreEntiteY,
           largeur,
           hauteur,
           rayon,
@@ -554,17 +574,22 @@ export class PixiRenderer {
         });
 
       this.calqueBatiments
-        .roundRect(cx - demiL, cy - demiH, largeur, hauteur, rayon)
+        .roundRect(x0, y0, largeur, hauteur, rayon)
         .fill({ color: CONFIG_RENDU_ENTITES.couleurParkingUsine });
 
-      const places = CONFIG_PARKING_USINE.placesRelativeCases;
+      let places = CONFIG_PARKING_USINE.placesSimpleDepuisOrigineCases;
+      if (usine.usinePartenaire !== null) {
+        places = CONFIG_PARKING_USINE.placesDoubleDepuisOrigineCases;
+      }
+
       const demiLargeurPlacePx =
         CONFIG_PARKING_USINE.demiLargeurPlaceCases * TAILLE_CASE_PX;
-      const yBas = cy + demiH - CONFIG_PARKING_USINE.margeParkingBasPx;
+      const yBas = y0 + hauteur - CONFIG_PARKING_USINE.margeParkingBasPx;
       const yHaut = yBas - CONFIG_PARKING_USINE.hauteurLigneParkingPx;
 
       for (let i = 0; i < places.length; i += 1) {
-        const centrePlaceX = cx + places[i].decalageX * TAILLE_CASE_PX;
+        const centrePlaceX =
+          (usine.x + places[i].decalageX) * TAILLE_CASE_PX + demiCase;
         const bordGaucheX = centrePlaceX - demiLargeurPlacePx;
         this.calqueBatiments.moveTo(bordGaucheX, yHaut).lineTo(bordGaucheX, yBas);
 
@@ -580,21 +605,50 @@ export class PixiRenderer {
         cap: 'round',
       });
 
-      this.calqueToitsUsines
-        .roundRect(
-          cx - demiL,
-          cy - demiH,
-          largeur,
-          CONFIG_RENDU_ENTITES.hauteurToitUsinePx,
-          rayon,
-        )
-        .fill({ color: palette.principal });
+      const palettePrincipale = COULEURS_RESEAU[usine.couleur];
+      if (usine.usinePartenaire === null) {
+        this.calqueToitsUsines
+          .roundRect(
+            x0,
+            y0,
+            largeur,
+            CONFIG_RENDU_ENTITES.hauteurToitUsinePx,
+            rayon,
+          )
+          .fill({ color: palettePrincipale.principal });
+      } else {
+        const ecart = CONFIG_RENDU_ENTITES.ecartToitsDoubleUsinePx;
+        const largeurDemiToit =
+          (largeur - ecart) / CONFIG_RENDU_ENTITES.diviseurMoitie;
+        const palettePartenaire =
+          COULEURS_RESEAU[usine.usinePartenaire.couleur];
+
+        this.calqueToitsUsines
+          .roundRect(
+            x0,
+            y0,
+            largeurDemiToit,
+            CONFIG_RENDU_ENTITES.hauteurToitUsinePx,
+            rayon,
+          )
+          .fill({ color: palettePrincipale.principal });
+
+        this.calqueToitsUsines
+          .roundRect(
+            x0 + largeurDemiToit + ecart,
+            y0,
+            largeurDemiToit,
+            CONFIG_RENDU_ENTITES.hauteurToitUsinePx,
+            rayon,
+          )
+          .fill({ color: palettePartenaire.principal });
+      }
     }
   }
 
   private dessinerDemandes(usines: readonly Usine[]): void {
     this.calqueDemandes.clear();
-    const demiCase = TAILLE_CASE_PX / CONFIG_RENDU.diviseurDemiCase;
+    const marge = CONFIG_RENDU_ENTITES.margeExterieureUsinePx;
 
     for (const usine of usines) {
       const nbDemandes = usine.obtenirDemandesEnAttente();
@@ -602,25 +656,47 @@ export class PixiRenderer {
         continue;
       }
 
-      const cx = usine.x * TAILLE_CASE_PX + demiCase;
-      const cy =
-        usine.y * TAILLE_CASE_PX +
-        demiCase -
-        CONFIG_RENDU_ENTITES.hauteurUsinePx / CONFIG_RENDU_ENTITES.diviseurMoitie +
-        CONFIG_RENDU_ENTITES.margePastillesHautPx;
+      const origine = usine.obtenirOrigineComplexe();
+      const x0 = origine.x * TAILLE_CASE_PX + marge;
+      const y0 = origine.y * TAILLE_CASE_PX + marge;
+      const largeurTotale =
+        usine.largeurCases * TAILLE_CASE_PX -
+        marge * CONFIG_RENDU_ENTITES.diviseurMoitie;
 
+      let centreToitX: number;
+      if (usine.usinePartenaire === null) {
+        centreToitX = x0 + largeurTotale / CONFIG_RENDU_ENTITES.diviseurMoitie;
+      } else {
+        const ecart = CONFIG_RENDU_ENTITES.ecartToitsDoubleUsinePx;
+        const largeurDemiToit =
+          (largeurTotale - ecart) / CONFIG_RENDU_ENTITES.diviseurMoitie;
+        if (!usine.estSecondaireDouble) {
+          centreToitX =
+            x0 + largeurDemiToit / CONFIG_RENDU_ENTITES.diviseurMoitie;
+        } else {
+          centreToitX =
+            x0 +
+            largeurDemiToit +
+            ecart +
+            largeurDemiToit / CONFIG_RENDU_ENTITES.diviseurMoitie;
+        }
+      }
+
+      const departY = y0 + CONFIG_RENDU_ENTITES.margePastillesHautPx;
       const nbParLigne = CONFIG_RENDU_ENTITES.nbColonnesPastillesUsine;
       const espacement = CONFIG_RENDU_ENTITES.espacementPastillesPx;
 
       for (let i = 0; i < nbDemandes; i += 1) {
         const colonne = i % nbParLigne;
         const ligne = Math.floor(i / nbParLigne);
-        const decalageX = (colonne - (nbParLigne - 1) / CONFIG_RENDU_ENTITES.diviseurMoitie) * espacement;
+        const decalageX =
+          (colonne - (nbParLigne - 1) / CONFIG_RENDU_ENTITES.diviseurMoitie) *
+          espacement;
         const decalageY = ligne * espacement;
 
         this.calqueDemandes.circle(
-          cx + decalageX,
-          cy + decalageY,
+          centreToitX + decalageX,
+          departY + decalageY,
           CONFIG_RENDU_ENTITES.rayonPastilleDemandePx,
         );
       }

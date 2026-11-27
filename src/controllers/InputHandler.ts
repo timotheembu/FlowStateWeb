@@ -248,14 +248,33 @@ export class InputHandler {
       return;
     }
 
-    const dx = Math.abs(cellule.x - bx);
-    const dy = Math.abs(cellule.y - by);
-    if (dx > 1 || dy > 1) {
+    const infosDepart = this.grille.obtenirInfosSortieBatimentParCase(bx, by);
+    const infosCible = this.grille.obtenirInfosSortieBatimentParCase(
+      cellule.x,
+      cellule.y,
+    );
+    if (
+      infosDepart !== null &&
+      infosCible !== null &&
+      infosDepart.idBatiment === infosCible.idBatiment
+    ) {
+      this.batimentEnReorientation = cellule;
       return;
     }
 
     if (this.grille.reorienterSortieBatiment(bx, by, cellule.x, cellule.y)) {
-      this.mettreAJourSortieEntite(bx, by, cellule);
+      const nouvellesInfos = this.grille.obtenirInfosSortieBatimentParCase(
+        bx,
+        by,
+      );
+      if (nouvellesInfos !== null) {
+        this.mettreAJourSortieEntite(
+          bx,
+          by,
+          nouvellesInfos.ancrage,
+          nouvellesInfos.sortie,
+        );
+      }
       this.batimentEnReorientation = null;
       this.surChangementReseau();
     }
@@ -264,6 +283,7 @@ export class InputHandler {
   private mettreAJourSortieEntite(
     bx: number,
     by: number,
+    nouvelAncrage: CoordonneesGrille,
     nouvelleSortie: CoordonneesGrille,
   ): void {
     for (const maison of this.maisons) {
@@ -273,8 +293,13 @@ export class InputHandler {
       }
     }
     for (const usine of this.usines) {
-      if (usine.x === bx && usine.y === by) {
+      if (usine.occupeCase(bx, by)) {
+        usine.caseAncrageSortie = nouvelAncrage;
         usine.caseSortie = nouvelleSortie;
+        if (usine.usinePartenaire !== null) {
+          usine.usinePartenaire.caseAncrageSortie = nouvelAncrage;
+          usine.usinePartenaire.caseSortie = nouvelleSortie;
+        }
         return;
       }
     }

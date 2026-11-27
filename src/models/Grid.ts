@@ -3,6 +3,7 @@ import {
   CASE_EAU,
   CASE_MAISON,
   CASE_MONTAGNE,
+  CASE_RESERVEE_USINE,
   CASE_ROUTE,
   CASE_USINE,
   CASE_VIDE,
@@ -45,9 +46,16 @@ export interface Autoroute {
   readonly arrivee: CoordonneesGrille;
 }
 
+export interface InfosSortieBatiment {
+  readonly idBatiment: string;
+  readonly ancrage: CoordonneesGrille;
+  readonly sortie: CoordonneesGrille;
+}
+
 /**
  * Modèle pur de la grille 30x30 (aucun import PixiJS ni DOM).
- * Gère les terrains, connexions explicites, infrastructures spéciales et stocks.
+ * Gère les terrains, bâtiments multi-cases (3x2 et doubles usines 4x2),
+ * connexions explicites, infrastructures spéciales et stocks.
  */
 export class Grille {
   private readonly largeur: number;
@@ -57,6 +65,9 @@ export class Grille {
   private readonly carteId: IdentifiantCarte;
   private readonly connexions: Map<string, Set<string>>;
   private readonly sortiesBatiments: Map<string, string>;
+  private readonly identifiantBatimentParCase: Map<string, string>;
+  private readonly cellulesParBatiment: Map<string, CoordonneesGrille[]>;
+  private readonly infosSortieParBatiment: Map<string, InfosSortieBatiment>;
   private readonly ponts: Set<string>;
   private readonly tunnels: Set<string>;
   private readonly feuxCirculation: Map<string, FeuCirculation>;
@@ -77,6 +88,9 @@ export class Grille {
     this.terrainsOrigine = new Map<string, TypeCase>();
     this.connexions = new Map<string, Set<string>>();
     this.sortiesBatiments = new Map<string, string>();
+    this.identifiantBatimentParCase = new Map<string, string>();
+    this.cellulesParBatiment = new Map<string, CoordonneesGrille[]>();
+    this.infosSortieParBatiment = new Map<string, InfosSortieBatiment>();
     this.ponts = new Set<string>();
     this.tunnels = new Set<string>();
     this.feuxCirculation = new Map<string, FeuCirculation>();
@@ -150,6 +164,77 @@ export class Grille {
     }
   }
 
+  public zoneEstVide(
+    origineX: number,
+    origineY: number,
+    largeurCases: number,
+    hauteurCases: number,
+  ): boolean {
+    for (let dy = 0; dy < hauteurCases; dy += 1) {
+      for (let dx = 0; dx < largeurCases; dx += 1) {
+        const cx = origineX + dx;
+        const cy = origineY + dy;
+        if (!this.estDansGrille(cx, cy)) {
+          return false;
+        }
+        if (this.obtenirCase(cx, cy) !== CASE_VIDE) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  public trouverSortiePerimetreRectangle(
+    origineX: number,
+    origineY: number,
+    largeurCases: number,
+    hauteurCases: number,
+  ): { ancrage: CoordonneesGrille; sortie: CoordonneesGrille } | null {
+    const candidats: Array<{
+      ancrage: CoordonneesGrille;
+      sortie: CoordonneesGrille;
+    }> = [];
+
+    const ligneBasInterne = origineY + hauteurCases - 1;
+    const ligneBasExterne = origineY + hauteurCases;
+    const milieuX = Math.floor(largeurCases / CONFIG_RENDU.diviseurDemiCase);
+
+    for (let offset = 0; offset < largeurCases; offset += 1) {
+      const dx = (milieuX + offset) % largeurCases;
+      candidats.push({
+        ancrage: { x: origineX + dx, y: ligneBasInterne },
+        sortie: { x: origineX + dx, y: ligneBasExterne },
+      });
+    }
+
+    candidats.push({
+      ancrage: { x: origineX, y: ligneBasInterne },
+      sortie: { x: origineX - 1, y: ligneBasInterne },
+    });
+    candidats.push({
+      ancrage: { x: origineX + largeurCases - 1, y: ligneBasInterne },
+      sortie: { x: origineX + largeurCases, y: ligneBasInterne },
+    });
+
+    for (let dx = 0; dx < largeurCases; dx += 1) {
+      candidats.push({
+        ancrage: { x: origineX + dx, y: origineY },
+        sortie: { x: origineX + dx, y: origineY - 1 },
+      });
+    }
+
+    for (const candidat of candidats) {
+      if (
+        this.estDansGrille(candidat.sortie.x, candidat.sortie.y) &&
+        this.obtenirCase(candidat.sortie.x, candidat.sortie.y) === CASE_VIDE
+      ) {
+        return candidat;
+      }
+    }
+    return null;
+  }
+
   public trouverSortieLibreAdjacente(
     x: number,
     y: number,
@@ -202,7 +287,11 @@ export class Grille {
     if (typeActuel === CASE_ROUTE) {
       return true;
     }
-    if (typeActuel === CASE_MAISON || typeActuel === CASE_USINE) {
+    if (
+      typeActuel === CASE_MAISON ||
+      typeActuel === CASE_USINE ||
+      typeActuel === CASE_RESERVEE_USINE
+    ) {
       return false;
     }
     if (this.stockRoutes <= 0) {
@@ -248,33 +337,156 @@ export class Grille {
     typeBatiment: typeof CASE_MAISON | typeof CASE_USINE,
     sortieX: number,
     sortieY: number,
+    idBatiment?: string,
   ): boolean {
-    if (!this.estDansGrille(x, y) || !this.estDansGrille(sortieX, sortieY)) {
+    let id = `bat_${x}_${y}`;
+    if (idBatiment !== undefined) {
+      id = idBatiment;
+    }
+    return this.enregistrerBatimentMultiCases(
+      id,
+      x,
+      y,
+      1,
+      1,
+      typeBatiment,
+      { x, y },
+      { x: sortieX, y: sortieY },
+    );
+  }
+
+  public enregistrerBatimentMultiCases(
+    idBatiment: string,
+    origineX: number,
+    origineY: number,
+    largeurCases: number,
+    hauteurCases: number,
+    typeBatiment: typeof CASE_MAISON | typeof CASE_USINE,
+    ancrage: CoordonneesGrille,
+    sortie: CoordonneesGrille,
+  ): boolean {
+    if (!this.estDansGrille(sortie.x, sortie.y)) {
       return false;
     }
-    if (!this.sontAdjacentes(x, y, sortieX, sortieY)) {
-      return false;
-    }
-    const typeCaseBatiment = this.obtenirCase(x, y);
-    if (typeCaseBatiment !== CASE_VIDE) {
-      return false;
-    }
-    const typeCaseSortie = this.obtenirCase(sortieX, sortieY);
-    if (typeCaseSortie === CASE_EAU || typeCaseSortie === CASE_MONTAGNE) {
+    if (!this.sontAdjacentes(ancrage.x, ancrage.y, sortie.x, sortie.y)) {
       return false;
     }
 
-    this.definirCase(x, y, typeBatiment);
+    const typeCaseSortie = this.obtenirCase(sortie.x, sortie.y);
+    if (
+      typeCaseSortie === CASE_EAU ||
+      typeCaseSortie === CASE_MONTAGNE ||
+      typeCaseSortie === CASE_MAISON ||
+      typeCaseSortie === CASE_USINE ||
+      typeCaseSortie === CASE_RESERVEE_USINE
+    ) {
+      return false;
+    }
+
+    const cellulesOccupes: CoordonneesGrille[] = [];
+    for (let dy = 0; dy < hauteurCases; dy += 1) {
+      for (let dx = 0; dx < largeurCases; dx += 1) {
+        const cx = origineX + dx;
+        const cy = origineY + dy;
+        if (!this.estDansGrille(cx, cy)) {
+          return false;
+        }
+        const t = this.obtenirCase(cx, cy);
+        if (t !== CASE_VIDE && t !== CASE_RESERVEE_USINE) {
+          return false;
+        }
+        cellulesOccupes.push({ x: cx, y: cy });
+      }
+    }
+
+    for (const c of cellulesOccupes) {
+      this.definirCase(c.x, c.y, typeBatiment);
+      this.identifiantBatimentParCase.set(this.cleCellule(c.x, c.y), idBatiment);
+    }
+    this.cellulesParBatiment.set(idBatiment, cellulesOccupes);
+
+    const cleSortie = this.cleCellule(sortie.x, sortie.y);
     if (typeCaseSortie === CASE_VIDE) {
-      this.terrainsOrigine.set(this.cleCellule(sortieX, sortieY), CASE_VIDE);
-      this.definirCase(sortieX, sortieY, CASE_ROUTE);
+      this.terrainsOrigine.set(cleSortie, CASE_VIDE);
+      this.definirCase(sortie.x, sortie.y, CASE_ROUTE);
     }
 
-    const cleBatiment = this.cleCellule(x, y);
-    const cleSortie = this.cleCellule(sortieX, sortieY);
-    this.sortiesBatiments.set(cleBatiment, cleSortie);
+    const cleAncrage = this.cleCellule(ancrage.x, ancrage.y);
+    this.sortiesBatiments.set(cleAncrage, cleSortie);
+    this.infosSortieParBatiment.set(idBatiment, {
+      idBatiment,
+      ancrage,
+      sortie,
+    });
 
-    return this.connecterCases(x, y, sortieX, sortieY);
+    this.ajouterLienGraphe(cleAncrage, cleSortie);
+    this.ajouterLienGraphe(cleSortie, cleAncrage);
+    return true;
+  }
+
+  public reserverZoneExtensionUsine(
+    origineX: number,
+    origineY: number,
+    largeurCases: number,
+    hauteurCases: number,
+  ): void {
+    for (let dy = 0; dy < hauteurCases; dy += 1) {
+      for (let dx = 0; dx < largeurCases; dx += 1) {
+        const cx = origineX + dx;
+        const cy = origineY + dy;
+        if (this.estDansGrille(cx, cy) && this.obtenirCase(cx, cy) === CASE_VIDE) {
+          this.definirCase(cx, cy, CASE_RESERVEE_USINE);
+        }
+      }
+    }
+  }
+
+  public activerExtensionDoubleUsine(
+    idBatimentPrincipal: string,
+    origineExtX: number,
+    origineExtY: number,
+    largeurExt: number,
+    hauteurExt: number,
+  ): boolean {
+    const cellulesExistantes =
+      this.cellulesParBatiment.get(idBatimentPrincipal);
+    if (cellulesExistantes === undefined) {
+      return false;
+    }
+
+    for (let dy = 0; dy < hauteurExt; dy += 1) {
+      for (let dx = 0; dx < largeurExt; dx += 1) {
+        const cx = origineExtX + dx;
+        const cy = origineExtY + dy;
+        if (!this.estDansGrille(cx, cy)) {
+          return false;
+        }
+        this.definirCase(cx, cy, CASE_USINE);
+        this.identifiantBatimentParCase.set(
+          this.cleCellule(cx, cy),
+          idBatimentPrincipal,
+        );
+        cellulesExistantes.push({ x: cx, y: cy });
+      }
+    }
+    return true;
+  }
+
+  public obtenirInfosSortieBatimentParCase(
+    x: number,
+    y: number,
+  ): InfosSortieBatiment | null {
+    const idBatiment = this.identifiantBatimentParCase.get(
+      this.cleCellule(x, y),
+    );
+    if (idBatiment === undefined) {
+      return null;
+    }
+    const infos = this.infosSortieParBatiment.get(idBatiment);
+    if (infos === undefined) {
+      return null;
+    }
+    return infos;
   }
 
   public reorienterSortieBatiment(
@@ -289,12 +501,16 @@ export class Grille {
     ) {
       return false;
     }
-    if (!this.sontAdjacentes(batimentX, batimentY, nouvelleSortieX, nouvelleSortieY)) {
+
+    const cleCliquee = this.cleCellule(batimentX, batimentY);
+    const idBatiment = this.identifiantBatimentParCase.get(cleCliquee);
+    if (idBatiment === undefined) {
       return false;
     }
 
-    const typeBatiment = this.obtenirCase(batimentX, batimentY);
-    if (typeBatiment !== CASE_MAISON && typeBatiment !== CASE_USINE) {
+    const cellulesBatiment = this.cellulesParBatiment.get(idBatiment);
+    const infosActuelles = this.infosSortieParBatiment.get(idBatiment);
+    if (cellulesBatiment === undefined || infosActuelles === undefined) {
       return false;
     }
 
@@ -303,29 +519,76 @@ export class Grille {
       return false;
     }
 
-    const cleBatiment = this.cleCellule(batimentX, batimentY);
-    const cleAncienneSortie = this.sortiesBatiments.get(cleBatiment);
-    const cleNouvelleSortie = this.cleCellule(nouvelleSortieX, nouvelleSortieY);
+    let nouvelAncrage: CoordonneesGrille | null = null;
+    if (
+      this.sontAdjacentes(batimentX, batimentY, nouvelleSortieX, nouvelleSortieY)
+    ) {
+      nouvelAncrage = { x: batimentX, y: batimentY };
+    } else {
+      for (const c of cellulesBatiment) {
+        if (this.sontAdjacentes(c.x, c.y, nouvelleSortieX, nouvelleSortieY)) {
+          nouvelAncrage = c;
+          break;
+        }
+      }
+    }
 
-    if (cleAncienneSortie === cleNouvelleSortie) {
+    if (nouvelAncrage === null) {
+      return false;
+    }
+
+    const cleNouvelAncrage = this.cleCellule(nouvelAncrage.x, nouvelAncrage.y);
+    const cleNouvelleSortie = this.cleCellule(nouvelleSortieX, nouvelleSortieY);
+    const cleAncienAncrage = this.cleCellule(
+      infosActuelles.ancrage.x,
+      infosActuelles.ancrage.y,
+    );
+    const cleAncienneSortie = this.cleCellule(
+      infosActuelles.sortie.x,
+      infosActuelles.sortie.y,
+    );
+
+    if (
+      cleAncienAncrage === cleNouvelAncrage &&
+      cleAncienneSortie === cleNouvelleSortie
+    ) {
       return true;
     }
 
-    if (cleAncienneSortie !== undefined) {
-      const ancienne = this.decoderCle(cleAncienneSortie);
-      this.deconnecterCases(batimentX, batimentY, ancienne.x, ancienne.y);
-      this.sortiesBatiments.delete(cleBatiment);
+    this.deconnecterCases(
+      infosActuelles.ancrage.x,
+      infosActuelles.ancrage.y,
+      infosActuelles.sortie.x,
+      infosActuelles.sortie.y,
+    );
+    this.sortiesBatiments.delete(cleAncienAncrage);
 
-      const voisinsAncienne = this.connexions.get(cleAncienneSortie);
-      const nbVoisins = voisinsAncienne !== undefined ? voisinsAncienne.size : 0;
-      if (nbVoisins === 0 && !this.estCaseSortieObligatoire(ancienne.x, ancienne.y)) {
-        const origine = this.terrainsOrigine.get(cleAncienneSortie);
-        if (origine !== undefined) {
-          this.definirCase(ancienne.x, ancienne.y, origine);
-          this.terrainsOrigine.delete(cleAncienneSortie);
-        } else {
-          this.definirCase(ancienne.x, ancienne.y, CASE_VIDE);
-        }
+    const voisinsAncienne = this.connexions.get(cleAncienneSortie);
+    let nbVoisins = 0;
+    if (voisinsAncienne !== undefined) {
+      nbVoisins = voisinsAncienne.size;
+    }
+    if (
+      nbVoisins === 0 &&
+      !this.estCaseSortieObligatoire(
+        infosActuelles.sortie.x,
+        infosActuelles.sortie.y,
+      )
+    ) {
+      const origine = this.terrainsOrigine.get(cleAncienneSortie);
+      if (origine !== undefined) {
+        this.definirCase(
+          infosActuelles.sortie.x,
+          infosActuelles.sortie.y,
+          origine,
+        );
+        this.terrainsOrigine.delete(cleAncienneSortie);
+      } else {
+        this.definirCase(
+          infosActuelles.sortie.x,
+          infosActuelles.sortie.y,
+          CASE_VIDE,
+        );
       }
     }
 
@@ -334,9 +597,15 @@ export class Grille {
       this.definirCase(nouvelleSortieX, nouvelleSortieY, CASE_ROUTE);
     }
 
-    this.sortiesBatiments.set(cleBatiment, cleNouvelleSortie);
-    this.ajouterLienGraphe(cleBatiment, cleNouvelleSortie);
-    this.ajouterLienGraphe(cleNouvelleSortie, cleBatiment);
+    this.sortiesBatiments.set(cleNouvelAncrage, cleNouvelleSortie);
+    this.infosSortieParBatiment.set(idBatiment, {
+      idBatiment,
+      ancrage: nouvelAncrage,
+      sortie: { x: nouvelleSortieX, y: nouvelleSortieY },
+    });
+
+    this.ajouterLienGraphe(cleNouvelAncrage, cleNouvelleSortie);
+    this.ajouterLienGraphe(cleNouvelleSortie, cleNouvelAncrage);
     return true;
   }
 
@@ -350,6 +619,10 @@ export class Grille {
 
     const typeA = this.obtenirCase(ax, ay);
     const typeB = this.obtenirCase(bx, by);
+
+    if (typeA === CASE_RESERVEE_USINE || typeB === CASE_RESERVEE_USINE) {
+      return false;
+    }
 
     if (!this.respecteRegleSortieBatiment(ax, ay, bx, by, typeA)) {
       return false;
