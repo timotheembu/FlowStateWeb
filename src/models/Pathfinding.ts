@@ -1,4 +1,4 @@
-import { CONFIG_PATHFINDING } from '../config';
+import { CONFIG_INFRASTRUCTURES, CONFIG_PATHFINDING } from '../config';
 import { CoordonneesGrille, Grille } from './Grid';
 
 interface NoeudAStar {
@@ -45,8 +45,8 @@ function reconstruireChemin(
 }
 
 /**
- * Algorithme A* en 8 directions s'appuyant exclusivement sur le graphe
- * grille.obtenirVoisinsConnectes() et utilisant l'heuristique octile.
+ * Algorithme A* en 8 directions s'appuyant sur le graphe grille.obtenirVoisinsConnectes()
+ * et sur les autoroutes (raccourcis à coût réduit), avec heuristique octile.
  */
 export function trouverChemin(
   grille: Grille,
@@ -123,6 +123,37 @@ export function trouverChemin(
           x: voisin.x,
           y: voisin.y,
           cle: cleVoisin,
+          g: nouveauG,
+          f: nouveauF,
+        });
+      }
+    }
+
+    const sortiesAutoroutes = grille.obtenirAutoroutesDepuis(courant.x, courant.y);
+    for (const sortie of sortiesAutoroutes) {
+      const cleSortie = cleNoeud(sortie.x, sortie.y);
+      if (fermes.has(cleSortie)) {
+        continue;
+      }
+
+      const distanceEuclidienne = Math.hypot(
+        sortie.x - courant.x,
+        sortie.y - courant.y,
+      );
+      const coutAutoroute =
+        distanceEuclidienne * CONFIG_INFRASTRUCTURES.coutAutorouteAStarParCase;
+      const nouveauG = courant.g + coutAutoroute;
+      const gExistant = meilleursG.get(cleSortie);
+
+      if (gExistant === undefined || nouveauG < gExistant) {
+        parents.set(cleSortie, { x: courant.x, y: courant.y });
+        meilleursG.set(cleSortie, nouveauG);
+
+        const nouveauF = nouveauG + heuristiqueOctile(sortie, arrivee);
+        ouverts.push({
+          x: sortie.x,
+          y: sortie.y,
+          cle: cleSortie,
           g: nouveauG,
           f: nouveauF,
         });

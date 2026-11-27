@@ -337,6 +337,76 @@ export const CONFIG_CAMERA = {
   boutonDeplacementAuxiliaire: 1,
 } as const;
 
+export type OutilEdition =
+  | 'ROUTE'
+  | 'FEU_CIRCULATION'
+  | 'ROND_POINT'
+  | 'AUTOROUTE';
+
+export const TOUCHE_MODE_EDITION = 'KeyE';
+export const MODE_EDITION_INITIAL = true;
+
+export const CONFIG_CONTROLES = {
+  toucheModeEdition: TOUCHE_MODE_EDITION,
+  modeEditionInitial: MODE_EDITION_INITIAL,
+  toucheOutilRoute: 'Digit1',
+  toucheOutilFeu: 'Digit2',
+  toucheOutilRondPoint: 'Digit3',
+  toucheOutilAutoroute: 'Digit4',
+  boutonSourisGauche: 0,
+  boutonSourisMilieu: 1,
+  boutonSourisDroit: 2,
+} as const;
+
+export const CONFIG_INFRASTRUCTURES = {
+  stockInitialPonts: 3,
+  stockInitialTunnels: 2,
+  stockInitialFeux: 4,
+  stockInitialRondsPoints: 2,
+  stockInitialAutoroutes: 2,
+  dureeCycleFeuSec: 5.0,
+  distanceArretFeuCases: 0.65,
+  multiplicateurVitesseAutoroute: 2.0,
+  coutAutorouteAStarParCase: 0.45,
+} as const;
+
+export const CONFIG_RENDU_INFRASTRUCTURES = {
+  couleurTablierPont: 0xc2b29b,
+  couleurRambardePont: 0x8f7e68,
+  largeurPontPx: 26,
+  epaisseurRambardePx: 2.5,
+  decalageRambardePx: 12,
+  couleurPortailTunnel: 0x7d8491,
+  couleurEntreeTunnel: 0x2c323b,
+  rayonTunnelPx: 14,
+  rayonEntreeTunnelPx: 9,
+  couleurBoitierFeu: 0x2f3640,
+  couleurFeuVert: 0x58d68d,
+  couleurFeuRouge: 0xec7063,
+  rayonBoitierFeuPx: 8,
+  rayonPastilleFeuPx: 2.6,
+  decalagePastilleFeuPx: 3.4,
+  rayonRondPointPx: 20,
+  rayonIlotRondPointPx: 8,
+  couleurIlotRondPoint: 0xeae4d3,
+  couleurBordureIlotRondPoint: 0x545d6a,
+  couleurAutoroute: 0xf6d57a,
+  couleurBordureAutoroute: 0xd9b24c,
+  largeurAutoroutePx: 14,
+  largeurBordureAutoroutePx: 18,
+  decalageOmbreAutorouteX: 4,
+  decalageOmbreAutorouteY: 8,
+  alphaOmbreAutoroute: 0.18,
+  hauteurArcheAutoroutePx: 70,
+  facteurHauteurArcheDistance: 0.22,
+  rayonBadgeAutoroutePx: 11,
+  couleurBadgeAutoroute: 0xd9b24c,
+  couleurTexteBadgeAutoroute: 0xffffff,
+  taillePoliceBadgeAutoroutePx: 12,
+  facteurPointMilieuBezier: 0.5,
+  facteurSommetArcheBezier: 0.25,
+} as const;
+
 export const CONFIG_RENDU = {
   epaisseurLigneGrille: 1,
   diviseurDemiCase: 2,

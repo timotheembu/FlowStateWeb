@@ -1,10 +1,11 @@
 import {
   CONFIG_ENTITES,
+  CONFIG_INFRASTRUCTURES,
   CONFIG_PARKING_USINE,
   CouleurReseau,
   NOMBRE_PLACES_PARKING_USINE,
 } from '../config';
-import { CoordonneesGrille, Grille } from './Grid';
+import { AxeFeu, CoordonneesGrille, Grille } from './Grid';
 import { trouverChemin } from './Pathfinding';
 
 export type EtatVoiture =
@@ -24,7 +25,7 @@ export class Usine {
   public readonly x: number;
   public readonly y: number;
   public readonly couleur: CouleurReseau;
-  public readonly caseSortie: CoordonneesGrille;
+  public caseSortie: CoordonneesGrille;
   private readonly placesParking: Array<Voiture | null>;
   private demandesEnAttente: number;
   private demandesAssignees: number;
@@ -246,12 +247,13 @@ export class Voiture {
       return;
     }
 
-    this.mettreAJourDeplacementRoute(dtSecondes, toutesLesVoitures);
+    this.mettreAJourDeplacementRoute(dtSecondes, toutesLesVoitures, grille);
   }
 
   private mettreAJourDeplacementRoute(
     dtSecondes: number,
     toutesLesVoitures: readonly Voiture[],
+    grille: Grille,
   ): void {
     if (this.indexEtape >= this.itineraire.length) {
       this.finaliserTrajetRoute();
@@ -284,9 +286,22 @@ export class Voiture {
       this.dirY = vy / distance;
     }
 
-    const facteurTrafic = this.calculerFacteurTrafic(toutesLesVoitures);
-    const deplacement =
-      CONFIG_ENTITES.vitesseVoitureCasesParSec * facteurTrafic * dtSecondes;
+    if (this.doitSArreterAuFeu(grille, cible, distance)) {
+      return;
+    }
+
+    const estSurAutoroute = this.estSegmentAutoroute(grille, cible);
+    let facteurTrafic = 1;
+    if (!estSurAutoroute && !grille.estRondPoint(cible.x, cible.y)) {
+      facteurTrafic = this.calculerFacteurTrafic(toutesLesVoitures);
+    }
+
+    let vitesse = CONFIG_ENTITES.vitesseVoitureCasesParSec;
+    if (estSurAutoroute) {
+      vitesse *= CONFIG_INFRASTRUCTURES.multiplicateurVitesseAutoroute;
+    }
+
+    const deplacement = vitesse * facteurTrafic * dtSecondes;
 
     if (deplacement >= distance) {
       this.x = cible.x;
@@ -295,6 +310,43 @@ export class Voiture {
       this.x += this.dirX * deplacement;
       this.y += this.dirY * deplacement;
     }
+  }
+
+  private doitSArreterAuFeu(
+    grille: Grille,
+    cible: CoordonneesGrille,
+    distance: number,
+  ): boolean {
+    const feu = grille.obtenirFeuCirculation(cible.x, cible.y);
+    if (feu === null) {
+      return false;
+    }
+    if (distance > CONFIG_INFRASTRUCTURES.distanceArretFeuCases) {
+      return false;
+    }
+    let axeDeplacement: AxeFeu;
+    if (Math.abs(this.dirX) >= Math.abs(this.dirY)) {
+      axeDeplacement = 'HORIZONTAL';
+    } else {
+      axeDeplacement = 'VERTICAL';
+    }
+    return feu.axeVert !== axeDeplacement;
+  }
+
+  private estSegmentAutoroute(
+    grille: Grille,
+    cible: CoordonneesGrille,
+  ): boolean {
+    if (this.indexEtape <= 0) {
+      return false;
+    }
+    const precedente = this.itineraire[this.indexEtape - 1];
+    return grille.sontRelieesParAutoroute(
+      precedente.x,
+      precedente.y,
+      cible.x,
+      cible.y,
+    );
   }
 
   private estArriveeASortieUsine(): boolean {
@@ -492,7 +544,7 @@ export class Maison {
   public readonly x: number;
   public readonly y: number;
   public readonly couleur: CouleurReseau;
-  public readonly caseSortie: CoordonneesGrille;
+  public caseSortie: CoordonneesGrille;
   public readonly voitures: Voiture[];
 
   constructor(

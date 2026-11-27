@@ -1,11 +1,13 @@
-import { Application, Container, Graphics } from 'pixi.js';
+import { Application, Container, Graphics, Text } from 'pixi.js';
 import {
   CASE_EAU,
   CASE_MONTAGNE,
   CONFIG_CAMERA,
+  CONFIG_CONTROLES,
   CONFIG_PARKING_USINE,
   CONFIG_RENDU,
   CONFIG_RENDU_ENTITES,
+  CONFIG_RENDU_INFRASTRUCTURES,
   CONFIG_ROUTES,
   COULEURS_RESEAU,
   TAILLE_CASE_PX,
@@ -14,7 +16,7 @@ import {
   TypeCase,
 } from '../config';
 import { Maison, Usine, Voiture } from '../models/Entity';
-import { Grille } from '../models/Grid';
+import { CoordonneesGrille, Grille } from '../models/Grid';
 
 interface VecteurDirection {
   readonly dx: number;
@@ -35,15 +37,21 @@ const DIRECTIONS_RACCORD: readonly VecteurDirection[] = [
 export class PixiRenderer {
   private readonly application: Application;
   private readonly conteneurMonde: Container;
+  private calqueGrille: Graphics;
+  private readonly calquePontsTunnels: Graphics;
   private readonly calqueRoutes: Graphics;
+  private readonly calqueRondsPoints: Graphics;
   private readonly calqueBatiments: Graphics;
+  private readonly calqueVoitures: Container;
   private readonly calqueToitsUsines: Graphics;
   private readonly calqueDemandes: Graphics;
-  private readonly calqueVoitures: Container;
+  private readonly calqueFeux: Graphics;
+  private readonly calqueAutoroutes: Container;
   private readonly graphiquesVoitures: Map<string, Graphics>;
   private readonly calqueVignettage: Graphics;
   private readonly theme: ThemeVisuel;
   private readonly grille: Grille;
+  private modeEdition: boolean;
   private zoomActuel: number;
   private enCoursDeDeplacement: boolean;
   private dernierPointeurX: number;
@@ -52,15 +60,21 @@ export class PixiRenderer {
   constructor(grille: Grille, themeId: keyof typeof THEMES_VISUELS) {
     this.application = new Application();
     this.conteneurMonde = new Container();
+    this.calqueGrille = new Graphics();
+    this.calquePontsTunnels = new Graphics();
     this.calqueRoutes = new Graphics();
+    this.calqueRondsPoints = new Graphics();
     this.calqueBatiments = new Graphics();
+    this.calqueVoitures = new Container();
     this.calqueToitsUsines = new Graphics();
     this.calqueDemandes = new Graphics();
-    this.calqueVoitures = new Container();
+    this.calqueFeux = new Graphics();
+    this.calqueAutoroutes = new Container();
     this.graphiquesVoitures = new Map<string, Graphics>();
     this.calqueVignettage = new Graphics();
     this.grille = grille;
     this.theme = THEMES_VISUELS[themeId];
+    this.modeEdition = CONFIG_CONTROLES.modeEditionInitial;
     this.zoomActuel = CONFIG_CAMERA.zoomInitial;
     this.enCoursDeDeplacement = false;
     this.dernierPointeurX = 0;
@@ -86,6 +100,39 @@ export class PixiRenderer {
     this.attacherEvenementsCamera();
   }
 
+  public obtenirCanvas(): HTMLCanvasElement {
+    return this.application.canvas;
+  }
+
+  public definirModeEdition(actif: boolean): void {
+    this.modeEdition = actif;
+    this.calqueGrille.visible = actif;
+  }
+
+  public convertirEcranVersGrille(
+    clientX: number,
+    clientY: number,
+  ): CoordonneesGrille | null {
+    const rect = this.application.canvas.getBoundingClientRect();
+    const ecranX = clientX - rect.left;
+    const ecranY = clientY - rect.top;
+
+    const mondeX =
+      (ecranX - this.conteneurMonde.position.x) / this.zoomActuel +
+      this.conteneurMonde.pivot.x;
+    const mondeY =
+      (ecranY - this.conteneurMonde.position.y) / this.zoomActuel +
+      this.conteneurMonde.pivot.y;
+
+    const col = Math.floor(mondeX / TAILLE_CASE_PX);
+    const lig = Math.floor(mondeY / TAILLE_CASE_PX);
+
+    if (!this.grille.estDansGrille(col, lig)) {
+      return null;
+    }
+    return { x: col, y: lig };
+  }
+
   public ajouterBoucle(rappel: (dtSecondes: number) => void): void {
     this.application.ticker.add((ticker) => {
       rappel(ticker.deltaMS / CONFIG_RENDU.msParSeconde);
@@ -96,8 +143,12 @@ export class PixiRenderer {
     maisons: readonly Maison[],
     usines: readonly Usine[],
   ): void {
+    this.dessinerPontsEtTunnels();
     this.dessinerRoutes();
+    this.dessinerRondsPoints();
     this.dessinerBatiments(maisons, usines);
+    this.dessinerFeux();
+    this.dessinerAutoroutes();
     this.dessinerDemandes(usines);
   }
 
@@ -106,6 +157,7 @@ export class PixiRenderer {
     voitures: readonly Voiture[],
   ): void {
     this.dessinerDemandes(usines);
+    this.dessinerFeux();
     this.mettreAJourVoitures(voitures);
   }
 
@@ -144,8 +196,9 @@ export class PixiRenderer {
 
     this.conteneurMonde.addChild(plateau);
 
-    const calqueGrille = this.creerCalqueGrille(largeurMonde, hauteurMonde);
-    this.conteneurMonde.addChild(calqueGrille);
+    this.calqueGrille = this.creerCalqueGrille(largeurMonde, hauteurMonde);
+    this.calqueGrille.visible = this.modeEdition;
+    this.conteneurMonde.addChild(this.calqueGrille);
 
     const calqueEau = this.creerCalqueEau();
     this.conteneurMonde.addChild(calqueEau);
@@ -153,11 +206,15 @@ export class PixiRenderer {
     const calqueMontagnes = this.creerCalqueMontagnes();
     this.conteneurMonde.addChild(calqueMontagnes);
 
+    this.conteneurMonde.addChild(this.calquePontsTunnels);
     this.conteneurMonde.addChild(this.calqueRoutes);
+    this.conteneurMonde.addChild(this.calqueRondsPoints);
     this.conteneurMonde.addChild(this.calqueBatiments);
     this.conteneurMonde.addChild(this.calqueVoitures);
     this.conteneurMonde.addChild(this.calqueToitsUsines);
     this.conteneurMonde.addChild(this.calqueDemandes);
+    this.conteneurMonde.addChild(this.calqueFeux);
+    this.conteneurMonde.addChild(this.calqueAutoroutes);
 
     this.conteneurMonde.pivot.set(
       largeurMonde / CONFIG_RENDU.diviseurDemiCase,
@@ -203,6 +260,192 @@ export class PixiRenderer {
       cap: 'round',
       join: 'round',
     });
+  }
+
+  private dessinerPontsEtTunnels(): void {
+    this.calquePontsTunnels.clear();
+    const demiCase = TAILLE_CASE_PX / CONFIG_RENDU.diviseurDemiCase;
+
+    const ponts = this.grille.obtenirTousLesPonts();
+    for (const pont of ponts) {
+      const cx = pont.x * TAILLE_CASE_PX + demiCase;
+      const cy = pont.y * TAILLE_CASE_PX + demiCase;
+      const demiLargeur =
+        CONFIG_RENDU_INFRASTRUCTURES.largeurPontPx / CONFIG_RENDU.diviseurDemiCase;
+
+      this.calquePontsTunnels
+        .roundRect(
+          cx - demiLargeur,
+          cy - demiLargeur,
+          CONFIG_RENDU_INFRASTRUCTURES.largeurPontPx,
+          CONFIG_RENDU_INFRASTRUCTURES.largeurPontPx,
+          CONFIG_RENDU_ENTITES.rayonMaisonPx,
+        )
+        .fill({ color: CONFIG_RENDU_INFRASTRUCTURES.couleurTablierPont })
+        .stroke({
+          color: CONFIG_RENDU_INFRASTRUCTURES.couleurRambardePont,
+          width: CONFIG_RENDU_INFRASTRUCTURES.epaisseurRambardePx,
+        });
+    }
+
+    const tunnels = this.grille.obtenirTousLesTunnels();
+    for (const tunnel of tunnels) {
+      const cx = tunnel.x * TAILLE_CASE_PX + demiCase;
+      const cy = tunnel.y * TAILLE_CASE_PX + demiCase;
+
+      this.calquePontsTunnels
+        .circle(cx, cy, CONFIG_RENDU_INFRASTRUCTURES.rayonTunnelPx)
+        .fill({ color: CONFIG_RENDU_INFRASTRUCTURES.couleurPortailTunnel });
+      this.calquePontsTunnels
+        .circle(cx, cy, CONFIG_RENDU_INFRASTRUCTURES.rayonEntreeTunnelPx)
+        .fill({ color: CONFIG_RENDU_INFRASTRUCTURES.couleurEntreeTunnel });
+    }
+  }
+
+  private dessinerRondsPoints(): void {
+    this.calqueRondsPoints.clear();
+    const demiCase = TAILLE_CASE_PX / CONFIG_RENDU.diviseurDemiCase;
+    const rondsPoints = this.grille.obtenirTousLesRondsPoints();
+
+    for (const rp of rondsPoints) {
+      const cx = rp.x * TAILLE_CASE_PX + demiCase;
+      const cy = rp.y * TAILLE_CASE_PX + demiCase;
+
+      this.calqueRondsPoints
+        .circle(cx, cy, CONFIG_RENDU_INFRASTRUCTURES.rayonRondPointPx)
+        .fill({ color: CONFIG_ROUTES.couleurAsphalte });
+
+      this.calqueRondsPoints
+        .circle(cx, cy, CONFIG_RENDU_INFRASTRUCTURES.rayonIlotRondPointPx)
+        .fill({ color: CONFIG_RENDU_INFRASTRUCTURES.couleurIlotRondPoint })
+        .stroke({
+          color: CONFIG_RENDU_INFRASTRUCTURES.couleurBordureIlotRondPoint,
+          width: CONFIG_RENDU_INFRASTRUCTURES.epaisseurRambardePx,
+        });
+    }
+  }
+
+  private dessinerFeux(): void {
+    this.calqueFeux.clear();
+    const demiCase = TAILLE_CASE_PX / CONFIG_RENDU.diviseurDemiCase;
+    const feux = this.grille.obtenirTousLesFeux();
+
+    for (const feu of feux) {
+      const cx = feu.x * TAILLE_CASE_PX + demiCase;
+      const cy = feu.y * TAILLE_CASE_PX + demiCase;
+
+      this.calqueFeux
+        .circle(cx, cy, CONFIG_RENDU_INFRASTRUCTURES.rayonBoitierFeuPx)
+        .fill({ color: CONFIG_RENDU_INFRASTRUCTURES.couleurBoitierFeu });
+
+      let couleurH: number;
+      let couleurV: number;
+      if (feu.axeVert === 'HORIZONTAL') {
+        couleurH = CONFIG_RENDU_INFRASTRUCTURES.couleurFeuVert;
+        couleurV = CONFIG_RENDU_INFRASTRUCTURES.couleurFeuRouge;
+      } else {
+        couleurH = CONFIG_RENDU_INFRASTRUCTURES.couleurFeuRouge;
+        couleurV = CONFIG_RENDU_INFRASTRUCTURES.couleurFeuVert;
+      }
+
+      const d = CONFIG_RENDU_INFRASTRUCTURES.decalagePastilleFeuPx;
+      const r = CONFIG_RENDU_INFRASTRUCTURES.rayonPastilleFeuPx;
+
+      this.calqueFeux.circle(cx - d, cy, r).fill({ color: couleurH });
+      this.calqueFeux.circle(cx + d, cy, r).fill({ color: couleurH });
+      this.calqueFeux.circle(cx, cy - d, r).fill({ color: couleurV });
+      this.calqueFeux.circle(cx, cy + d, r).fill({ color: couleurV });
+    }
+  }
+
+  private dessinerAutoroutes(): void {
+    this.calqueAutoroutes.removeChildren();
+    const autoroutes = this.grille.obtenirToutesLesAutoroutes();
+    if (autoroutes.length === 0) {
+      return;
+    }
+
+    const demiCase = TAILLE_CASE_PX / CONFIG_RENDU.diviseurDemiCase;
+    const gfx = new Graphics();
+    this.calqueAutoroutes.addChild(gfx);
+
+    for (const auto of autoroutes) {
+      const ax = auto.depart.x * TAILLE_CASE_PX + demiCase;
+      const ay = auto.depart.y * TAILLE_CASE_PX + demiCase;
+      const bx = auto.arrivee.x * TAILLE_CASE_PX + demiCase;
+      const by = auto.arrivee.y * TAILLE_CASE_PX + demiCase;
+
+      const distance = Math.hypot(bx - ax, by - ay);
+      const hauteurArche = Math.min(
+        CONFIG_RENDU_INFRASTRUCTURES.hauteurArcheAutoroutePx,
+        distance * CONFIG_RENDU_INFRASTRUCTURES.facteurHauteurArcheDistance,
+      );
+      const cx = (ax + bx) * CONFIG_RENDU_INFRASTRUCTURES.facteurPointMilieuBezier;
+      const cy =
+        (ay + by) * CONFIG_RENDU_INFRASTRUCTURES.facteurPointMilieuBezier -
+        hauteurArche;
+
+      const ox = CONFIG_RENDU_INFRASTRUCTURES.decalageOmbreAutorouteX;
+      const oy = CONFIG_RENDU_INFRASTRUCTURES.decalageOmbreAutorouteY;
+
+      gfx
+        .moveTo(ax + ox, ay + oy)
+        .quadraticCurveTo(cx + ox, cy + oy, bx + ox, by + oy)
+        .stroke({
+          color: this.theme.ombrePortee,
+          width: CONFIG_RENDU_INFRASTRUCTURES.largeurBordureAutoroutePx,
+          alpha: CONFIG_RENDU_INFRASTRUCTURES.alphaOmbreAutoroute,
+          cap: 'round',
+        });
+
+      gfx
+        .moveTo(ax, ay)
+        .quadraticCurveTo(cx, cy, bx, by)
+        .stroke({
+          color: CONFIG_RENDU_INFRASTRUCTURES.couleurBordureAutoroute,
+          width: CONFIG_RENDU_INFRASTRUCTURES.largeurBordureAutoroutePx,
+          cap: 'round',
+        });
+
+      gfx
+        .moveTo(ax, ay)
+        .quadraticCurveTo(cx, cy, bx, by)
+        .stroke({
+          color: CONFIG_RENDU_INFRASTRUCTURES.couleurAutoroute,
+          width: CONFIG_RENDU_INFRASTRUCTURES.largeurAutoroutePx,
+          cap: 'round',
+        });
+
+      const milieuX =
+        CONFIG_RENDU_INFRASTRUCTURES.facteurSommetArcheBezier * ax +
+        CONFIG_RENDU_INFRASTRUCTURES.facteurPointMilieuBezier * cx +
+        CONFIG_RENDU_INFRASTRUCTURES.facteurSommetArcheBezier * bx;
+      const milieuY =
+        CONFIG_RENDU_INFRASTRUCTURES.facteurSommetArcheBezier * ay +
+        CONFIG_RENDU_INFRASTRUCTURES.facteurPointMilieuBezier * cy +
+        CONFIG_RENDU_INFRASTRUCTURES.facteurSommetArcheBezier * by;
+
+      gfx
+        .circle(
+          milieuX,
+          milieuY,
+          CONFIG_RENDU_INFRASTRUCTURES.rayonBadgeAutoroutePx,
+        )
+        .fill({ color: CONFIG_RENDU_INFRASTRUCTURES.couleurBadgeAutoroute });
+
+      const etiquette = new Text({
+        text: String(auto.numero),
+        style: {
+          fill: CONFIG_RENDU_INFRASTRUCTURES.couleurTexteBadgeAutoroute,
+          fontSize: CONFIG_RENDU_INFRASTRUCTURES.taillePoliceBadgeAutoroutePx,
+          fontWeight: 'bold',
+          fontFamily: 'sans-serif',
+        },
+      });
+      etiquette.anchor.set(CONFIG_RENDU_INFRASTRUCTURES.facteurPointMilieuBezier);
+      etiquette.position.set(milieuX, milieuY);
+      this.calqueAutoroutes.addChild(etiquette);
+    }
   }
 
   private dessinerBatiments(
@@ -671,10 +914,13 @@ export class PixiRenderer {
     );
 
     canvas.addEventListener('pointerdown', (evenement: PointerEvent) => {
-      if (
-        evenement.button === CONFIG_CAMERA.boutonDeplacementPrincipal ||
-        evenement.button === CONFIG_CAMERA.boutonDeplacementAuxiliaire
-      ) {
+      const autoriseGauche =
+        !this.modeEdition &&
+        evenement.button === CONFIG_CAMERA.boutonDeplacementPrincipal;
+      const autoriseMilieu =
+        evenement.button === CONFIG_CAMERA.boutonDeplacementAuxiliaire;
+
+      if (autoriseGauche || autoriseMilieu) {
         this.enCoursDeDeplacement = true;
         this.dernierPointeurX = evenement.clientX;
         this.dernierPointeurY = evenement.clientY;

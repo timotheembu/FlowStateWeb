@@ -5,6 +5,7 @@ import {
   CouleurReseau,
   THEMES_VISUELS,
 } from './config';
+import { InputHandler } from './controllers/InputHandler';
 import { Maison, Usine, Voiture } from './models/Entity';
 import { CoordonneesGrille, Grille } from './models/Grid';
 import { trouverChemin } from './models/Pathfinding';
@@ -140,7 +141,13 @@ async function demarrer(): Promise<void> {
   await rendu.initialiser(conteneur);
   rendu.rafraichirReseau(maisons, usines);
 
+  new InputHandler(grille, rendu, maisons, usines, () => {
+    rendu.rafraichirReseau(maisons, usines);
+  });
+
   rendu.ajouterBoucle((dtSecondes: number) => {
+    grille.mettreAJourFeux(dtSecondes);
+
     for (const usine of usines) {
       usine.mettreAJour(dtSecondes);
     }
