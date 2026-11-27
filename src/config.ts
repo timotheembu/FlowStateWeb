@@ -9,8 +9,40 @@ export const TAILLE_CASE_PX = 40;
 export const CASE_VIDE = 0;
 export const CASE_EAU = 1;
 export const CASE_MONTAGNE = 2;
+export const CASE_ROUTE = 3;
+export const CASE_MAISON = 4;
+export const CASE_USINE = 5;
 
-export type TypeCase = typeof CASE_VIDE | typeof CASE_EAU | typeof CASE_MONTAGNE;
+export type TypeCase =
+  | typeof CASE_VIDE
+  | typeof CASE_EAU
+  | typeof CASE_MONTAGNE
+  | typeof CASE_ROUTE
+  | typeof CASE_MAISON
+  | typeof CASE_USINE;
+
+export type CouleurReseau =
+  | 'cyan'
+  | 'corail'
+  | 'jaune_pastel'
+  | 'vert_menthe'
+  | 'violet_doux'
+  | 'orange';
+
+export interface DefinitionCouleurReseau {
+  readonly principal: number;
+  readonly fonce: number;
+  readonly nom: string;
+}
+
+export const COULEURS_RESEAU: Record<CouleurReseau, DefinitionCouleurReseau> = {
+  cyan: { principal: 0x5bc0be, fonce: 0x3f9e9c, nom: 'Cyan' },
+  corail: { principal: 0xf27d72, fonce: 0xd65f54, nom: 'Corail' },
+  jaune_pastel: { principal: 0xf4cf6a, fonce: 0xd9b24c, nom: 'Jaune Pastel' },
+  vert_menthe: { principal: 0x76cfa6, fonce: 0x57b088, nom: 'Vert Menthe' },
+  violet_doux: { principal: 0xa68dd9, fonce: 0x876dbe, nom: 'Violet Doux' },
+  orange: { principal: 0xf4a261, fonce: 0xd98443, nom: 'Orange' },
+};
 
 export type IdentifiantTheme = 'creme_sauge' | 'corail_lagon' | 'mode_nuit';
 
@@ -321,9 +353,127 @@ export const CONFIG_RENDU = {
   facteurRayonMaxVignette: 1.28,
   facteurPasRiviere: 0.25,
   facteurHarmoniqueMassif: 3,
+  msParSeconde: 1000,
 } as const;
 
 export const CONFIG_TEST_ETAPE_1 = {
   carteParDefaut: 'orleans' as IdentifiantCarte,
   themeParDefaut: 'creme_sauge' as IdentifiantTheme,
+} as const;
+
+export const CONFIG_ROUTES = {
+  couleurAsphalte: 0x545d6a,
+  couleurAsphalteBordure: 0x454d58,
+  largeurChausseePx: 22,
+  stockInitialRoutes: 30,
+  decalageVoieDroitePx: 5.5,
+  decalageOmbreRouteX: 2,
+  decalageOmbreRouteY: 3,
+  alphaOmbreRoute: 0.16,
+} as const;
+
+export const CONFIG_ENTITES = {
+  voituresParMaison: 2,
+  vitesseVoitureCasesParSec: 3.4,
+  dureeArretUsineSec: 1.5,
+  intervalleDemandeUsineSec: 4.0,
+  delaiPremiereDemandeSec: 0.8,
+  maxDemandesParUsine: 6,
+  distanceDetectionTraficCases: 0.75,
+  distanceArretTraficCases: 0.42,
+  facteurRalentissementTrafic: 0.35,
+  seuilMemeSensProduitScalaire: 0.5,
+  seuilArriveeEtapeCases: 0.05,
+  seuilDistanceNulle: 0.0001,
+} as const;
+
+export const CONFIG_PATHFINDING = {
+  coutOrthogonal: 1,
+  coutDiagonal: 1.414,
+} as const;
+
+export const CONFIG_RENDU_ENTITES = {
+  tailleMaisonPx: 24,
+  rayonMaisonPx: 5,
+  largeurAlleeMaisonPx: 10,
+  couleurCorpsMaison: 0xffffff,
+  largeurUsinePx: 36,
+  hauteurUsinePx: 36,
+  rayonUsinePx: 7,
+  couleurParkingUsine: 0x4a525e,
+  couleurMarquageParking: 0xffffff,
+  alphaMarquageParking: 0.75,
+  epaisseurMarquageParking: 1.5,
+  nbPlacesParkingUsine: 3,
+  rayonPastilleDemandePx: 3.4,
+  espacementPastillesPx: 9,
+  hauteurToitUsinePx: 15,
+  longueurVoiturePx: 13,
+  largeurVoiturePx: 8,
+  rayonVoiturePx: 3,
+  decalageOmbreEntiteX: 2.5,
+  decalageOmbreEntiteY: 3.5,
+  alphaOmbreEntite: 0.22,
+  couleurPareBriseVoiture: 0x2f3640,
+  alphaPareBriseVoiture: 0.45,
+  margeParkingBasPx: 5,
+  margePastillesHautPx: 8,
+  diviseurMoitie: 2,
+  diviseurQuart: 4,
+  decalageAlleeFacteur: 0.42,
+  hauteurLigneParkingPx: 7,
+  decalagePareBriseX: 2.5,
+  largeurPareBrisePx: 3.5,
+  hauteurPareBrisePx: 5.5,
+  rayonPareBrisePx: 1,
+} as const;
+
+export const CONFIG_DEMO_ETAPE_2 = {
+  carteDemo: 'orleans' as IdentifiantCarte,
+  themeDemo: 'creme_sauge' as IdentifiantTheme,
+  paireCyan: {
+    maison: { x: 6, y: 6 },
+    sortieMaison: { x: 7, y: 6 },
+    usine: { x: 22, y: 9 },
+    sortieUsine: { x: 21, y: 9 },
+    route: [
+      { x: 7, y: 6 },
+      { x: 8, y: 6 },
+      { x: 9, y: 7 },
+      { x: 10, y: 8 },
+      { x: 11, y: 8 },
+      { x: 12, y: 8 },
+      { x: 13, y: 8 },
+      { x: 14, y: 9 },
+      { x: 15, y: 9 },
+      { x: 16, y: 9 },
+      { x: 17, y: 9 },
+      { x: 18, y: 9 },
+      { x: 19, y: 9 },
+      { x: 20, y: 9 },
+      { x: 21, y: 9 },
+    ],
+  },
+  paireCorail: {
+    maison: { x: 9, y: 22 },
+    sortieMaison: { x: 10, y: 22 },
+    usine: { x: 24, y: 21 },
+    sortieUsine: { x: 23, y: 21 },
+    route: [
+      { x: 10, y: 22 },
+      { x: 11, y: 22 },
+      { x: 12, y: 21 },
+      { x: 13, y: 20 },
+      { x: 14, y: 20 },
+      { x: 15, y: 20 },
+      { x: 16, y: 20 },
+      { x: 17, y: 21 },
+      { x: 18, y: 22 },
+      { x: 19, y: 22 },
+      { x: 20, y: 22 },
+      { x: 21, y: 22 },
+      { x: 22, y: 21 },
+      { x: 23, y: 21 },
+    ],
+  },
 } as const;

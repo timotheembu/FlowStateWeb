@@ -4,11 +4,15 @@ import {
   CASE_MONTAGNE,
   CONFIG_CAMERA,
   CONFIG_RENDU,
+  CONFIG_RENDU_ENTITES,
+  CONFIG_ROUTES,
+  COULEURS_RESEAU,
   TAILLE_CASE_PX,
   THEMES_VISUELS,
   ThemeVisuel,
   TypeCase,
 } from '../config';
+import { Maison, Usine, Voiture } from '../models/Entity';
 import { Grille } from '../models/Grid';
 
 interface VecteurDirection {
@@ -25,11 +29,16 @@ const DIRECTIONS_RACCORD: readonly VecteurDirection[] = [
 
 /**
  * Moteur de rendu WebGL (PixiJS v8) avec anticrénelage,
- * reliefs organiques sans effet d'escalier, ombres douces, vignettage et caméra zoomable.
+ * reliefs organiques, rubans d'asphalte lisses, bâtiments, voitures et caméra zoomable.
  */
 export class PixiRenderer {
   private readonly application: Application;
   private readonly conteneurMonde: Container;
+  private readonly calqueRoutes: Graphics;
+  private readonly calqueBatiments: Graphics;
+  private readonly calqueDemandes: Graphics;
+  private readonly calqueVoitures: Container;
+  private readonly graphiquesVoitures: Map<string, Graphics>;
   private readonly calqueVignettage: Graphics;
   private readonly theme: ThemeVisuel;
   private readonly grille: Grille;
@@ -41,6 +50,11 @@ export class PixiRenderer {
   constructor(grille: Grille, themeId: keyof typeof THEMES_VISUELS) {
     this.application = new Application();
     this.conteneurMonde = new Container();
+    this.calqueRoutes = new Graphics();
+    this.calqueBatiments = new Graphics();
+    this.calqueDemandes = new Graphics();
+    this.calqueVoitures = new Container();
+    this.graphiquesVoitures = new Map<string, Graphics>();
     this.calqueVignettage = new Graphics();
     this.grille = grille;
     this.theme = THEMES_VISUELS[themeId];
@@ -67,6 +81,29 @@ export class PixiRenderer {
     this.centrerCamera();
     this.dessinerVignettage();
     this.attacherEvenementsCamera();
+  }
+
+  public ajouterBoucle(rappel: (dtSecondes: number) => void): void {
+    this.application.ticker.add((ticker) => {
+      rappel(ticker.deltaMS / CONFIG_RENDU.msParSeconde);
+    });
+  }
+
+  public rafraichirReseau(
+    maisons: readonly Maison[],
+    usines: readonly Usine[],
+  ): void {
+    this.dessinerRoutes();
+    this.dessinerBatiments(maisons, usines);
+    this.dessinerDemandes(usines);
+  }
+
+  public mettreAJourEntites(
+    usines: readonly Usine[],
+    voitures: readonly Voiture[],
+  ): void {
+    this.dessinerDemandes(usines);
+    this.mettreAJourVoitures(voitures);
   }
 
   private dessinerScene(): void {
@@ -113,10 +150,289 @@ export class PixiRenderer {
     const calqueMontagnes = this.creerCalqueMontagnes();
     this.conteneurMonde.addChild(calqueMontagnes);
 
+    this.conteneurMonde.addChild(this.calqueRoutes);
+    this.conteneurMonde.addChild(this.calqueVoitures);
+    this.conteneurMonde.addChild(this.calqueBatiments);
+    this.conteneurMonde.addChild(this.calqueDemandes);
+
     this.conteneurMonde.pivot.set(
       largeurMonde / CONFIG_RENDU.diviseurDemiCase,
       hauteurMonde / CONFIG_RENDU.diviseurDemiCase,
     );
+  }
+
+  private dessinerRoutes(): void {
+    this.calqueRoutes.clear();
+
+    const aretes = this.grille.obtenirToutesLesAretes();
+    if (aretes.length === 0) {
+      return;
+    }
+
+    const demiCase = TAILLE_CASE_PX / CONFIG_RENDU.diviseurDemiCase;
+
+    for (const arete of aretes) {
+      const ax = arete.a.x * TAILLE_CASE_PX + demiCase + CONFIG_ROUTES.decalageOmbreRouteX;
+      const ay = arete.a.y * TAILLE_CASE_PX + demiCase + CONFIG_ROUTES.decalageOmbreRouteY;
+      const bx = arete.b.x * TAILLE_CASE_PX + demiCase + CONFIG_ROUTES.decalageOmbreRouteX;
+      const by = arete.b.y * TAILLE_CASE_PX + demiCase + CONFIG_ROUTES.decalageOmbreRouteY;
+      this.calqueRoutes.moveTo(ax, ay).lineTo(bx, by);
+    }
+    this.calqueRoutes.stroke({
+      color: this.theme.ombrePortee,
+      width: CONFIG_ROUTES.largeurChausseePx,
+      alpha: CONFIG_ROUTES.alphaOmbreRoute,
+      cap: 'round',
+      join: 'round',
+    });
+
+    for (const arete of aretes) {
+      const ax = arete.a.x * TAILLE_CASE_PX + demiCase;
+      const ay = arete.a.y * TAILLE_CASE_PX + demiCase;
+      const bx = arete.b.x * TAILLE_CASE_PX + demiCase;
+      const by = arete.b.y * TAILLE_CASE_PX + demiCase;
+      this.calqueRoutes.moveTo(ax, ay).lineTo(bx, by);
+    }
+    this.calqueRoutes.stroke({
+      color: CONFIG_ROUTES.couleurAsphalte,
+      width: CONFIG_ROUTES.largeurChausseePx,
+      cap: 'round',
+      join: 'round',
+    });
+  }
+
+  private dessinerBatiments(
+    maisons: readonly Maison[],
+    usines: readonly Usine[],
+  ): void {
+    this.calqueBatiments.clear();
+    const demiCase = TAILLE_CASE_PX / CONFIG_RENDU.diviseurDemiCase;
+
+    for (const maison of maisons) {
+      const cx = maison.x * TAILLE_CASE_PX + demiCase;
+      const cy = maison.y * TAILLE_CASE_PX + demiCase;
+      const sx = maison.caseSortie.x * TAILLE_CASE_PX + demiCase;
+      const sy = maison.caseSortie.y * TAILLE_CASE_PX + demiCase;
+
+      const alleeX = cx + (sx - cx) * CONFIG_RENDU_ENTITES.decalageAlleeFacteur;
+      const alleeY = cy + (sy - cy) * CONFIG_RENDU_ENTITES.decalageAlleeFacteur;
+
+      this.calqueBatiments
+        .moveTo(cx, cy)
+        .lineTo(alleeX, alleeY)
+        .stroke({
+          color: CONFIG_ROUTES.couleurAsphalte,
+          width: CONFIG_RENDU_ENTITES.largeurAlleeMaisonPx,
+          cap: 'round',
+        });
+
+      const taille = CONFIG_RENDU_ENTITES.tailleMaisonPx;
+      const demiTaille = taille / CONFIG_RENDU_ENTITES.diviseurMoitie;
+      const rayon = CONFIG_RENDU_ENTITES.rayonMaisonPx;
+      const palette = COULEURS_RESEAU[maison.couleur];
+
+      this.calqueBatiments
+        .roundRect(
+          cx - demiTaille + CONFIG_RENDU_ENTITES.decalageOmbreEntiteX,
+          cy - demiTaille + CONFIG_RENDU_ENTITES.decalageOmbreEntiteY,
+          taille,
+          taille,
+          rayon,
+        )
+        .fill({
+          color: this.theme.ombrePortee,
+          alpha: CONFIG_RENDU_ENTITES.alphaOmbreEntite,
+        });
+
+      this.calqueBatiments
+        .roundRect(cx - demiTaille, cy - demiTaille, taille, taille, rayon)
+        .fill({ color: palette.principal });
+
+      const tailleToit = taille / CONFIG_RENDU_ENTITES.diviseurMoitie;
+      const demiToit = tailleToit / CONFIG_RENDU_ENTITES.diviseurMoitie;
+      this.calqueBatiments
+        .roundRect(
+          cx - demiToit,
+          cy - demiToit,
+          tailleToit,
+          tailleToit,
+          rayon / CONFIG_RENDU_ENTITES.diviseurMoitie,
+        )
+        .fill({ color: CONFIG_RENDU_ENTITES.couleurCorpsMaison });
+    }
+
+    for (const usine of usines) {
+      const cx = usine.x * TAILLE_CASE_PX + demiCase;
+      const cy = usine.y * TAILLE_CASE_PX + demiCase;
+      const largeur = CONFIG_RENDU_ENTITES.largeurUsinePx;
+      const hauteur = CONFIG_RENDU_ENTITES.hauteurUsinePx;
+      const demiL = largeur / CONFIG_RENDU_ENTITES.diviseurMoitie;
+      const demiH = hauteur / CONFIG_RENDU_ENTITES.diviseurMoitie;
+      const rayon = CONFIG_RENDU_ENTITES.rayonUsinePx;
+      const palette = COULEURS_RESEAU[usine.couleur];
+
+      this.calqueBatiments
+        .roundRect(
+          cx - demiL + CONFIG_RENDU_ENTITES.decalageOmbreEntiteX,
+          cy - demiH + CONFIG_RENDU_ENTITES.decalageOmbreEntiteY,
+          largeur,
+          hauteur,
+          rayon,
+        )
+        .fill({
+          color: this.theme.ombrePortee,
+          alpha: CONFIG_RENDU_ENTITES.alphaOmbreEntite,
+        });
+
+      this.calqueBatiments
+        .roundRect(cx - demiL, cy - demiH, largeur, hauteur, rayon)
+        .fill({ color: CONFIG_RENDU_ENTITES.couleurParkingUsine });
+
+      this.calqueBatiments
+        .roundRect(
+          cx - demiL,
+          cy - demiH,
+          largeur,
+          CONFIG_RENDU_ENTITES.hauteurToitUsinePx,
+          rayon,
+        )
+        .fill({ color: palette.principal });
+
+      const nbPlaces = CONFIG_RENDU_ENTITES.nbPlacesParkingUsine;
+      const espacement = largeur / (nbPlaces + 1);
+      const yBas = cy + demiH - CONFIG_RENDU_ENTITES.margeParkingBasPx;
+      const yHaut = yBas - CONFIG_RENDU_ENTITES.hauteurLigneParkingPx;
+
+      for (let i = 1; i <= nbPlaces; i += 1) {
+        const lx = cx - demiL + espacement * i;
+        this.calqueBatiments.moveTo(lx, yHaut).lineTo(lx, yBas);
+      }
+      this.calqueBatiments.stroke({
+        color: CONFIG_RENDU_ENTITES.couleurMarquageParking,
+        width: CONFIG_RENDU_ENTITES.epaisseurMarquageParking,
+        alpha: CONFIG_RENDU_ENTITES.alphaMarquageParking,
+        cap: 'round',
+      });
+    }
+  }
+
+  private dessinerDemandes(usines: readonly Usine[]): void {
+    this.calqueDemandes.clear();
+    const demiCase = TAILLE_CASE_PX / CONFIG_RENDU.diviseurDemiCase;
+
+    for (const usine of usines) {
+      const nbDemandes = usine.obtenirDemandesEnAttente();
+      if (nbDemandes <= 0) {
+        continue;
+      }
+
+      const cx = usine.x * TAILLE_CASE_PX + demiCase;
+      const cy =
+        usine.y * TAILLE_CASE_PX +
+        demiCase -
+        CONFIG_RENDU_ENTITES.hauteurUsinePx / CONFIG_RENDU_ENTITES.diviseurMoitie +
+        CONFIG_RENDU_ENTITES.margePastillesHautPx;
+
+      const nbParLigne = CONFIG_RENDU_ENTITES.nbPlacesParkingUsine;
+      const espacement = CONFIG_RENDU_ENTITES.espacementPastillesPx;
+
+      for (let i = 0; i < nbDemandes; i += 1) {
+        const colonne = i % nbParLigne;
+        const ligne = Math.floor(i / nbParLigne);
+        const decalageX = (colonne - (nbParLigne - 1) / CONFIG_RENDU_ENTITES.diviseurMoitie) * espacement;
+        const decalageY = ligne * espacement;
+
+        this.calqueDemandes.circle(
+          cx + decalageX,
+          cy + decalageY,
+          CONFIG_RENDU_ENTITES.rayonPastilleDemandePx,
+        );
+      }
+    }
+
+    this.calqueDemandes.fill({
+      color: CONFIG_RENDU_ENTITES.couleurMarquageParking,
+    });
+  }
+
+  private mettreAJourVoitures(voitures: readonly Voiture[]): void {
+    const demiCase = TAILLE_CASE_PX / CONFIG_RENDU.diviseurDemiCase;
+
+    for (const voiture of voitures) {
+      const gfx = this.obtenirOuCreerGraphiqueVoiture(voiture);
+      const etat = voiture.obtenirEtat();
+      const estEnCirculation =
+        etat === 'ALLER_USINE' || etat === 'RETOUR_MAISON';
+
+      if (!estEnCirculation) {
+        gfx.visible = false;
+        continue;
+      }
+
+      gfx.visible = true;
+      const droiteX = -voiture.dirY;
+      const droiteY = voiture.dirX;
+      const px =
+        voiture.x * TAILLE_CASE_PX +
+        demiCase +
+        droiteX * CONFIG_ROUTES.decalageVoieDroitePx;
+      const py =
+        voiture.y * TAILLE_CASE_PX +
+        demiCase +
+        droiteY * CONFIG_ROUTES.decalageVoieDroitePx;
+
+      gfx.position.set(px, py);
+      gfx.rotation = Math.atan2(voiture.dirY, voiture.dirX);
+    }
+  }
+
+  private obtenirOuCreerGraphiqueVoiture(voiture: Voiture): Graphics {
+    const existant = this.graphiquesVoitures.get(voiture.id);
+    if (existant !== undefined) {
+      return existant;
+    }
+
+    const gfx = new Graphics();
+    const L = CONFIG_RENDU_ENTITES.longueurVoiturePx;
+    const l = CONFIG_RENDU_ENTITES.largeurVoiturePx;
+    const demiL = L / CONFIG_RENDU_ENTITES.diviseurMoitie;
+    const demil = l / CONFIG_RENDU_ENTITES.diviseurMoitie;
+    const palette = COULEURS_RESEAU[voiture.couleur];
+
+    gfx
+      .roundRect(
+        -demiL + CONFIG_RENDU_ENTITES.decalageOmbreEntiteX,
+        -demil + CONFIG_RENDU_ENTITES.decalageOmbreEntiteY,
+        L,
+        l,
+        CONFIG_RENDU_ENTITES.rayonVoiturePx,
+      )
+      .fill({
+        color: this.theme.ombrePortee,
+        alpha: CONFIG_RENDU_ENTITES.alphaOmbreEntite,
+      });
+
+    gfx
+      .roundRect(-demiL, -demil, L, l, CONFIG_RENDU_ENTITES.rayonVoiturePx)
+      .fill({ color: palette.principal });
+
+    gfx
+      .roundRect(
+        CONFIG_RENDU_ENTITES.decalagePareBriseX -
+          CONFIG_RENDU_ENTITES.largeurPareBrisePx / CONFIG_RENDU_ENTITES.diviseurMoitie,
+        -CONFIG_RENDU_ENTITES.hauteurPareBrisePx / CONFIG_RENDU_ENTITES.diviseurMoitie,
+        CONFIG_RENDU_ENTITES.largeurPareBrisePx,
+        CONFIG_RENDU_ENTITES.hauteurPareBrisePx,
+        CONFIG_RENDU_ENTITES.rayonPareBrisePx,
+      )
+      .fill({
+        color: CONFIG_RENDU_ENTITES.couleurPareBriseVoiture,
+        alpha: CONFIG_RENDU_ENTITES.alphaPareBriseVoiture,
+      });
+
+    this.calqueVoitures.addChild(gfx);
+    this.graphiquesVoitures.set(voiture.id, gfx);
+    return gfx;
   }
 
   private creerCalqueGrille(largeurMonde: number, hauteurMonde: number): Graphics {
@@ -208,10 +524,6 @@ export class PixiRenderer {
     return graphiques;
   }
 
-  /**
-   * Trace des formes continues et arrondies en reliant chaque case active
-   * à ses voisines cardinales et diagonales pour supprimer tout effet d'escalier.
-   */
   private dessinerTerrainOrganique(
     graphiques: Graphics,
     typeCible: TypeCase,
