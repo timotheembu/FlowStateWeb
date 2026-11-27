@@ -3,6 +3,7 @@ import {
   CASE_EAU,
   CASE_MONTAGNE,
   CONFIG_CAMERA,
+  CONFIG_PARKING_USINE,
   CONFIG_RENDU,
   CONFIG_RENDU_ENTITES,
   CONFIG_ROUTES,
@@ -36,6 +37,7 @@ export class PixiRenderer {
   private readonly conteneurMonde: Container;
   private readonly calqueRoutes: Graphics;
   private readonly calqueBatiments: Graphics;
+  private readonly calqueToitsUsines: Graphics;
   private readonly calqueDemandes: Graphics;
   private readonly calqueVoitures: Container;
   private readonly graphiquesVoitures: Map<string, Graphics>;
@@ -52,6 +54,7 @@ export class PixiRenderer {
     this.conteneurMonde = new Container();
     this.calqueRoutes = new Graphics();
     this.calqueBatiments = new Graphics();
+    this.calqueToitsUsines = new Graphics();
     this.calqueDemandes = new Graphics();
     this.calqueVoitures = new Container();
     this.graphiquesVoitures = new Map<string, Graphics>();
@@ -151,8 +154,9 @@ export class PixiRenderer {
     this.conteneurMonde.addChild(calqueMontagnes);
 
     this.conteneurMonde.addChild(this.calqueRoutes);
-    this.conteneurMonde.addChild(this.calqueVoitures);
     this.conteneurMonde.addChild(this.calqueBatiments);
+    this.conteneurMonde.addChild(this.calqueVoitures);
+    this.conteneurMonde.addChild(this.calqueToitsUsines);
     this.conteneurMonde.addChild(this.calqueDemandes);
 
     this.conteneurMonde.pivot.set(
@@ -206,6 +210,7 @@ export class PixiRenderer {
     usines: readonly Usine[],
   ): void {
     this.calqueBatiments.clear();
+    this.calqueToitsUsines.clear();
     const demiCase = TAILLE_CASE_PX / CONFIG_RENDU.diviseurDemiCase;
 
     for (const maison of maisons) {
@@ -288,7 +293,30 @@ export class PixiRenderer {
         .roundRect(cx - demiL, cy - demiH, largeur, hauteur, rayon)
         .fill({ color: CONFIG_RENDU_ENTITES.couleurParkingUsine });
 
-      this.calqueBatiments
+      const places = CONFIG_PARKING_USINE.placesRelativeCases;
+      const demiLargeurPlacePx =
+        CONFIG_PARKING_USINE.demiLargeurPlaceCases * TAILLE_CASE_PX;
+      const yBas = cy + demiH - CONFIG_PARKING_USINE.margeParkingBasPx;
+      const yHaut = yBas - CONFIG_PARKING_USINE.hauteurLigneParkingPx;
+
+      for (let i = 0; i < places.length; i += 1) {
+        const centrePlaceX = cx + places[i].decalageX * TAILLE_CASE_PX;
+        const bordGaucheX = centrePlaceX - demiLargeurPlacePx;
+        this.calqueBatiments.moveTo(bordGaucheX, yHaut).lineTo(bordGaucheX, yBas);
+
+        if (i === places.length - 1) {
+          const bordDroitX = centrePlaceX + demiLargeurPlacePx;
+          this.calqueBatiments.moveTo(bordDroitX, yHaut).lineTo(bordDroitX, yBas);
+        }
+      }
+      this.calqueBatiments.stroke({
+        color: CONFIG_RENDU_ENTITES.couleurMarquageParking,
+        width: CONFIG_RENDU_ENTITES.epaisseurMarquageParking,
+        alpha: CONFIG_RENDU_ENTITES.alphaMarquageParking,
+        cap: 'round',
+      });
+
+      this.calqueToitsUsines
         .roundRect(
           cx - demiL,
           cy - demiH,
@@ -297,22 +325,6 @@ export class PixiRenderer {
           rayon,
         )
         .fill({ color: palette.principal });
-
-      const nbPlaces = CONFIG_RENDU_ENTITES.nbPlacesParkingUsine;
-      const espacement = largeur / (nbPlaces + 1);
-      const yBas = cy + demiH - CONFIG_RENDU_ENTITES.margeParkingBasPx;
-      const yHaut = yBas - CONFIG_RENDU_ENTITES.hauteurLigneParkingPx;
-
-      for (let i = 1; i <= nbPlaces; i += 1) {
-        const lx = cx - demiL + espacement * i;
-        this.calqueBatiments.moveTo(lx, yHaut).lineTo(lx, yBas);
-      }
-      this.calqueBatiments.stroke({
-        color: CONFIG_RENDU_ENTITES.couleurMarquageParking,
-        width: CONFIG_RENDU_ENTITES.epaisseurMarquageParking,
-        alpha: CONFIG_RENDU_ENTITES.alphaMarquageParking,
-        cap: 'round',
-      });
     }
   }
 
@@ -333,7 +345,7 @@ export class PixiRenderer {
         CONFIG_RENDU_ENTITES.hauteurUsinePx / CONFIG_RENDU_ENTITES.diviseurMoitie +
         CONFIG_RENDU_ENTITES.margePastillesHautPx;
 
-      const nbParLigne = CONFIG_RENDU_ENTITES.nbPlacesParkingUsine;
+      const nbParLigne = CONFIG_RENDU_ENTITES.nbColonnesPastillesUsine;
       const espacement = CONFIG_RENDU_ENTITES.espacementPastillesPx;
 
       for (let i = 0; i < nbDemandes; i += 1) {
@@ -360,26 +372,24 @@ export class PixiRenderer {
 
     for (const voiture of voitures) {
       const gfx = this.obtenirOuCreerGraphiqueVoiture(voiture);
-      const etat = voiture.obtenirEtat();
-      const estEnCirculation =
-        etat === 'ALLER_USINE' || etat === 'RETOUR_MAISON';
-
-      if (!estEnCirculation) {
+      if (!voiture.estVisible()) {
         gfx.visible = false;
         continue;
       }
 
       gfx.visible = true;
-      const droiteX = -voiture.dirY;
-      const droiteY = voiture.dirX;
-      const px =
-        voiture.x * TAILLE_CASE_PX +
-        demiCase +
-        droiteX * CONFIG_ROUTES.decalageVoieDroitePx;
-      const py =
-        voiture.y * TAILLE_CASE_PX +
-        demiCase +
-        droiteY * CONFIG_ROUTES.decalageVoieDroitePx;
+      let decalageX = 0;
+      let decalageY = 0;
+
+      if (voiture.estSurVoieRoutiere()) {
+        const droiteX = -voiture.dirY;
+        const droiteY = voiture.dirX;
+        decalageX = droiteX * CONFIG_ROUTES.decalageVoieDroitePx;
+        decalageY = droiteY * CONFIG_ROUTES.decalageVoieDroitePx;
+      }
+
+      const px = voiture.x * TAILLE_CASE_PX + demiCase + decalageX;
+      const py = voiture.y * TAILLE_CASE_PX + demiCase + decalageY;
 
       gfx.position.set(px, py);
       gfx.rotation = Math.atan2(voiture.dirY, voiture.dirX);

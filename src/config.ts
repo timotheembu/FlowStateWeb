@@ -392,22 +392,44 @@ export const CONFIG_PATHFINDING = {
   coutDiagonal: 1.414,
 } as const;
 
+export const NOMBRE_PLACES_PARKING_USINE = 4;
+
+export interface DecalagePlaceParking {
+  readonly decalageX: number;
+  readonly decalageY: number;
+}
+
+export const CONFIG_PARKING_USINE = {
+  nombrePlaces: NOMBRE_PLACES_PARKING_USINE,
+  placesRelativeCases: [
+    { decalageX: -0.375, decalageY: 0.18 },
+    { decalageX: -0.125, decalageY: 0.18 },
+    { decalageX: 0.125, decalageY: 0.18 },
+    { decalageX: 0.375, decalageY: 0.18 },
+  ] as readonly DecalagePlaceParking[],
+  demiLargeurPlaceCases: 0.125,
+  angleOrientationRad: -Math.PI / 2,
+  vitesseManoeuvreCasesParSec: 2.2,
+  hauteurLigneParkingPx: 14,
+  margeParkingBasPx: 4,
+} as const;
+
 export const CONFIG_RENDU_ENTITES = {
   tailleMaisonPx: 24,
   rayonMaisonPx: 5,
   largeurAlleeMaisonPx: 10,
   couleurCorpsMaison: 0xffffff,
-  largeurUsinePx: 36,
-  hauteurUsinePx: 36,
+  largeurUsinePx: 42,
+  hauteurUsinePx: 38,
   rayonUsinePx: 7,
   couleurParkingUsine: 0x4a525e,
   couleurMarquageParking: 0xffffff,
   alphaMarquageParking: 0.75,
   epaisseurMarquageParking: 1.5,
-  nbPlacesParkingUsine: 3,
-  rayonPastilleDemandePx: 3.4,
+  nbColonnesPastillesUsine: 3,
+  rayonPastilleDemandePx: 3.2,
   espacementPastillesPx: 9,
-  hauteurToitUsinePx: 15,
+  hauteurToitUsinePx: 14,
   longueurVoiturePx: 13,
   largeurVoiturePx: 8,
   rayonVoiturePx: 3,
@@ -416,12 +438,10 @@ export const CONFIG_RENDU_ENTITES = {
   alphaOmbreEntite: 0.22,
   couleurPareBriseVoiture: 0x2f3640,
   alphaPareBriseVoiture: 0.45,
-  margeParkingBasPx: 5,
-  margePastillesHautPx: 8,
+  margePastillesHautPx: 7,
   diviseurMoitie: 2,
   diviseurQuart: 4,
   decalageAlleeFacteur: 0.42,
-  hauteurLigneParkingPx: 7,
   decalagePareBriseX: 2.5,
   largeurPareBrisePx: 3.5,
   hauteurPareBrisePx: 5.5,
