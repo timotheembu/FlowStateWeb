@@ -46,9 +46,17 @@ async function demarrer(): Promise<void> {
           ui.afficherModaleGameOver(scoreFinal, meilleurScore);
         }
       },
-      surChangementFacteurZoomExpansion: (facteurZoom: number) => {
+      surChangementFacteurZoomExpansion: (
+        facteurZoom: number,
+        centreQuartier,
+        progressionExpansion,
+      ) => {
         if (rendu !== null) {
-          rendu.definirFacteurZoomExpansion(facteurZoom);
+          rendu.definirFacteurZoomExpansion(
+            facteurZoom,
+            centreQuartier,
+            progressionExpansion,
+          );
         }
       },
     },

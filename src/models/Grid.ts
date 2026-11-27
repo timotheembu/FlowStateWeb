@@ -8,10 +8,13 @@ import {
   CASE_USINE,
   CASE_VIDE,
   CONFIG_INFRASTRUCTURES,
+  CONFIG_PROGRESSION,
   CONFIG_RENDU,
   CONFIG_ROUTES,
   DefinitionCarte,
+  HAUTEUR_USINE_CASES,
   IdentifiantCarte,
+  LARGEUR_USINE_CASES,
   ParametresBassin,
   ParametresMassif,
   ParametresRiviereSinus,
@@ -50,6 +53,12 @@ export interface InfosSortieBatiment {
   readonly idBatiment: string;
   readonly ancrage: CoordonneesGrille;
   readonly sortie: CoordonneesGrille;
+}
+
+export interface AnalyseZoneExpansion {
+  readonly besoinPont: boolean;
+  readonly besoinTunnel: boolean;
+  readonly riveSepareeDisponible: boolean;
 }
 
 /**
@@ -394,6 +403,126 @@ export class Grille {
     }
 
     return meilleureComposante;
+  }
+
+  /**
+   * Trouve le meilleur centre de quartier initial sur la zone terrestre principale
+   * afin qu'un rayon compact (RAYON_SPAWN_INITIAL) contienne un emplacement d'usine 3x2
+   * et plusieurs emplacements de maisons très proches.
+   */
+  public trouverCentreQuartierInitial(
+    zonePrincipale: Set<string>,
+    rayonInitial: number,
+  ): CoordonneesGrille {
+    const centreGrille = Math.floor(
+      this.largeur / CONFIG_RENDU.diviseurDemiCase,
+    );
+    const marge = CONFIG_PROGRESSION.margeBordGrilleSpawn + rayonInitial;
+    let meilleurCentre: CoordonneesGrille = {
+      x: centreGrille,
+      y: centreGrille,
+    };
+    let meilleurScore = -1;
+
+    for (let cy = marge; cy < this.hauteur - marge; cy += 1) {
+      for (let cx = marge; cx < this.largeur - marge; cx += 1) {
+        if (!zonePrincipale.has(this.cleCellule(cx, cy))) {
+          continue;
+        }
+
+        let nbVides = 0;
+        let possedePlaceUsine = false;
+
+        for (let y = cy - rayonInitial; y <= cy + rayonInitial; y += 1) {
+          for (let x = cx - rayonInitial; x <= cx + rayonInitial; x += 1) {
+            if (
+              this.estDansGrille(x, y) &&
+              this.obtenirCase(x, y) === CASE_VIDE &&
+              zonePrincipale.has(this.cleCellule(x, y))
+            ) {
+              nbVides += 1;
+            }
+            if (
+              !possedePlaceUsine &&
+              x + LARGEUR_USINE_CASES - 1 <= cx + rayonInitial &&
+              y + HAUTEUR_USINE_CASES - 1 <= cy + rayonInitial &&
+              this.zoneEstVide(x, y, LARGEUR_USINE_CASES, HAUTEUR_USINE_CASES)
+            ) {
+              possedePlaceUsine = true;
+            }
+          }
+        }
+
+        if (!possedePlaceUsine) {
+          continue;
+        }
+
+        const distanceCentre = Math.hypot(cx - centreGrille, cy - centreGrille);
+        const score = nbVides - distanceCentre;
+        if (score > meilleurScore) {
+          meilleurScore = score;
+          meilleurCentre = { x: cx, y: cy };
+        }
+      }
+    }
+
+    return meilleurCentre;
+  }
+
+  /**
+   * Analyse la couronne située juste au-delà du rayon actuel pour anticiper
+   * les besoins en Pont (rivière + rive séparée) ou en Tunnel (massif montagneux).
+   */
+  public analyserProchaineZoneExpansion(
+    centreQuartier: CoordonneesGrille,
+    rayonActuel: number,
+    caseReferenceTerrestre: CoordonneesGrille | null,
+  ): AnalyseZoneExpansion {
+    const rayonInterne = Math.floor(rayonActuel);
+    const rayonExterne = Math.ceil(
+      rayonActuel + CONFIG_PROGRESSION.margeCouronneExpansionCases,
+    );
+
+    const minX = Math.max(0, centreQuartier.x - rayonExterne);
+    const maxX = Math.min(this.largeur - 1, centreQuartier.x + rayonExterne);
+    const minY = Math.max(0, centreQuartier.y - rayonExterne);
+    const maxY = Math.min(this.hauteur - 1, centreQuartier.y + rayonExterne);
+
+    let aEau = false;
+    let aMontagne = false;
+    let riveSepareeDisponible = false;
+
+    for (let y = minY; y <= maxY; y += 1) {
+      for (let x = minX; x <= maxX; x += 1) {
+        const dx = Math.abs(x - centreQuartier.x);
+        const dy = Math.abs(y - centreQuartier.y);
+        const distChebyshev = Math.max(dx, dy);
+
+        const typeCase = this.obtenirCase(x, y);
+        if (typeCase === CASE_EAU) {
+          aEau = true;
+        } else if (typeCase === CASE_MONTAGNE && distChebyshev >= rayonInterne) {
+          aMontagne = true;
+        } else if (
+          typeCase === CASE_VIDE &&
+          distChebyshev > rayonInterne &&
+          caseReferenceTerrestre !== null &&
+          !riveSepareeDisponible
+        ) {
+          if (
+            !this.estAccessibleParRouteSimple(caseReferenceTerrestre, { x, y })
+          ) {
+            riveSepareeDisponible = true;
+          }
+        }
+      }
+    }
+
+    return {
+      besoinPont: aEau && riveSepareeDisponible,
+      besoinTunnel: aMontagne,
+      riveSepareeDisponible,
+    };
   }
 
   public estDansGrille(x: number, y: number): boolean {

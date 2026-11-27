@@ -371,7 +371,7 @@ export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
 export const CONFIG_CAMERA = {
   zoomInitial: 1.0,
   zoomMin: 0.55,
-  zoomMax: 2.4,
+  zoomMax: 4.2,
   sensibiliteZoomMolette: 0.0012,
   facteurCadrageInitial: 0.86,
   boutonDeplacementPrincipal: 0,
@@ -425,10 +425,16 @@ export const LARGEUR_DOUBLE_USINE_CASES = 4;
 export const HAUTEUR_DOUBLE_USINE_CASES = 2;
 export const PROBABILITE_DOUBLE_USINE = 0.15;
 export const INTERVALLE_SPAWN_INITIAL = 34.0;
-export const ZONE_VISIBLE_INITIALE = 7;
-export const SEUIL_DEBUT_DEZOOM_BATIMENTS = 6;
-export const SEUIL_DEBUT_DEZOOM_JOURS = 5;
+export const ZONE_VISIBLE_INITIALE = 9;
+export const RAYON_SPAWN_INITIAL = 3;
+export const PAS_EXPANSION_RAYON_PAR_SEMAINE = 1.4;
+export const PAS_DEZOOM_PAR_BATIMENT = 0.65;
+export const SEUIL_DISTANCE_AUTOROUTE = 9;
+export const SEUIL_DEBUT_DEZOOM_BATIMENTS = 5;
+export const SEUIL_DEBUT_DEZOOM_JOURS = 4;
 export const SEUIL_SEMAINES_SANS_OBSTACLE = 2;
+export const MARGE_COURONNE_EXPANSION_CASES = 3;
+export const RAYON_RECHERCHE_DEPART_QUARTIER = 8;
 
 export const CONFIG_PROGRESSION = {
   intervalleSpawnInitialSec: INTERVALLE_SPAWN_INITIAL,
@@ -439,20 +445,28 @@ export const CONFIG_PROGRESSION = {
   probabiliteDoubleUsine: PROBABILITE_DOUBLE_USINE,
   nbMaxUsines: 8,
   nbMaxMaisons: 28,
-  rayonSpawnInitialCases: ZONE_VISIBLE_INITIALE,
-  pasExpansionRayonCases: 1.0,
+  zoneVisibleInitialeCases: ZONE_VISIBLE_INITIALE,
+  zoneVisibleMaxCases: TAILLE_GRILLE,
+  rayonSpawnInitialCases: RAYON_SPAWN_INITIAL,
+  pasExpansionRayonCases: 0.45,
+  pasExpansionRayonParSemaine: PAS_EXPANSION_RAYON_PAR_SEMAINE,
+  pasDezoomParBatiment: PAS_DEZOOM_PAR_BATIMENT,
   rayonSpawnMaxCases: 14,
+  seuilDistanceAutoroute: SEUIL_DISTANCE_AUTOROUTE,
+  margeCouronneExpansionCases: MARGE_COURONNE_EXPANSION_CASES,
+  rayonRechercheDepartQuartier: RAYON_RECHERCHE_DEPART_QUARTIER,
   seuilDebutDezoomBatiments: SEUIL_DEBUT_DEZOOM_BATIMENTS,
   seuilDebutDezoomJours: SEUIL_DEBUT_DEZOOM_JOURS,
   seuilSemainesSansObstacle: SEUIL_SEMAINES_SANS_OBSTACLE,
-  facteurZoomDebutPartie: 1.35,
+  facteurZoomDebutPartie: TAILLE_GRILLE / ZONE_VISIBLE_INITIALE,
   facteurZoomFinExpansion: 1.0,
   vitesseInterpolationZoomCamera: 2.5,
   seuilCritiqueDemandesUsine: SEUIL_DEFAITE_USINE,
-  distanceMinEntreUsinesCases: 5,
-  distanceMinMaisonUsineCases: 3,
-  nbMaxTentativesPlacement: 120,
+  distanceMinEntreUsinesCases: 4,
+  distanceMinMaisonUsineCases: 2,
+  nbMaxTentativesPlacement: 140,
   margeBordGrilleSpawn: 2,
+  margeVisibleAutourSpawnCases: 3,
 } as const;
 
 export const CONFIG_TEMPS_ET_RECOMPENSES = {

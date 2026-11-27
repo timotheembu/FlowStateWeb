@@ -54,6 +54,8 @@ export class PixiRenderer {
   private modeEdition: boolean;
   private zoomActuel: number;
   private facteurZoomExpansion: number;
+  private centreQuartierCible: CoordonneesGrille | null;
+  private progressionExpansion: number;
   private enCoursDeDeplacement: boolean;
   private dernierPointeurX: number;
   private dernierPointeurY: number;
@@ -78,6 +80,8 @@ export class PixiRenderer {
     this.modeEdition = CONFIG_CONTROLES.modeEditionInitial;
     this.zoomActuel = CONFIG_CAMERA.zoomInitial;
     this.facteurZoomExpansion = 1;
+    this.centreQuartierCible = null;
+    this.progressionExpansion = 1;
     this.enCoursDeDeplacement = false;
     this.dernierPointeurX = 0;
     this.dernierPointeurY = 0;
@@ -125,8 +129,18 @@ export class PixiRenderer {
     this.dessinerVignettage();
   }
 
-  public definirFacteurZoomExpansion(facteur: number): void {
+  public definirFacteurZoomExpansion(
+    facteur: number,
+    centreQuartier?: CoordonneesGrille,
+    progressionExpansion?: number,
+  ): void {
     this.facteurZoomExpansion = facteur;
+    if (centreQuartier !== undefined) {
+      this.centreQuartierCible = centreQuartier;
+    }
+    if (progressionExpansion !== undefined) {
+      this.progressionExpansion = progressionExpansion;
+    }
     this.centrerCamera();
   }
 
@@ -937,6 +951,20 @@ export class PixiRenderer {
     const hauteurEcran = this.application.screen.height;
     const largeurMonde = this.grille.obtenirLargeur() * TAILLE_CASE_PX;
     const hauteurMonde = this.grille.obtenirHauteur() * TAILLE_CASE_PX;
+
+    const centreGrilleX = largeurMonde / CONFIG_RENDU.diviseurDemiCase;
+    const centreGrilleY = hauteurMonde / CONFIG_RENDU.diviseurDemiCase;
+
+    if (this.centreQuartierCible !== null) {
+      const demiCase = TAILLE_CASE_PX / CONFIG_RENDU.diviseurDemiCase;
+      const qx = this.centreQuartierCible.x * TAILLE_CASE_PX + demiCase;
+      const qy = this.centreQuartierCible.y * TAILLE_CASE_PX + demiCase;
+      const pivotX = qx + (centreGrilleX - qx) * this.progressionExpansion;
+      const pivotY = qy + (centreGrilleY - qy) * this.progressionExpansion;
+      this.conteneurMonde.pivot.set(pivotX, pivotY);
+    } else {
+      this.conteneurMonde.pivot.set(centreGrilleX, centreGrilleY);
+    }
 
     const echelleX = largeurEcran / largeurMonde;
     const echelleY = hauteurEcran / hauteurMonde;
