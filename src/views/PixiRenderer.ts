@@ -53,6 +53,7 @@ export class PixiRenderer {
   private grille: Grille;
   private modeEdition: boolean;
   private zoomActuel: number;
+  private zoomMinAutorise: number;
   private facteurZoomExpansion: number;
   private centreQuartierCible: CoordonneesGrille | null;
   private progressionExpansion: number;
@@ -79,6 +80,7 @@ export class PixiRenderer {
     this.theme = THEMES_VISUELS[themeId];
     this.modeEdition = CONFIG_CONTROLES.modeEditionInitial;
     this.zoomActuel = CONFIG_CAMERA.zoomInitial;
+    this.zoomMinAutorise = CONFIG_CAMERA.zoomMin;
     this.facteurZoomExpansion = 1;
     this.centreQuartierCible = null;
     this.progressionExpansion = 1;
@@ -973,6 +975,10 @@ export class PixiRenderer {
       CONFIG_CAMERA.facteurCadrageInitial *
       this.facteurZoomExpansion;
 
+    this.zoomMinAutorise = Math.min(
+      CONFIG_CAMERA.zoomMax,
+      Math.max(CONFIG_CAMERA.zoomMin, zoomAdapte),
+    );
     this.zoomActuel = this.bornerZoom(zoomAdapte);
     this.conteneurMonde.scale.set(this.zoomActuel);
     this.conteneurMonde.position.set(
@@ -1078,8 +1084,8 @@ export class PixiRenderer {
   }
 
   private bornerZoom(zoom: number): number {
-    if (zoom < CONFIG_CAMERA.zoomMin) {
-      return CONFIG_CAMERA.zoomMin;
+    if (zoom < this.zoomMinAutorise) {
+      return this.zoomMinAutorise;
     }
     if (zoom > CONFIG_CAMERA.zoomMax) {
       return CONFIG_CAMERA.zoomMax;

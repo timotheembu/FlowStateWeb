@@ -208,6 +208,10 @@ export class InputHandler {
         return;
       }
 
+      if (!this.grille.peutPlacerRoute(cellule.x, cellule.y)) {
+        return;
+      }
+
       this.enTrainDeTracer = true;
       this.historiqueTrace = [cellule];
       if (this.grille.placerRoute(cellule.x, cellule.y)) {
@@ -276,6 +280,8 @@ export class InputHandler {
         );
       }
       this.batimentEnReorientation = null;
+      this.enTrainDeTracer = true;
+      this.historiqueTrace = [cellule];
       this.surChangementReseau();
     }
   }
@@ -319,6 +325,18 @@ export class InputHandler {
       const avantDernier =
         this.historiqueTrace[this.historiqueTrace.length - 2];
       if (cellule.x === avantDernier.x && cellule.y === avantDernier.y) {
+        if (this.grille.aOuvrageProvisoireEnCours()) {
+          if (
+            this.grille.reculerDansOuvrageProvisoire(
+              avantDernier.x,
+              avantDernier.y,
+            )
+          ) {
+            this.historiqueTrace.pop();
+            this.surChangementReseau();
+          }
+          return;
+        }
         this.grille.deconnecterCases(
           avantDernier.x,
           avantDernier.y,
@@ -349,6 +367,9 @@ export class InputHandler {
   }
 
   private reinitialiserGestes(): void {
+    if (this.grille.annulerOuvrageProvisoire()) {
+      this.surChangementReseau();
+    }
     this.enTrainDeTracer = false;
     this.enTrainDeGommer = false;
     this.batimentEnReorientation = null;

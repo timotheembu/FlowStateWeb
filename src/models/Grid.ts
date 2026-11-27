@@ -3,8 +3,10 @@ import {
   CASE_EAU,
   CASE_MAISON,
   CASE_MONTAGNE,
+  CASE_PONT,
   CASE_RESERVEE_USINE,
   CASE_ROUTE,
+  CASE_TUNNEL,
   CASE_USINE,
   CASE_VIDE,
   CONFIG_INFRASTRUCTURES,
@@ -49,6 +51,20 @@ export interface Autoroute {
   readonly arrivee: CoordonneesGrille;
 }
 
+export type TypeOuvrage = 'PONT' | 'TUNNEL';
+
+export interface OuvrageFranchissement {
+  readonly id: string;
+  readonly type: TypeOuvrage;
+  readonly cases: CoordonneesGrille[];
+}
+
+interface OuvrageProvisoire {
+  readonly type: TypeOuvrage;
+  readonly ancrageTerre: CoordonneesGrille;
+  readonly cases: CoordonneesGrille[];
+}
+
 export interface InfosSortieBatiment {
   readonly idBatiment: string;
   readonly ancrage: CoordonneesGrille;
@@ -79,6 +95,10 @@ export class Grille {
   private readonly infosSortieParBatiment: Map<string, InfosSortieBatiment>;
   private readonly ponts: Set<string>;
   private readonly tunnels: Set<string>;
+  private readonly ouvragesParId: Map<string, OuvrageFranchissement>;
+  private readonly idOuvrageParCase: Map<string, string>;
+  private compteurOuvrages: number;
+  private ouvrageProvisoire: OuvrageProvisoire | null;
   private readonly feuxCirculation: Map<string, FeuCirculation>;
   private readonly rondsPoints: Set<string>;
   private readonly autoroutes: Autoroute[];
@@ -102,6 +122,10 @@ export class Grille {
     this.infosSortieParBatiment = new Map<string, InfosSortieBatiment>();
     this.ponts = new Set<string>();
     this.tunnels = new Set<string>();
+    this.ouvragesParId = new Map<string, OuvrageFranchissement>();
+    this.idOuvrageParCase = new Map<string, string>();
+    this.compteurOuvrages = 0;
+    this.ouvrageProvisoire = null;
     this.feuxCirculation = new Map<string, FeuCirculation>();
     this.rondsPoints = new Set<string>();
     this.autoroutes = [];
@@ -549,29 +573,40 @@ export class Grille {
     this.cellules[y][x] = typeCase;
   }
 
+  public estCaseRoutiere(x: number, y: number): boolean {
+    if (!this.estDansGrille(x, y)) {
+      return false;
+    }
+    const typeActuel = this.obtenirCase(x, y);
+    if (
+      typeActuel === CASE_ROUTE ||
+      typeActuel === CASE_PONT ||
+      typeActuel === CASE_TUNNEL
+    ) {
+      return true;
+    }
+    return false;
+  }
+
   public peutPlacerRoute(x: number, y: number): boolean {
     if (!this.estDansGrille(x, y)) {
       return false;
     }
     const typeActuel = this.obtenirCase(x, y);
-    if (typeActuel === CASE_ROUTE) {
+    if (this.estCaseRoutiere(x, y)) {
       return true;
     }
     if (
       typeActuel === CASE_MAISON ||
       typeActuel === CASE_USINE ||
-      typeActuel === CASE_RESERVEE_USINE
+      typeActuel === CASE_RESERVEE_USINE ||
+      typeActuel === CASE_EAU ||
+      typeActuel === CASE_MONTAGNE
     ) {
       return false;
     }
     if (this.stockRoutes <= 0) {
       return false;
-    }
-    if (typeActuel === CASE_EAU) {
-      return this.stockPonts > 0;
-    }
-    if (typeActuel === CASE_MONTAGNE) {
-      return this.stockTunnels > 0;
     }
     return typeActuel === CASE_VIDE;
   }
@@ -580,24 +615,103 @@ export class Grille {
     if (!this.peutPlacerRoute(x, y)) {
       return false;
     }
-    const typeActuel = this.obtenirCase(x, y);
-    if (typeActuel === CASE_ROUTE) {
+    if (this.estCaseRoutiere(x, y)) {
       return true;
     }
 
+    const typeActuel = this.obtenirCase(x, y);
     const cle = this.cleCellule(x, y);
     this.terrainsOrigine.set(cle, typeActuel);
-
-    if (typeActuel === CASE_EAU) {
-      this.ponts.add(cle);
-      this.stockPonts -= 1;
-    } else if (typeActuel === CASE_MONTAGNE) {
-      this.tunnels.add(cle);
-      this.stockTunnels -= 1;
-    }
-
     this.definirCase(x, y, CASE_ROUTE);
     this.stockRoutes -= 1;
+    return true;
+  }
+
+  public aOuvrageProvisoireEnCours(): boolean {
+    return this.ouvrageProvisoire !== null;
+  }
+
+  public annulerOuvrageProvisoire(): boolean {
+    if (this.ouvrageProvisoire === null) {
+      return false;
+    }
+
+    const prov = this.ouvrageProvisoire;
+    let precedent = prov.ancrageTerre;
+
+    for (const c of prov.cases) {
+      this.deconnecterCases(precedent.x, precedent.y, c.x, c.y);
+      const cle = this.cleCellule(c.x, c.y);
+      this.ponts.delete(cle);
+      this.tunnels.delete(cle);
+
+      const origine = this.terrainsOrigine.get(cle);
+      if (origine !== undefined) {
+        this.definirCase(c.x, c.y, origine);
+        this.terrainsOrigine.delete(cle);
+      } else if (prov.type === 'PONT') {
+        this.definirCase(c.x, c.y, CASE_EAU);
+      } else {
+        this.definirCase(c.x, c.y, CASE_MONTAGNE);
+      }
+
+      this.stockRoutes += 1;
+      precedent = c;
+    }
+
+    this.ouvrageProvisoire = null;
+    return true;
+  }
+
+  public reculerDansOuvrageProvisoire(
+    cibleX: number,
+    cibleY: number,
+  ): boolean {
+    if (this.ouvrageProvisoire === null) {
+      return false;
+    }
+    const prov = this.ouvrageProvisoire;
+    if (prov.cases.length === 0) {
+      return false;
+    }
+
+    const derniereCase = prov.cases[prov.cases.length - 1];
+    let avantDerniere = prov.ancrageTerre;
+    if (prov.cases.length >= 2) {
+      avantDerniere = prov.cases[prov.cases.length - 2];
+    }
+
+    if (cibleX !== avantDerniere.x || cibleY !== avantDerniere.y) {
+      return false;
+    }
+
+    this.deconnecterCases(
+      avantDerniere.x,
+      avantDerniere.y,
+      derniereCase.x,
+      derniereCase.y,
+    );
+    prov.cases.pop();
+
+    const cle = this.cleCellule(derniereCase.x, derniereCase.y);
+    this.ponts.delete(cle);
+    this.tunnels.delete(cle);
+
+    const origine = this.terrainsOrigine.get(cle);
+    if (origine !== undefined) {
+      this.definirCase(derniereCase.x, derniereCase.y, origine);
+      this.terrainsOrigine.delete(cle);
+    } else if (prov.type === 'PONT') {
+      this.definirCase(derniereCase.x, derniereCase.y, CASE_EAU);
+    } else {
+      this.definirCase(derniereCase.x, derniereCase.y, CASE_MONTAGNE);
+    }
+
+    this.stockRoutes += 1;
+
+    if (prov.cases.length === 0) {
+      this.ouvrageProvisoire = null;
+    }
     return true;
   }
 
@@ -901,6 +1015,14 @@ export class Grille {
       return false;
     }
 
+    if (this.ouvrageProvisoire !== null) {
+      return this.progresserOuFinaliserOuvrageProvisoire(ax, ay, bx, by);
+    }
+
+    if (typeB === CASE_EAU || typeB === CASE_MONTAGNE) {
+      return this.demarrerOuvrageProvisoire(ax, ay, bx, by, typeB);
+    }
+
     const aEstBatiment = typeA === CASE_MAISON || typeA === CASE_USINE;
     const bEstBatiment = typeB === CASE_MAISON || typeB === CASE_USINE;
 
@@ -923,6 +1045,159 @@ export class Grille {
 
     this.ajouterLienGraphe(cleA, cleB);
     this.ajouterLienGraphe(cleB, cleA);
+    return true;
+  }
+
+  private demarrerOuvrageProvisoire(
+    ax: number,
+    ay: number,
+    bx: number,
+    by: number,
+    typeObstacle: typeof CASE_EAU | typeof CASE_MONTAGNE,
+  ): boolean {
+    const typeA = this.obtenirCase(ax, ay);
+    const aEstTerreFerme =
+      typeA === CASE_ROUTE || typeA === CASE_VIDE;
+    if (!aEstTerreFerme) {
+      return false;
+    }
+
+    let typeOuvrage: TypeOuvrage = 'PONT';
+    if (typeObstacle === CASE_EAU) {
+      if (this.stockPonts <= 0) {
+        return false;
+      }
+      typeOuvrage = 'PONT';
+    } else {
+      if (this.stockTunnels <= 0) {
+        return false;
+      }
+      typeOuvrage = 'TUNNEL';
+    }
+
+    let routesRequises = 1;
+    if (typeA === CASE_VIDE) {
+      routesRequises = 2;
+    }
+    if (this.stockRoutes < routesRequises) {
+      return false;
+    }
+
+    if (typeA === CASE_VIDE) {
+      this.placerRoute(ax, ay);
+    }
+
+    const cleB = this.cleCellule(bx, by);
+    this.terrainsOrigine.set(cleB, typeObstacle);
+    if (typeOuvrage === 'PONT') {
+      this.ponts.add(cleB);
+      this.definirCase(bx, by, CASE_PONT);
+    } else {
+      this.tunnels.add(cleB);
+      this.definirCase(bx, by, CASE_TUNNEL);
+    }
+    this.stockRoutes -= 1;
+
+    const cleA = this.cleCellule(ax, ay);
+    this.ajouterLienGraphe(cleA, cleB);
+    this.ajouterLienGraphe(cleB, cleA);
+
+    this.ouvrageProvisoire = {
+      type: typeOuvrage,
+      ancrageTerre: { x: ax, y: ay },
+      cases: [{ x: bx, y: by }],
+    };
+    return true;
+  }
+
+  private progresserOuFinaliserOuvrageProvisoire(
+    ax: number,
+    ay: number,
+    bx: number,
+    by: number,
+  ): boolean {
+    if (this.ouvrageProvisoire === null) {
+      return false;
+    }
+
+    const prov = this.ouvrageProvisoire;
+    const derniere = prov.cases[prov.cases.length - 1];
+    if (derniere.x !== ax || derniere.y !== ay) {
+      return false;
+    }
+
+    for (const c of prov.cases) {
+      if (c.x === bx && c.y === by) {
+        return false;
+      }
+    }
+
+    const typeB = this.obtenirCase(bx, by);
+    const estMemeObstacle =
+      (prov.type === 'PONT' && typeB === CASE_EAU) ||
+      (prov.type === 'TUNNEL' && typeB === CASE_MONTAGNE);
+
+    if (estMemeObstacle) {
+      if (this.stockRoutes <= 0) {
+        return false;
+      }
+      const cleB = this.cleCellule(bx, by);
+      this.terrainsOrigine.set(cleB, typeB);
+      if (prov.type === 'PONT') {
+        this.ponts.add(cleB);
+        this.definirCase(bx, by, CASE_PONT);
+      } else {
+        this.tunnels.add(cleB);
+        this.definirCase(bx, by, CASE_TUNNEL);
+      }
+      this.stockRoutes -= 1;
+
+      const cleA = this.cleCellule(ax, ay);
+      this.ajouterLienGraphe(cleA, cleB);
+      this.ajouterLienGraphe(cleB, cleA);
+
+      prov.cases.push({ x: bx, y: by });
+      return true;
+    }
+
+    const estTerreFerme = typeB === CASE_VIDE || typeB === CASE_ROUTE;
+    if (!estTerreFerme) {
+      return false;
+    }
+
+    if (typeB === CASE_VIDE) {
+      if (this.stockRoutes <= 0) {
+        return false;
+      }
+      this.placerRoute(bx, by);
+    }
+
+    const cleA = this.cleCellule(ax, ay);
+    const cleB = this.cleCellule(bx, by);
+    this.ajouterLienGraphe(cleA, cleB);
+    this.ajouterLienGraphe(cleB, cleA);
+
+    this.compteurOuvrages += 1;
+    const idOuvrage = `ouvrage_${this.compteurOuvrages}`;
+    const casesValidees: CoordonneesGrille[] = [];
+    for (const c of prov.cases) {
+      casesValidees.push({ x: c.x, y: c.y });
+      this.idOuvrageParCase.set(this.cleCellule(c.x, c.y), idOuvrage);
+    }
+
+    this.ouvragesParId.set(idOuvrage, {
+      id: idOuvrage,
+      type: prov.type,
+      cases: casesValidees,
+    });
+
+    if (prov.type === 'PONT') {
+      this.stockPonts -= 1;
+    } else {
+      this.stockTunnels -= 1;
+    }
+
+    this.ouvrageProvisoire = null;
     return true;
   }
 
@@ -973,9 +1248,14 @@ export class Grille {
       return false;
     }
 
-    const typeActuel = this.obtenirCase(x, y);
-    if (typeActuel !== CASE_ROUTE) {
+    if (!this.estCaseRoutiere(x, y)) {
       return false;
+    }
+
+    const cle = this.cleCellule(x, y);
+    const idOuvrage = this.idOuvrageParCase.get(cle);
+    if (idOuvrage !== undefined) {
+      return this.supprimerOuvrageComplet(idOuvrage);
     }
 
     let modifie = false;
@@ -1005,7 +1285,6 @@ export class Grille {
       this.deconnecterCases(x, y, voisin.x, voisin.y);
     }
 
-    const cle = this.cleCellule(x, y);
     if (this.ponts.has(cle)) {
       this.ponts.delete(cle);
       this.stockPonts += 1;
@@ -1024,6 +1303,49 @@ export class Grille {
     }
 
     this.stockRoutes += 1;
+    return true;
+  }
+
+  private supprimerOuvrageComplet(idOuvrage: string): boolean {
+    const ouvrage = this.ouvragesParId.get(idOuvrage);
+    if (ouvrage === undefined) {
+      return false;
+    }
+
+    for (const c of ouvrage.cases) {
+      this.supprimerFeuCirculation(c.x, c.y);
+      this.supprimerRondPoint(c.x, c.y);
+      this.supprimerAutoroutesSurCase(c.x, c.y);
+
+      const voisins = this.obtenirVoisinsConnectes(c.x, c.y);
+      for (const voisin of voisins) {
+        this.deconnecterCases(c.x, c.y, voisin.x, voisin.y);
+      }
+
+      const cleCase = this.cleCellule(c.x, c.y);
+      this.ponts.delete(cleCase);
+      this.tunnels.delete(cleCase);
+      this.idOuvrageParCase.delete(cleCase);
+
+      const terrainOrigine = this.terrainsOrigine.get(cleCase);
+      if (terrainOrigine !== undefined) {
+        this.definirCase(c.x, c.y, terrainOrigine);
+        this.terrainsOrigine.delete(cleCase);
+      } else if (ouvrage.type === 'PONT') {
+        this.definirCase(c.x, c.y, CASE_EAU);
+      } else {
+        this.definirCase(c.x, c.y, CASE_MONTAGNE);
+      }
+
+      this.stockRoutes += 1;
+    }
+
+    this.ouvragesParId.delete(idOuvrage);
+    if (ouvrage.type === 'PONT') {
+      this.stockPonts += 1;
+    } else {
+      this.stockTunnels += 1;
+    }
     return true;
   }
 

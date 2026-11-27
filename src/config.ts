@@ -13,6 +13,8 @@ export const CASE_ROUTE = 3;
 export const CASE_MAISON = 4;
 export const CASE_USINE = 5;
 export const CASE_RESERVEE_USINE = 6;
+export const CASE_PONT = 7;
+export const CASE_TUNNEL = 8;
 
 export type TypeCase =
   | typeof CASE_VIDE
@@ -21,7 +23,9 @@ export type TypeCase =
   | typeof CASE_ROUTE
   | typeof CASE_MAISON
   | typeof CASE_USINE
-  | typeof CASE_RESERVEE_USINE;
+  | typeof CASE_RESERVEE_USINE
+  | typeof CASE_PONT
+  | typeof CASE_TUNNEL;
 
 export type CouleurReseau =
   | 'cyan'
