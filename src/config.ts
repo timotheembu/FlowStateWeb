@@ -424,19 +424,28 @@ export const HAUTEUR_USINE_CASES = 2;
 export const LARGEUR_DOUBLE_USINE_CASES = 4;
 export const HAUTEUR_DOUBLE_USINE_CASES = 2;
 export const PROBABILITE_DOUBLE_USINE = 0.15;
+export const INTERVALLE_SPAWN_INITIAL = 34.0;
+export const ZONE_VISIBLE_INITIALE = 7;
+export const SEUIL_DEBUT_DEZOOM_BATIMENTS = 6;
+export const SEUIL_DEBUT_DEZOOM_JOURS = 5;
+export const SEUIL_SEMAINES_SANS_OBSTACLE = 2;
 
 export const CONFIG_PROGRESSION = {
-  intervalleSpawnInitialSec: 8.5,
+  intervalleSpawnInitialSec: INTERVALLE_SPAWN_INITIAL,
+  facteurAccelerationSpawnDebut: 0.96,
   facteurAccelerationSpawn: 0.94,
-  intervalleSpawnMinSec: 3.6,
+  intervalleSpawnMinSec: 9.0,
   probabiliteNouvelleUsine: 0.28,
   probabiliteDoubleUsine: PROBABILITE_DOUBLE_USINE,
   nbMaxUsines: 8,
   nbMaxMaisons: 28,
-  rayonSpawnInitialCases: 7,
-  pasExpansionRayonCases: 1.2,
+  rayonSpawnInitialCases: ZONE_VISIBLE_INITIALE,
+  pasExpansionRayonCases: 1.0,
   rayonSpawnMaxCases: 14,
-  facteurZoomDebutPartie: 1.32,
+  seuilDebutDezoomBatiments: SEUIL_DEBUT_DEZOOM_BATIMENTS,
+  seuilDebutDezoomJours: SEUIL_DEBUT_DEZOOM_JOURS,
+  seuilSemainesSansObstacle: SEUIL_SEMAINES_SANS_OBSTACLE,
+  facteurZoomDebutPartie: 1.35,
   facteurZoomFinExpansion: 1.0,
   vitesseInterpolationZoomCamera: 2.5,
   seuilCritiqueDemandesUsine: SEUIL_DEFAITE_USINE,
@@ -506,12 +515,18 @@ export const CONFIG_APERCU_CARTE = {
   baseHexadecimale: 16,
 } as const;
 
+export const STOCK_PONTS_INITIAL = 0;
+export const STOCK_TUNNELS_INITIAL = 0;
+export const STOCK_FEUX_INITIAL = 0;
+export const STOCK_RONDS_POINTS_INITIAL = 0;
+export const STOCK_AUTOROUTES_INITIAL = 0;
+
 export const CONFIG_INFRASTRUCTURES = {
-  stockInitialPonts: 3,
-  stockInitialTunnels: 2,
-  stockInitialFeux: 4,
-  stockInitialRondsPoints: 2,
-  stockInitialAutoroutes: 2,
+  stockInitialPonts: STOCK_PONTS_INITIAL,
+  stockInitialTunnels: STOCK_TUNNELS_INITIAL,
+  stockInitialFeux: STOCK_FEUX_INITIAL,
+  stockInitialRondsPoints: STOCK_RONDS_POINTS_INITIAL,
+  stockInitialAutoroutes: STOCK_AUTOROUTES_INITIAL,
   dureeCycleFeuSec: 5.0,
   distanceArretFeuCases: 0.65,
   multiplicateurVitesseAutoroute: 2.0,

@@ -56,6 +56,7 @@ export class GameEngine {
   private extensionsDoublesEnAttente: ExtensionDoubleReservee[];
   private scoreActuel: number;
   private jourIndex: number;
+  private joursTotauxEcoules: number;
   private chronoJourSec: number;
   private numeroSemaine: number;
   private enCoursDePartie: boolean;
@@ -67,6 +68,7 @@ export class GameEngine {
   private intervalleSpawnActuelSec: number;
   private indiceCouleurSuivante: number;
   private compteurEntites: number;
+  private zoneTerrestrePrincipale: Set<string>;
 
   constructor(
     scoreManager: ScoreManager,
@@ -85,6 +87,7 @@ export class GameEngine {
     this.extensionsDoublesEnAttente = [];
     this.scoreActuel = 0;
     this.jourIndex = 0;
+    this.joursTotauxEcoules = 0;
     this.chronoJourSec = 0;
     this.numeroSemaine = 1;
     this.enCoursDePartie = false;
@@ -96,6 +99,7 @@ export class GameEngine {
     this.intervalleSpawnActuelSec = CONFIG_PROGRESSION.intervalleSpawnInitialSec;
     this.indiceCouleurSuivante = 0;
     this.compteurEntites = 0;
+    this.zoneTerrestrePrincipale = new Set<string>();
   }
 
   public obtenirGrille(): Grille {
@@ -164,6 +168,7 @@ export class GameEngine {
     this.extensionsDoublesEnAttente = [];
     this.scoreActuel = 0;
     this.jourIndex = 0;
+    this.joursTotauxEcoules = 0;
     this.chronoJourSec = 0;
     this.numeroSemaine = 1;
     this.enCoursDePartie = true;
@@ -175,6 +180,9 @@ export class GameEngine {
     this.intervalleSpawnActuelSec = CONFIG_PROGRESSION.intervalleSpawnInitialSec;
     this.indiceCouleurSuivante = 0;
     this.compteurEntites = 0;
+    this.zoneTerrestrePrincipale = this.grille.obtenirZoneTerrestrePrincipale(
+      CONFIG_PROGRESSION.rayonSpawnInitialCases,
+    );
 
     const premiereCouleur = this.obtenirProchaineCouleurReseau();
     this.faireApparaitreUsineEtMaisonAssociee(premiereCouleur);
@@ -211,6 +219,7 @@ export class GameEngine {
     this.chronoJourSec += dtSecondes;
     if (this.chronoJourSec >= CONFIG_TEMPS_ET_RECOMPENSES.dureeJourneeSec) {
       this.chronoJourSec -= CONFIG_TEMPS_ET_RECOMPENSES.dureeJourneeSec;
+      this.joursTotauxEcoules += 1;
       this.jourIndex =
         (this.jourIndex + 1) % CONFIG_TEMPS_ET_RECOMPENSES.joursSemaine.length;
 
@@ -224,19 +233,27 @@ export class GameEngine {
     this.chronoSpawnSec += dtSecondes;
     if (this.chronoSpawnSec >= this.intervalleSpawnActuelSec) {
       this.chronoSpawnSec = 0;
+      let facteurAcceleration: number =
+        CONFIG_PROGRESSION.facteurAccelerationSpawn;
+      if (this.numeroSemaine <= CONFIG_PROGRESSION.seuilSemainesSansObstacle) {
+        facteurAcceleration = CONFIG_PROGRESSION.facteurAccelerationSpawnDebut;
+      }
       this.intervalleSpawnActuelSec = Math.max(
         CONFIG_PROGRESSION.intervalleSpawnMinSec,
-        this.intervalleSpawnActuelSec *
-          CONFIG_PROGRESSION.facteurAccelerationSpawn,
+        this.intervalleSpawnActuelSec * facteurAcceleration,
       );
-      this.rayonExpansionActuel = Math.min(
-        CONFIG_PROGRESSION.rayonSpawnMaxCases,
-        this.rayonExpansionActuel + CONFIG_PROGRESSION.pasExpansionRayonCases,
-      );
-      this.callbacks.surChangementFacteurZoomExpansion(
-        this.calculerFacteurZoomExpansion(),
-      );
+
       this.declencherApparitionProcedurale();
+
+      if (this.peutDemarrerDezoomCamera()) {
+        this.rayonExpansionActuel = Math.min(
+          CONFIG_PROGRESSION.rayonSpawnMaxCases,
+          this.rayonExpansionActuel + CONFIG_PROGRESSION.pasExpansionRayonCases,
+        );
+        this.callbacks.surChangementFacteurZoomExpansion(
+          this.calculerFacteurZoomExpansion(),
+        );
+      }
     }
 
     this.grille.mettreAJourFeux(dtSecondes);
@@ -439,8 +456,66 @@ export class GameEngine {
     this.faireApparaitreMaisonPourCouleur(couleur);
   }
 
+  private peutDemarrerDezoomCamera(): boolean {
+    const nbBatiments = this.maisons.length + this.usines.length;
+    if (
+      nbBatiments >= CONFIG_PROGRESSION.seuilDebutDezoomBatiments &&
+      this.joursTotauxEcoules >= CONFIG_PROGRESSION.seuilDebutDezoomJours
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  private doitImposerConnectiviteTerrestre(): boolean {
+    if (this.numeroSemaine <= CONFIG_PROGRESSION.seuilSemainesSansObstacle) {
+      return true;
+    }
+    if (
+      this.grille.obtenirStockPonts() === 0 &&
+      this.grille.obtenirStockTunnels() === 0
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  private estSortieConnecteeAuReseauTerrestre(
+    sortieCandidat: CoordonneesGrille,
+    couleurCible: CouleurReseau | null,
+    cellulesExclues: readonly CoordonneesGrille[],
+  ): boolean {
+    if (!this.doitImposerConnectiviteTerrestre()) {
+      return true;
+    }
+
+    if (this.usines.length === 0) {
+      const cle = `${sortieCandidat.x},${sortieCandidat.y}`;
+      if (this.zoneTerrestrePrincipale.size > 0) {
+        return this.zoneTerrestrePrincipale.has(cle);
+      }
+      return true;
+    }
+
+    let referenceSortie: CoordonneesGrille = this.usines[0].caseSortie;
+    if (couleurCible !== null) {
+      for (const usine of this.usines) {
+        if (usine.couleur === couleurCible) {
+          referenceSortie = usine.caseSortie;
+          break;
+        }
+      }
+    }
+
+    return this.grille.estAccessibleParRouteSimple(
+      referenceSortie,
+      sortieCandidat,
+      cellulesExclues,
+    );
+  }
+
   private faireApparaitreMaisonPourCouleur(couleur: CouleurReseau): boolean {
-    const posMaison = this.trouverEmplacementMaisonValide();
+    const posMaison = this.trouverEmplacementMaisonValide(couleur);
     if (posMaison === null) {
       return false;
     }
@@ -515,18 +590,34 @@ export class GameEngine {
         continue;
       }
 
-      if (
-        this.grille.trouverSortiePerimetreRectangle(
-          x,
-          y,
-          LARGEUR_USINE_CASES,
-          HAUTEUR_USINE_CASES,
-        ) === null
-      ) {
+      const acces = this.grille.trouverSortiePerimetreRectangle(
+        x,
+        y,
+        LARGEUR_USINE_CASES,
+        HAUTEUR_USINE_CASES,
+      );
+      if (acces === null) {
         continue;
       }
 
       if (!this.respecteDistanceEntreUsines(x, y)) {
+        continue;
+      }
+
+      const cellulesEmprise: CoordonneesGrille[] = [];
+      for (let dy = 0; dy < hauteurCases; dy += 1) {
+        for (let dx = 0; dx < largeurCases; dx += 1) {
+          cellulesEmprise.push({ x: x + dx, y: y + dy });
+        }
+      }
+
+      if (
+        !this.estSortieConnecteeAuReseauTerrestre(
+          acces.sortie,
+          null,
+          cellulesEmprise,
+        )
+      ) {
         continue;
       }
 
@@ -535,7 +626,9 @@ export class GameEngine {
     return null;
   }
 
-  private trouverEmplacementMaisonValide(): CoordonneesGrille | null {
+  private trouverEmplacementMaisonValide(
+    couleurCible: CouleurReseau,
+  ): CoordonneesGrille | null {
     const centre = Math.floor(TAILLE_GRILLE / CONFIG_RENDU.diviseurDemiCase);
     const rayon = Math.round(this.rayonExpansionActuel);
     const marge = CONFIG_PROGRESSION.margeBordGrilleSpawn;
@@ -557,11 +650,20 @@ export class GameEngine {
         continue;
       }
 
-      if (this.grille.trouverSortieLibreAdjacente(x, y) === null) {
+      const sortie = this.grille.trouverSortieLibreAdjacente(x, y);
+      if (sortie === null) {
         continue;
       }
 
       if (!this.respecteDistanceMaisonUsines(x, y)) {
+        continue;
+      }
+
+      if (
+        !this.estSortieConnecteeAuReseauTerrestre(sortie, couleurCible, [
+          { x, y },
+        ])
+      ) {
         continue;
       }
 

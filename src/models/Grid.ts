@@ -255,6 +255,147 @@ export class Grille {
     return null;
   }
 
+  public estTraversableParRouteSimple(x: number, y: number): boolean {
+    if (!this.estDansGrille(x, y)) {
+      return false;
+    }
+    const typeCase = this.obtenirCase(x, y);
+    if (typeCase === CASE_VIDE || typeCase === CASE_ROUTE) {
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Vérifie par parcours en largeur (BFS) si deux cases sont reliables
+   * uniquement par des routes simples terrestres (sans pont ni tunnel).
+   */
+  public estAccessibleParRouteSimple(
+    caseDepart: CoordonneesGrille,
+    caseCible: CoordonneesGrille,
+    cellulesExclues?: readonly CoordonneesGrille[],
+  ): boolean {
+    if (
+      !this.estTraversableParRouteSimple(caseDepart.x, caseDepart.y) ||
+      !this.estTraversableParRouteSimple(caseCible.x, caseCible.y)
+    ) {
+      return false;
+    }
+
+    const exclus = new Set<string>();
+    if (cellulesExclues !== undefined) {
+      for (const c of cellulesExclues) {
+        exclus.add(this.cleCellule(c.x, c.y));
+      }
+    }
+
+    const cleDepart = this.cleCellule(caseDepart.x, caseDepart.y);
+    const cleCible = this.cleCellule(caseCible.x, caseCible.y);
+    if ( exclus.has(cleDepart) || exclus.has(cleCible)) {
+      return false;
+    }
+    if (cleDepart === cleCible) {
+      return true;
+    }
+
+    const visites = new Set<string>();
+    visites.add(cleDepart);
+    const file: CoordonneesGrille[] = [caseDepart];
+
+    while (file.length > 0) {
+      const courant = file.shift();
+      if (courant === undefined) {
+        break;
+      }
+
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          if (dx === 0 && dy === 0) {
+            continue;
+          }
+          const nx = courant.x + dx;
+          const ny = courant.y + dy;
+          if (!this.estTraversableParRouteSimple(nx, ny)) {
+            continue;
+          }
+          const cleVoisin = this.cleCellule(nx, ny);
+          if (exclus.has(cleVoisin) || visites.has(cleVoisin)) {
+            continue;
+          }
+          if (cleVoisin === cleCible) {
+            return true;
+          }
+          visites.add(cleVoisin);
+          file.push({ x: nx, y: ny });
+        }
+      }
+    }
+
+    return false;
+  }
+
+  /**
+   * Identifie la plus grande composante connexe terrestre (sans eau ni montagne)
+   * intersectant la zone centrale de départ.
+   */
+  public obtenirZoneTerrestrePrincipale(rayonRecherche: number): Set<string> {
+    const centre = Math.floor(this.largeur / CONFIG_RENDU.diviseurDemiCase);
+    const minCoord = Math.max(0, centre - rayonRecherche);
+    const maxCoord = Math.min(this.largeur - 1, centre + rayonRecherche);
+
+    const visitesGlobaux = new Set<string>();
+    let meilleureComposante = new Set<string>();
+
+    for (let y = minCoord; y <= maxCoord; y += 1) {
+      for (let x = minCoord; x <= maxCoord; x += 1) {
+        if (!this.estTraversableParRouteSimple(x, y)) {
+          continue;
+        }
+        const cle = this.cleCellule(x, y);
+        if (visitesGlobaux.has(cle)) {
+          continue;
+        }
+
+        const composante = new Set<string>();
+        const file: CoordonneesGrille[] = [{ x, y }];
+        visitesGlobaux.add(cle);
+        composante.add(cle);
+
+        while (file.length > 0) {
+          const courant = file.shift();
+          if (courant === undefined) {
+            break;
+          }
+          for (let dy = -1; dy <= 1; dy += 1) {
+            for (let dx = -1; dx <= 1; dx += 1) {
+              if (dx === 0 && dy === 0) {
+                continue;
+              }
+              const nx = courant.x + dx;
+              const ny = courant.y + dy;
+              if (!this.estTraversableParRouteSimple(nx, ny)) {
+                continue;
+              }
+              const cleVoisin = this.cleCellule(nx, ny);
+              if (visitesGlobaux.has(cleVoisin)) {
+                continue;
+              }
+              visitesGlobaux.add(cleVoisin);
+              composante.add(cleVoisin);
+              file.push({ x: nx, y: ny });
+            }
+          }
+        }
+
+        if (composante.size > meilleureComposante.size) {
+          meilleureComposante = composante;
+        }
+      }
+    }
+
+    return meilleureComposante;
+  }
+
   public estDansGrille(x: number, y: number): boolean {
     if (x < 0 || x >= this.largeur) {
       return false;
