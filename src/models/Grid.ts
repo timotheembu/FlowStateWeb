@@ -174,6 +174,44 @@ export class Grille {
     return this.stockAutoroutes;
   }
 
+  public contientEau(): boolean {
+    if (this.ponts.size > 0) {
+      return true;
+    }
+    for (let y = 0; y < this.hauteur; y += 1) {
+      for (let x = 0; x < this.largeur; x += 1) {
+        if (this.obtenirCase(x, y) === CASE_EAU) {
+          return true;
+        }
+      }
+    }
+    for (const terrain of this.terrainsOrigine.values()) {
+      if (terrain === CASE_EAU) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public contientMontagnes(): boolean {
+    if (this.tunnels.size > 0) {
+      return true;
+    }
+    for (let y = 0; y < this.hauteur; y += 1) {
+      for (let x = 0; x < this.largeur; x += 1) {
+        if (this.obtenirCase(x, y) === CASE_MONTAGNE) {
+          return true;
+        }
+      }
+    }
+    for (const terrain of this.terrainsOrigine.values()) {
+      if (terrain === CASE_MONTAGNE) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   public crediterRoutes(quantite: number): void {
     if (quantite > 0) {
       this.stockRoutes += quantite;

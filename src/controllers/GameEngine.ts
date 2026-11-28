@@ -774,9 +774,55 @@ export class GameEngine {
     return null;
   }
 
+  private estAutorouteDebloquee(): boolean {
+    const nbBatiments = this.maisons.length + this.usines.length;
+    if (
+      this.numeroSemaine < CONFIG_PROGRESSION.seuilSemaineAutoroute &&
+      nbBatiments < CONFIG_PROGRESSION.seuilBatimentsAutoroute
+    ) {
+      return false;
+    }
+    if (this.rayonExpansionActuel < CONFIG_PROGRESSION.seuilDistanceAutoroute) {
+      return false;
+    }
+    return true;
+  }
+
+  private filtrerCatalogueOffresHebdomadaires(
+    cartePossedeEau: boolean,
+    cartePossedeMontagnes: boolean,
+    autorouteDebloquee: boolean,
+  ): OffreHebdomadaire[] {
+    const catalogueFiltre: OffreHebdomadaire[] = [];
+
+    for (const offre of CONFIG_TEMPS_ET_RECOMPENSES.offresHebdomadaires) {
+      if (offre.typeBonus === 'PONT' && !cartePossedeEau) {
+        continue;
+      }
+      if (offre.typeBonus === 'TUNNEL' && !cartePossedeMontagnes) {
+        continue;
+      }
+      if (offre.typeBonus === 'AUTOROUTE' && !autorouteDebloquee) {
+        continue;
+      }
+      catalogueFiltre.push(offre);
+    }
+
+    return catalogueFiltre;
+  }
+
   private declencherChoixHebdomadaire(): void {
     this.choixHebdomadaireActif = true;
-    const catalogue = [...CONFIG_TEMPS_ET_RECOMPENSES.offresHebdomadaires];
+
+    const cartePossedeEau = this.grille.contientEau();
+    const cartePossedeMontagnes = this.grille.contientMontagnes();
+    const autorouteDebloquee = this.estAutorouteDebloquee();
+
+    const catalogue = this.filtrerCatalogueOffresHebdomadaires(
+      cartePossedeEau,
+      cartePossedeMontagnes,
+      autorouteDebloquee,
+    );
     const choisies: OffreHebdomadaire[] = [];
 
     let referenceTerrestre: CoordonneesGrille | null = null;
@@ -790,12 +836,12 @@ export class GameEngine {
       referenceTerrestre,
     );
 
-    if (analyse.besoinPont) {
+    if (cartePossedeEau && analyse.besoinPont) {
       const offrePont = this.trouverOffreParType(catalogue, 'PONT');
       if (offrePont !== null) {
         choisies.push(offrePont);
       }
-    } else if (analyse.besoinTunnel) {
+    } else if (cartePossedeMontagnes && analyse.besoinTunnel) {
       const offreTunnel = this.trouverOffreParType(catalogue, 'TUNNEL');
       if (offreTunnel !== null) {
         choisies.push(offreTunnel);
@@ -804,11 +850,31 @@ export class GameEngine {
 
     if (
       choisies.length < CONFIG_TEMPS_ET_RECOMPENSES.nbOffresParLundi &&
-      this.rayonExpansionActuel >= CONFIG_PROGRESSION.seuilDistanceAutoroute
+      autorouteDebloquee
     ) {
       const offreAutoroute = this.trouverOffreParType(catalogue, 'AUTOROUTE');
       if (offreAutoroute !== null) {
         choisies.push(offreAutoroute);
+      }
+    }
+
+    const prioritesTrafic = [
+      ...CONFIG_TEMPS_ET_RECOMPENSES.bonusPrioritairesTrafic,
+    ];
+    while (
+      choisies.length < CONFIG_TEMPS_ET_RECOMPENSES.nbOffresParLundi &&
+      prioritesTrafic.length > 0
+    ) {
+      const idxPriorite = Math.floor(Math.random() * prioritesTrafic.length);
+      const typePrioritaire = prioritesTrafic[idxPriorite];
+      prioritesTrafic.splice(idxPriorite, 1);
+
+      const offrePrioritaire = this.trouverOffreParType(
+        catalogue,
+        typePrioritaire,
+      );
+      if (offrePrioritaire !== null) {
+        choisies.push(offrePrioritaire);
       }
     }
 
