@@ -3,16 +3,59 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Mini Motorways Web</title>
+    <title>FlowState</title>
     <link rel="stylesheet" href="/styles/main.css" />
   </head>
   <body>
     <main id="zone-jeu" aria-label="Carte du jeu"></main>
 
-    <!-- Menu principal en carrousel -->
-    <section id="ecran-menu" class="overlay-ecran" aria-label="Sélection de la carte">
+    <!-- Page d'accueil au lancement -->
+    <section id="ecran-accueil" class="overlay-ecran" aria-label="Accueil FlowState">
+      <div class="carte-accueil">
+        <div class="illustration-accueil" aria-hidden="true">
+          <svg viewBox="0 0 220 110" width="220" height="110" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M 18 84 C 72 84, 88 30, 146 30 L 198 30" stroke="#545D6A" stroke-width="14" stroke-linecap="round" />
+            <path d="M 22 32 C 80 32, 102 82, 166 82 L 200 82" stroke="#5BC0BE" stroke-width="12" stroke-linecap="round" />
+            <path d="M 34 92 Q 110 6 188 58" stroke="#F6D57A" stroke-width="9" stroke-linecap="round" />
+            <rect x="12" y="20" width="22" height="22" rx="6" fill="#F27D72" />
+            <rect x="17" y="25" width="12" height="12" rx="3" fill="#FFFFFF" />
+            <rect x="182" y="16" width="26" height="26" rx="7" fill="#5BC0BE" />
+            <circle cx="195" cy="29" r="4" fill="#FFFFFF" />
+            <circle cx="109" cy="55" r="11" fill="#363D47" />
+            <circle cx="109" cy="55" r="5" fill="#F4EFE6" />
+          </svg>
+        </div>
+
+        <h1 class="titre-accueil">FLOWSTATE</h1>
+        <p class="sous-titre-accueil">
+          Concevez des réseaux routiers fluides et harmonieux au cœur de métropoles en pleine croissance.
+        </p>
+
+        <div class="stats-globales-accueil" aria-label="Statistiques du joueur">
+          <div class="pastille-stat-accueil">
+            <span class="libelle-stat-accueil">Record global</span>
+            <strong id="record-global-accueil" class="valeur-stat-accueil">0</strong>
+          </div>
+          <div class="pastille-stat-accueil">
+            <span class="libelle-stat-accueil">Trajets cumulés</span>
+            <strong id="score-cumule-accueil" class="valeur-stat-accueil">0</strong>
+          </div>
+        </div>
+
+        <button id="btn-jouer-accueil" class="btn-jouer-accueil" type="button">
+          Jouer
+        </button>
+      </div>
+    </section>
+
+    <!-- Menu de sélection des villes en carrousel -->
+    <section id="ecran-menu" class="overlay-ecran masque" aria-label="Sélection de la carte">
+      <button id="btn-retour-accueil" class="btn-hud-rond btn-haut-gauche" type="button" title="Retour à l'accueil">
+        &#8592;
+      </button>
+
       <header class="entete-menu">
-        <h1 class="titre-jeu">MINI MOTORWAYS</h1>
+        <h1 class="titre-jeu">FLOWSTATE</h1>
         <p class="sous-titre-jeu">Choisissez une métropole et reliez ses quartiers</p>
       </header>
 

@@ -135,7 +135,7 @@ async function demarrer(): Promise<void> {
     },
   });
 
-  ui.afficherMenuPrincipal();
+  ui.afficherPageAccueil();
 
   rendu.ajouterBoucle((dtSecondes: number) => {
     moteur.mettreAJour(dtSecondes);

@@ -390,10 +390,14 @@ export type OutilEdition =
   | 'GOMME';
 
 export const TOUCHE_MODE_EDITION = 'KeyE';
+export const TOUCHE_VALIDER_ENTREE = 'Enter';
+export const TOUCHE_VALIDER_ESPACE = 'Space';
 export const MODE_EDITION_INITIAL = false;
 
 export const CONFIG_CONTROLES = {
   toucheModeEdition: TOUCHE_MODE_EDITION,
+  toucheValiderEntree: TOUCHE_VALIDER_ENTREE,
+  toucheValiderEspace: TOUCHE_VALIDER_ESPACE,
   modeEditionInitial: MODE_EDITION_INITIAL,
   toucheOutilRoute: 'Digit1',
   toucheOutilFeu: 'Digit2',
@@ -538,7 +542,7 @@ export const CONFIG_TEMPS_ET_RECOMPENSES = {
 } as const;
 
 export const CONFIG_SAUVEGARDE = {
-  cleLocalStorage: 'mini_motorways_meilleurs_scores_v1',
+  cleLocalStorage: 'flowstate_scores_v1',
 } as const;
 
 export const CONFIG_APERCU_CARTE = {

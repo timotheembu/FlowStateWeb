@@ -3,6 +3,7 @@ import {
   CASE_EAU,
   CASE_MONTAGNE,
   CONFIG_APERCU_CARTE,
+  CONFIG_CONTROLES,
   DefinitionCarte,
   IdentifiantCarte,
   IdentifiantTheme,
@@ -34,9 +35,9 @@ function nombreVersHexCss(couleur: number): string {
 }
 
 /**
- * Gestionnaire de l'interface HTML/CSS :
- * Carrousel des 4 villes avec aperçu miniature et variantes de couleur,
- * HUD en jeu (score, horloge, dock d'outils circulaire) et modales Lundi / Game Over.
+ * Gestionnaire de l'interface HTML/CSS de FlowState :
+ * Page d'accueil au lancement, Carrousel des 4 villes avec aperçu miniature
+ * et variantes de couleur, HUD en jeu et modales Lundi / Game Over.
  */
 export class UiManager {
   private readonly scoreManager: ScoreManager;
@@ -44,6 +45,9 @@ export class UiManager {
   private indexCarteActive: number;
   private readonly themesChoisisParCarte: Map<IdentifiantCarte, IdentifiantTheme>;
 
+  private readonly ecranAccueil: HTMLElement;
+  private readonly recordGlobalAccueil: HTMLElement;
+  private readonly scoreCumuleAccueil: HTMLElement;
   private readonly ecranMenu: HTMLElement;
   private readonly pisteCarrousel: HTMLElement;
   private readonly hudJeu: HTMLElement;
@@ -76,6 +80,9 @@ export class UiManager {
       );
     }
 
+    this.ecranAccueil = this.obtenirElement('ecran-accueil');
+    this.recordGlobalAccueil = this.obtenirElement('record-global-accueil');
+    this.scoreCumuleAccueil = this.obtenirElement('score-cumule-accueil');
     this.ecranMenu = this.obtenirElement('ecran-menu');
     this.pisteCarrousel = this.obtenirElement('piste-carrousel');
     this.hudJeu = this.obtenirElement('hud-jeu');
@@ -96,10 +103,21 @@ export class UiManager {
     this.meilleurScoreGameOver = this.obtenirElement('meilleur-score-gameover');
 
     this.attacherEvenementsStatiques();
+    this.mettreAJourStatsAccueil();
     this.rendreCarrousel();
   }
 
+  public afficherPageAccueil(): void {
+    this.mettreAJourStatsAccueil();
+    this.ecranAccueil.classList.remove('masque');
+    this.ecranMenu.classList.add('masque');
+    this.hudJeu.classList.add('masque');
+    this.modaleLundi.classList.add('masque');
+    this.modaleGameOver.classList.add('masque');
+  }
+
   public afficherMenuPrincipal(): void {
+    this.ecranAccueil.classList.add('masque');
     this.ecranMenu.classList.remove('masque');
     this.hudJeu.classList.add('masque');
     this.modaleLundi.classList.add('masque');
@@ -108,10 +126,15 @@ export class UiManager {
   }
 
   public afficherHudJeu(): void {
+    this.ecranAccueil.classList.add('masque');
     this.ecranMenu.classList.add('masque');
     this.hudJeu.classList.remove('masque');
     this.modaleLundi.classList.add('masque');
     this.modaleGameOver.classList.add('masque');
+  }
+
+  public estSurPageAccueil(): boolean {
+    return !this.ecranAccueil.classList.contains('masque');
   }
 
   public mettreAJourHud(
@@ -189,7 +212,46 @@ export class UiManager {
     this.modaleGameOver.classList.remove('masque');
   }
 
+  private mettreAJourStatsAccueil(): void {
+    let recordGlobal = 0;
+    let totalCumule = 0;
+
+    for (const carteId of ORDRE_CARTES_CARROUSEL) {
+      const scoreCarte = this.scoreManager.obtenirMeilleurScore(carteId);
+      totalCumule += scoreCarte;
+      if (scoreCarte > recordGlobal) {
+        recordGlobal = scoreCarte;
+      }
+    }
+
+    this.recordGlobalAccueil.textContent = String(recordGlobal);
+    this.scoreCumuleAccueil.textContent = String(totalCumule);
+  }
+
   private attacherEvenementsStatiques(): void {
+    const btnJouerAccueil = this.obtenirElement('btn-jouer-accueil');
+    btnJouerAccueil.addEventListener('click', () => {
+      this.afficherMenuPrincipal();
+    });
+
+    const btnRetourAccueil = this.obtenirElement('btn-retour-accueil');
+    btnRetourAccueil.addEventListener('click', () => {
+      this.afficherPageAccueil();
+    });
+
+    window.addEventListener('keydown', (evenement: KeyboardEvent) => {
+      if (!this.estSurPageAccueil()) {
+        return;
+      }
+      if (
+        evenement.code === CONFIG_CONTROLES.toucheValiderEntree ||
+        evenement.code === CONFIG_CONTROLES.toucheValiderEspace
+      ) {
+        evenement.preventDefault();
+        this.afficherMenuPrincipal();
+      }
+    });
+
     const btnPrec = this.obtenirElement('btn-carrousel-prec');
     const btnSuiv = this.obtenirElement('btn-carrousel-suiv');
 
