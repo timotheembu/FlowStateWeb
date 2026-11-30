@@ -136,6 +136,11 @@ async function demarrer(): Promise<void> {
         entrees.basculerModeEdition();
       }
     },
+    surDebutGlisserRondPoint: (clientX: number, clientY: number) => {
+      if (entrees !== null) {
+        entrees.demarrerGlisserDeposerRondPoint(clientX, clientY);
+      }
+    },
   });
 
   ui.afficherPageAccueil();

@@ -101,6 +101,7 @@ export class Grille {
   private ouvrageProvisoire: OuvrageProvisoire | null;
   private readonly feuxCirculation: Map<string, FeuCirculation>;
   private readonly rondsPoints: Set<string>;
+  private readonly empriseRondsPointsParCase: Map<string, number>;
   private readonly autoroutes: Autoroute[];
   private stockRoutes: number;
   private stockPonts: number;
@@ -128,6 +129,7 @@ export class Grille {
     this.ouvrageProvisoire = null;
     this.feuxCirculation = new Map<string, FeuCirculation>();
     this.rondsPoints = new Set<string>();
+    this.empriseRondsPointsParCase = new Map<string, number>();
     this.autoroutes = [];
     this.stockRoutes = CONFIG_ROUTES.stockInitialRoutes;
     this.stockPonts = CONFIG_INFRASTRUCTURES.stockInitialPonts;
@@ -235,6 +237,14 @@ export class Grille {
     }
   }
 
+  public estDansEmpriseRondPoint(x: number, y: number): boolean {
+    const compteur = this.empriseRondsPointsParCase.get(this.cleCellule(x, y));
+    if (compteur !== undefined && compteur > 0) {
+      return true;
+    }
+    return false;
+  }
+
   public zoneEstVide(
     origineX: number,
     origineY: number,
@@ -249,6 +259,9 @@ export class Grille {
           return false;
         }
         if (this.obtenirCase(cx, cy) !== CASE_VIDE) {
+          return false;
+        }
+        if (this.estDansEmpriseRondPoint(cx, cy)) {
           return false;
         }
       }
@@ -815,6 +828,9 @@ export class Grille {
         }
         const t = this.obtenirCase(cx, cy);
         if (t !== CASE_VIDE && t !== CASE_RESERVEE_USINE) {
+          return false;
+        }
+        if (this.estDansEmpriseRondPoint(cx, cy)) {
           return false;
         }
         cellulesOccupes.push({ x: cx, y: cy });
@@ -1447,20 +1463,96 @@ export class Grille {
     }
   }
 
-  public placerRondPoint(x: number, y: number): boolean {
+  public peutPlacerRondPoint(x: number, y: number): boolean {
     if (!this.estDansGrille(x, y)) {
-      return false;
-    }
-    if (this.obtenirCase(x, y) !== CASE_ROUTE) {
-      return false;
-    }
-    const cle = this.cleCellule(x, y);
-    if (this.rondsPoints.has(cle) || this.feuxCirculation.has(cle)) {
       return false;
     }
     if (this.stockRondsPoints <= 0) {
       return false;
     }
+    const cleCentre = this.cleCellule(x, y);
+    if (this.rondsPoints.has(cleCentre) || this.feuxCirculation.has(cleCentre)) {
+      return false;
+    }
+
+    const typeCentre = this.obtenirCase(x, y);
+    if (typeCentre !== CASE_ROUTE && typeCentre !== CASE_VIDE) {
+      return false;
+    }
+    if (typeCentre === CASE_VIDE && this.stockRoutes <= 0) {
+      return false;
+    }
+
+    const rayon = CONFIG_INFRASTRUCTURES.rayonEmpriseRondPointCases;
+    for (let dy = -rayon; dy <= rayon; dy += 1) {
+      for (let dx = -rayon; dx <= rayon; dx += 1) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (!this.estDansGrille(nx, ny)) {
+          return false;
+        }
+        const typeVoisin = this.obtenirCase(nx, ny);
+        if (
+          typeVoisin === CASE_MAISON ||
+          typeVoisin === CASE_USINE ||
+          typeVoisin === CASE_RESERVEE_USINE ||
+          typeVoisin === CASE_EAU ||
+          typeVoisin === CASE_MONTAGNE ||
+          typeVoisin === CASE_PONT ||
+          typeVoisin === CASE_TUNNEL
+        ) {
+          return false;
+        }
+      }
+    }
+
+    for (const cleRp of this.rondsPoints) {
+      const coordRp = this.decoderCle(cleRp);
+      const distChebyshev = Math.max(
+        Math.abs(coordRp.x - x),
+        Math.abs(coordRp.y - y),
+      );
+      if (
+        distChebyshev <= CONFIG_INFRASTRUCTURES.distanceMinEntreRondsPointsCases
+      ) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  public placerRondPoint(x: number, y: number): boolean {
+    if (!this.peutPlacerRondPoint(x, y)) {
+      return false;
+    }
+
+    const typeCentre = this.obtenirCase(x, y);
+    if (typeCentre === CASE_VIDE) {
+      if (!this.placerRoute(x, y)) {
+        return false;
+      }
+    }
+
+    const rayon = CONFIG_INFRASTRUCTURES.rayonEmpriseRondPointCases;
+    for (let dy = -rayon; dy <= rayon; dy += 1) {
+      for (let dx = -rayon; dx <= rayon; dx += 1) {
+        const nx = x + dx;
+        const ny = y + dy;
+        const cleEmprise = this.cleCellule(nx, ny);
+        const actuel = this.empriseRondsPointsParCase.get(cleEmprise) ?? 0;
+        this.empriseRondsPointsParCase.set(cleEmprise, actuel + 1);
+
+        if ((dx !== 0 || dy !== 0) && this.estCaseRoutiere(nx, ny)) {
+          const cleCentre = this.cleCellule(x, y);
+          const cleVoisin = this.cleCellule(nx, ny);
+          this.ajouterLienGraphe(cleCentre, cleVoisin);
+          this.ajouterLienGraphe(cleVoisin, cleCentre);
+        }
+      }
+    }
+
+    const cle = this.cleCellule(x, y);
     this.rondsPoints.add(cle);
     this.stockRondsPoints -= 1;
     return true;
@@ -1472,6 +1564,25 @@ export class Grille {
       return false;
     }
     this.rondsPoints.delete(cle);
+
+    const rayon = CONFIG_INFRASTRUCTURES.rayonEmpriseRondPointCases;
+    for (let dy = -rayon; dy <= rayon; dy += 1) {
+      for (let dx = -rayon; dx <= rayon; dx += 1) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (!this.estDansGrille(nx, ny)) {
+          continue;
+        }
+        const cleEmprise = this.cleCellule(nx, ny);
+        const actuel = this.empriseRondsPointsParCase.get(cleEmprise) ?? 0;
+        if (actuel <= 1) {
+          this.empriseRondsPointsParCase.delete(cleEmprise);
+        } else {
+          this.empriseRondsPointsParCase.set(cleEmprise, actuel - 1);
+        }
+      }
+    }
+
     this.stockRondsPoints += 1;
     return true;
   }

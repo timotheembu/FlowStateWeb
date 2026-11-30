@@ -594,6 +594,7 @@ export const STOCK_TUNNELS_INITIAL = 0;
 export const STOCK_FEUX_INITIAL = 0;
 export const STOCK_RONDS_POINTS_INITIAL = 0;
 export const STOCK_AUTOROUTES_INITIAL = 0;
+export const RAYON_EMPRISE_ROND_POINT_CASES = 1;
 
 export const CONFIG_INFRASTRUCTURES = {
   stockInitialPonts: STOCK_PONTS_INITIAL,
@@ -601,6 +602,8 @@ export const CONFIG_INFRASTRUCTURES = {
   stockInitialFeux: STOCK_FEUX_INITIAL,
   stockInitialRondsPoints: STOCK_RONDS_POINTS_INITIAL,
   stockInitialAutoroutes: STOCK_AUTOROUTES_INITIAL,
+  rayonEmpriseRondPointCases: RAYON_EMPRISE_ROND_POINT_CASES,
+  distanceMinEntreRondsPointsCases: 2,
   dureeCycleFeuSec: 5.0,
   distanceArretFeuCases: 0.65,
   multiplicateurVitesseAutoroute: 2.0,
@@ -641,6 +644,11 @@ export const CONFIG_RENDU_INFRASTRUCTURES = {
   couleurIlotRondPoint: COULEUR_FOND_PRINCIPAL,
   couleurBordureIlotRondPoint: COULEUR_CONTOUR_VECTORIEL,
   couleurAnneauInterneIlot: 0xd5d9e2,
+  couleurApercuValide: 0x00f0ff,
+  couleurApercuInvalide: 0xff1493,
+  alphaFondApercuRondPoint: 0.18,
+  alphaAnneauApercuRondPoint: 0.68,
+  epaisseurBordureApercuPx: 2.2,
   couleurAutoroute: COULEUR_ASPHALTE_ARDOISE,
   couleurBordureClaireAutoroute: 0xd8dde6,
   couleurContourAutoroute: COULEUR_CONTOUR_VECTORIEL,
@@ -707,7 +715,10 @@ export const CONFIG_ROUTES = {
   epaisseurPointillesPx: 1.7,
   longueurTiretPointillesPx: 7.5,
   espacementTiretPointillesPx: 6.5,
-  margeExtremitePointillesPx: 4,
+  margeExtremitePointillesPx: 5.5,
+  margeCarrefourPointillesPx: 11.5,
+  margeRondPointPointillesPx: 22.5,
+  seuilDegreCarrefour: 3,
   rayonCarrefourAsphaltePx: 10.25,
   stockInitialRoutes: 30,
   decalageVoieDroitePx: 5.2,
@@ -730,6 +741,12 @@ export const CONFIG_ENTITES = {
   seuilMemeSensProduitScalaire: 0.5,
   seuilArriveeEtapeCases: 0.05,
   seuilDistanceNulle: 0.0001,
+  rayonTrajectoireRondPointCases: 0.42,
+  sensCirculationRondPoint: 1,
+  nbPointsArcRondPointMin: 4,
+  pasAngulaireMaxArcRondPointRad: Math.PI / 5,
+  angleMinArcRondPointRad: Math.PI / 6,
+  angleTourCompletRad: Math.PI * 2,
 } as const;
 
 export const CONFIG_PATHFINDING = {
@@ -748,28 +765,29 @@ export interface DecalagePlaceParking {
 export const CONFIG_PARKING_USINE = {
   nombrePlacesSimple: NOMBRE_PLACES_PARKING_USINE,
   nombrePlacesDouble: NOMBRE_PLACES_PARKING_DOUBLE_USINE,
+  decalageYAlleeParkingCases: 0.72,
   placesSimpleDepuisOrigineCases: [
-    { decalageX: -0.05, decalageY: 1.05 },
-    { decalageX: 0.37, decalageY: 1.05 },
-    { decalageX: 0.79, decalageY: 1.05 },
-    { decalageX: 1.21, decalageY: 1.05 },
-    { decalageX: 1.63, decalageY: 1.05 },
-    { decalageX: 2.05, decalageY: 1.05 },
+    { decalageX: 0.12, decalageY: 1.15 },
+    { decalageX: 0.47, decalageY: 1.15 },
+    { decalageX: 0.82, decalageY: 1.15 },
+    { decalageX: 1.18, decalageY: 1.15 },
+    { decalageX: 1.53, decalageY: 1.15 },
+    { decalageX: 1.88, decalageY: 1.15 },
   ] as readonly DecalagePlaceParking[],
   placesDoubleDepuisOrigineCases: [
-    { decalageX: 0.03, decalageY: 1.05 },
-    { decalageX: 0.45, decalageY: 1.05 },
-    { decalageX: 0.87, decalageY: 1.05 },
-    { decalageX: 1.29, decalageY: 1.05 },
-    { decalageX: 1.71, decalageY: 1.05 },
-    { decalageX: 2.13, decalageY: 1.05 },
-    { decalageX: 2.55, decalageY: 1.05 },
-    { decalageX: 2.97, decalageY: 1.05 },
+    { decalageX: 0.12, decalageY: 1.15 },
+    { decalageX: 0.51, decalageY: 1.15 },
+    { decalageX: 0.9, decalageY: 1.15 },
+    { decalageX: 1.29, decalageY: 1.15 },
+    { decalageX: 1.71, decalageY: 1.15 },
+    { decalageX: 2.1, decalageY: 1.15 },
+    { decalageX: 2.49, decalageY: 1.15 },
+    { decalageX: 2.88, decalageY: 1.15 },
   ] as readonly DecalagePlaceParking[],
-  demiLargeurPlaceCases: 0.21,
+  demiLargeurPlaceCases: 0.18,
   angleOrientationRad: -Math.PI / 2,
-  vitesseManoeuvreCasesParSec: 2.4,
-  hauteurLigneParkingPx: 22,
+  vitesseManoeuvreCasesParSec: 2.6,
+  hauteurLigneParkingPx: 20,
   margeParkingBasPx: 6,
 } as const;
 

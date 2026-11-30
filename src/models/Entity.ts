@@ -22,6 +22,13 @@ export type EtatVoiture =
   | 'MANOEUVRE_SORTIE_PARKING'
   | 'RETOUR_MAISON';
 
+interface PointItineraireVoiture {
+  readonly x: number;
+  readonly y: number;
+  readonly caseGrille: CoordonneesGrille;
+  readonly estSurAnneauRondPoint: boolean;
+}
+
 /**
  * Représente une Usine multi-cases (3x2 simple ou 4x2 double usine partagée)
  * générant des demandes périodiques et gérant ses places de parking.
@@ -222,8 +229,12 @@ export class Voiture {
   public dirX: number;
   public dirY: number;
   private etat: EtatVoiture;
-  private itineraire: CoordonneesGrille[];
+  private itineraireBrut: CoordonneesGrille[];
+  private itineraire: PointItineraireVoiture[];
   private indexEtape: number;
+  private etapesManoeuvreParking: CoordonneesGrille[];
+  private indexEtapeManoeuvre: number;
+  private dernierePlaceStationnee: CoordonneesGrille | null;
   private usineCible: Usine | null;
   private indicePlaceParking: number | null;
   private chronoArretUsine: number;
@@ -238,8 +249,12 @@ export class Voiture {
     this.dirX = 1;
     this.dirY = 0;
     this.etat = 'A_LA_MAISON';
+    this.itineraireBrut = [];
     this.itineraire = [];
     this.indexEtape = 0;
+    this.etapesManoeuvreParking = [];
+    this.indexEtapeManoeuvre = 0;
+    this.dernierePlaceStationnee = null;
     this.usineCible = null;
     this.indicePlaceParking = null;
     this.chronoArretUsine = 0;
@@ -263,6 +278,13 @@ export class Voiture {
 
   public estSurVoieRoutiere(): boolean {
     if (this.etat === 'ALLER_USINE' || this.etat === 'RETOUR_MAISON') {
+      if (
+        this.indexEtape >= 0 &&
+        this.indexEtape < this.itineraire.length &&
+        this.itineraire[this.indexEtape].estSurAnneauRondPoint
+      ) {
+        return false;
+      }
       return true;
     }
     return false;
@@ -271,11 +293,14 @@ export class Voiture {
   public assignerTrajetVersUsine(
     usine: Usine,
     cheminAller: CoordonneesGrille[],
+    grille?: Grille,
   ): void {
     this.usineCible = usine;
     this.indicePlaceParking = null;
-    this.itineraire = cheminAller;
-    if (cheminAller.length > 1) {
+    this.dernierePlaceStationnee = null;
+    this.itineraireBrut = cheminAller;
+    this.itineraire = this.construireItineraireDetaille(cheminAller, grille);
+    if (this.itineraire.length > 1) {
       this.indexEtape = 1;
     } else {
       this.indexEtape = 0;
@@ -284,6 +309,73 @@ export class Voiture {
     this.y = this.maisonOrigine.y;
     this.etat = 'ALLER_USINE';
     this.chronoArretUsine = 0;
+  }
+
+  private construireItineraireDetaille(
+    cheminGrille: CoordonneesGrille[],
+    grille?: Grille,
+  ): PointItineraireVoiture[] {
+    const points: PointItineraireVoiture[] = [];
+
+    for (let i = 0; i < cheminGrille.length; i += 1) {
+      const courante = cheminGrille[i];
+
+      if (
+        grille !== undefined &&
+        i > 0 &&
+        i < cheminGrille.length - 1 &&
+        grille.estRondPoint(courante.x, courante.y)
+      ) {
+        const precedente = cheminGrille[i - 1];
+        const suivante = cheminGrille[i + 1];
+
+        const angleEntree = Math.atan2(
+          precedente.y - courante.y,
+          precedente.x - courante.x,
+        );
+        const angleSortie = Math.atan2(
+          suivante.y - courante.y,
+          suivante.x - courante.x,
+        );
+
+        let deltaAngle =
+          (angleSortie - angleEntree) * CONFIG_ENTITES.sensCirculationRondPoint;
+        while (deltaAngle <= CONFIG_ENTITES.angleMinArcRondPointRad) {
+          deltaAngle += CONFIG_ENTITES.angleTourCompletRad;
+        }
+        while (deltaAngle > CONFIG_ENTITES.angleTourCompletRad) {
+          deltaAngle -= CONFIG_ENTITES.angleTourCompletRad;
+        }
+
+        const nbPas = Math.max(
+          CONFIG_ENTITES.nbPointsArcRondPointMin,
+          Math.ceil(deltaAngle / CONFIG_ENTITES.pasAngulaireMaxArcRondPointRad),
+        );
+        const rayon = CONFIG_ENTITES.rayonTrajectoireRondPointCases;
+
+        for (let p = 0; p <= nbPas; p += 1) {
+          const fraction = p / nbPas;
+          const angle =
+            angleEntree +
+            fraction * deltaAngle * CONFIG_ENTITES.sensCirculationRondPoint;
+          points.push({
+            x: courante.x + Math.cos(angle) * rayon,
+            y: courante.y + Math.sin(angle) * rayon,
+            caseGrille: courante,
+            estSurAnneauRondPoint: true,
+          });
+        }
+      } else {
+        points.push({
+          x: courante.x,
+          y: courante.y,
+          caseGrille: courante,
+          estSurAnneauRondPoint: false,
+        });
+      }
+    }
+
+    return points;
   }
 
   public mettreAJour(
@@ -321,6 +413,7 @@ export class Voiture {
           this.usineCible.libererPlaceParking(this);
         }
         this.indicePlaceParking = null;
+        this.preparerManoeuvreSortieParking();
         this.etat = 'MANOEUVRE_SORTIE_PARKING';
       }
       return;
@@ -329,6 +422,21 @@ export class Voiture {
     if (this.etat === 'MANOEUVRE_SORTIE_PARKING') {
       this.mettreAJourManoeuvreSortie(dtSecondes, grille);
       return;
+    }
+
+    if (
+      this.itineraire.length === this.itineraireBrut.length &&
+      this.itineraireBrut.length > 2
+    ) {
+      for (const c of this.itineraireBrut) {
+        if (grille.estRondPoint(c.x, c.y)) {
+          this.itineraire = this.construireItineraireDetaille(
+            this.itineraireBrut,
+            grille,
+          );
+          break;
+        }
+      }
     }
 
     this.mettreAJourDeplacementRoute(dtSecondes, toutesLesVoitures, grille);
@@ -370,13 +478,17 @@ export class Voiture {
       this.dirY = vy / distance;
     }
 
-    if (this.doitSArreterAuFeu(grille, cible, distance)) {
+    if (this.doitSArreterAuFeu(grille, cible.caseGrille, distance)) {
       return;
     }
 
-    const estSurAutoroute = this.estSegmentAutoroute(grille, cible);
+    const estSurAutoroute = this.estSegmentAutoroute(grille, cible.caseGrille);
     let facteurTrafic = 1;
-    if (!estSurAutoroute && !grille.estRondPoint(cible.x, cible.y)) {
+    if (
+      !estSurAutoroute &&
+      !cible.estSurAnneauRondPoint &&
+      !grille.estRondPoint(cible.caseGrille.x, cible.caseGrille.y)
+    ) {
       facteurTrafic = this.calculerFacteurTrafic(toutesLesVoitures);
     }
 
@@ -424,7 +536,7 @@ export class Voiture {
     if (this.indexEtape <= 0) {
       return false;
     }
-    const precedente = this.itineraire[this.indexEtape - 1];
+    const precedente = this.itineraire[this.indexEtape - 1].caseGrille;
     return grille.sontRelieesParAutoroute(
       precedente.x,
       precedente.y,
@@ -438,7 +550,10 @@ export class Voiture {
       return false;
     }
     const sortie = this.usineCible.caseSortie;
-    return this.x === sortie.x && this.y === sortie.y;
+    return (
+      Math.hypot(this.x - sortie.x, this.y - sortie.y) <=
+      CONFIG_ENTITES.seuilArriveeEtapeCases
+    );
   }
 
   private tenterEntreeParking(): void {
@@ -457,7 +572,42 @@ export class Voiture {
     }
 
     this.indicePlaceParking = indice;
+    const place = this.usineCible.obtenirCoordonneesPlaceParking(indice);
+    this.dernierePlaceStationnee = place;
+    const origine = this.usineCible.obtenirOrigineComplexe();
+    const ancrage = this.usineCible.caseAncrageSortie;
+    const yAllee = origine.y + CONFIG_PARKING_USINE.decalageYAlleeParkingCases;
+
+    this.etapesManoeuvreParking = [
+      { x: ancrage.x, y: yAllee },
+      { x: place.x, y: yAllee },
+      { x: place.x, y: place.y },
+    ];
+    this.indexEtapeManoeuvre = 0;
     this.etat = 'MANOEUVRE_ENTREE_PARKING';
+  }
+
+  private preparerManoeuvreSortieParking(): void {
+    if (this.usineCible === null) {
+      this.etapesManoeuvreParking = [];
+      this.indexEtapeManoeuvre = 0;
+      return;
+    }
+    const origine = this.usineCible.obtenirOrigineComplexe();
+    const ancrage = this.usineCible.caseAncrageSortie;
+    const sortie = this.usineCible.caseSortie;
+    const yAllee = origine.y + CONFIG_PARKING_USINE.decalageYAlleeParkingCases;
+    let departX = this.x;
+    if (this.dernierePlaceStationnee !== null) {
+      departX = this.dernierePlaceStationnee.x;
+    }
+
+    this.etapesManoeuvreParking = [
+      { x: departX, y: yAllee },
+      { x: ancrage.x, y: yAllee },
+      { x: sortie.x, y: sortie.y },
+    ];
+    this.indexEtapeManoeuvre = 0;
   }
 
   private mettreAJourManoeuvreEntree(dtSecondes: number): void {
@@ -467,9 +617,16 @@ export class Voiture {
       return;
     }
 
-    const cible = this.usineCible.obtenirCoordonneesPlaceParking(
-      this.indicePlaceParking,
-    );
+    if (this.indexEtapeManoeuvre >= this.etapesManoeuvreParking.length) {
+      this.dirX = Math.cos(CONFIG_PARKING_USINE.angleOrientationRad);
+      this.dirY = Math.sin(CONFIG_PARKING_USINE.angleOrientationRad);
+      this.usineCible.livrerDemande();
+      this.etat = 'A_L_USINE';
+      this.chronoArretUsine = 0;
+      return;
+    }
+
+    const cible = this.etapesManoeuvreParking[this.indexEtapeManoeuvre];
     const vx = cible.x - this.x;
     const vy = cible.y - this.y;
     const distance = Math.hypot(vx, vy);
@@ -477,11 +634,14 @@ export class Voiture {
     if (distance <= CONFIG_ENTITES.seuilArriveeEtapeCases) {
       this.x = cible.x;
       this.y = cible.y;
-      this.dirX = Math.cos(CONFIG_PARKING_USINE.angleOrientationRad);
-      this.dirY = Math.sin(CONFIG_PARKING_USINE.angleOrientationRad);
-      this.usineCible.livrerDemande();
-      this.etat = 'A_L_USINE';
-      this.chronoArretUsine = 0;
+      this.indexEtapeManoeuvre += 1;
+      if (this.indexEtapeManoeuvre >= this.etapesManoeuvreParking.length) {
+        this.dirX = Math.cos(CONFIG_PARKING_USINE.angleOrientationRad);
+        this.dirY = Math.sin(CONFIG_PARKING_USINE.angleOrientationRad);
+        this.usineCible.livrerDemande();
+        this.etat = 'A_L_USINE';
+        this.chronoArretUsine = 0;
+      }
       return;
     }
 
@@ -507,15 +667,23 @@ export class Voiture {
       return;
     }
 
-    const sortie = this.usineCible.caseSortie;
-    const vx = sortie.x - this.x;
-    const vy = sortie.y - this.y;
+    if (this.indexEtapeManoeuvre >= this.etapesManoeuvreParking.length) {
+      this.demarrerTrajetRetour(grille);
+      return;
+    }
+
+    const cible = this.etapesManoeuvreParking[this.indexEtapeManoeuvre];
+    const vx = cible.x - this.x;
+    const vy = cible.y - this.y;
     const distance = Math.hypot(vx, vy);
 
     if (distance <= CONFIG_ENTITES.seuilArriveeEtapeCases) {
-      this.x = sortie.x;
-      this.y = sortie.y;
-      this.demarrerTrajetRetour(grille);
+      this.x = cible.x;
+      this.y = cible.y;
+      this.indexEtapeManoeuvre += 1;
+      if (this.indexEtapeManoeuvre >= this.etapesManoeuvreParking.length) {
+        this.demarrerTrajetRetour(grille);
+      }
       return;
     }
 
@@ -527,8 +695,8 @@ export class Voiture {
     const deplacement =
       CONFIG_PARKING_USINE.vitesseManoeuvreCasesParSec * dtSecondes;
     if (deplacement >= distance) {
-      this.x = sortie.x;
-      this.y = sortie.y;
+      this.x = cible.x;
+      this.y = cible.y;
     } else {
       this.x += this.dirX * deplacement;
       this.y += this.dirY * deplacement;
@@ -587,16 +755,20 @@ export class Voiture {
       );
     }
 
+    let cheminBase: CoordonneesGrille[];
     if (cheminRetour !== null && cheminRetour.length > 0) {
-      this.itineraire = cheminRetour;
+      cheminBase = cheminRetour;
     } else {
-      const inverse = [...this.itineraire].reverse();
+      const inverse = [...this.itineraireBrut].reverse();
       if (inverse.length > 1) {
-        this.itineraire = inverse.slice(1);
+        cheminBase = inverse.slice(1);
       } else {
-        this.itineraire = inverse;
+        cheminBase = inverse;
       }
     }
+
+    this.itineraireBrut = cheminBase;
+    this.itineraire = this.construireItineraireDetaille(cheminBase, grille);
 
     if (this.itineraire.length > 1) {
       this.indexEtape = 1;
@@ -612,7 +784,11 @@ export class Voiture {
     } else if (this.etat === 'RETOUR_MAISON') {
       this.etat = 'REPOS_MAISON';
       this.chronoReposMaison = 0;
+      this.itineraireBrut = [];
       this.itineraire = [];
+      this.etapesManoeuvreParking = [];
+      this.indexEtapeManoeuvre = 0;
+      this.dernierePlaceStationnee = null;
       this.usineCible = null;
       this.indicePlaceParking = null;
       this.x = this.maisonOrigine.x;

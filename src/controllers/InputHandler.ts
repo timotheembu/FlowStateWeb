@@ -26,6 +26,7 @@ export class InputHandler {
   private outilActif: OutilEdition;
   private enTrainDeTracer: boolean;
   private enTrainDeGommer: boolean;
+  private enTrainDeGlisserRondPoint: boolean;
   private batimentEnReorientation: CoordonneesGrille | null;
   private departAutoroute: CoordonneesGrille | null;
   private historiqueTrace: CoordonneesGrille[];
@@ -48,6 +49,7 @@ export class InputHandler {
     this.outilActif = 'ROUTE';
     this.enTrainDeTracer = false;
     this.enTrainDeGommer = false;
+    this.enTrainDeGlisserRondPoint = false;
     this.batimentEnReorientation = null;
     this.departAutoroute = null;
     this.historiqueTrace = [];
@@ -100,6 +102,38 @@ export class InputHandler {
       this.modeEdition = true;
       this.rendu.definirModeEdition(true);
     }
+    if (outil !== 'ROND_POINT') {
+      this.rendu.definirApercuRondPoint(null);
+    }
+  }
+
+  public demarrerGlisserDeposerRondPoint(
+    clientX: number,
+    clientY: number,
+  ): void {
+    if (!this.actifEnPartie) {
+      return;
+    }
+    this.definirOutilActif('ROND_POINT');
+    this.enTrainDeGlisserRondPoint = true;
+    this.mettreAJourApercuRondPointDepuisEcran(clientX, clientY);
+  }
+
+  private mettreAJourApercuRondPointDepuisEcran(
+    clientX: number,
+    clientY: number,
+  ): void {
+    const cellule = this.rendu.convertirEcranVersGrille(clientX, clientY);
+    if (cellule === null) {
+      this.rendu.definirApercuRondPoint(null);
+      return;
+    }
+    const valide = this.grille.peutPlacerRondPoint(cellule.x, cellule.y);
+    this.rendu.definirApercuRondPoint({
+      x: cellule.x,
+      y: cellule.y,
+      valide,
+    });
   }
 
   private attacherEvenements(): void {
@@ -168,6 +202,16 @@ export class InputHandler {
         return;
       }
 
+      if (this.enTrainDeGlisserRondPoint || this.outilActif === 'ROND_POINT') {
+        this.mettreAJourApercuRondPointDepuisEcran(
+          evenement.clientX,
+          evenement.clientY,
+        );
+        if (this.enTrainDeGlisserRondPoint) {
+          return;
+        }
+      }
+
       const cellule = this.rendu.convertirEcranVersGrille(
         evenement.clientX,
         evenement.clientY,
@@ -194,6 +238,23 @@ export class InputHandler {
     });
 
     window.addEventListener('pointerup', (evenement: PointerEvent) => {
+      if (
+        this.modeEdition &&
+        this.enTrainDeGlisserRondPoint &&
+        evenement.button === CONFIG_CONTROLES.boutonSourisGauche
+      ) {
+        const cibleRp = this.rendu.convertirEcranVersGrille(
+          evenement.clientX,
+          evenement.clientY,
+        );
+        if (cibleRp !== null) {
+          if (this.grille.placerRondPoint(cibleRp.x, cibleRp.y)) {
+            this.surChangementReseau();
+          }
+        }
+        this.rendu.definirApercuRondPoint(null);
+      }
+
       if (
         this.modeEdition &&
         this.outilActif === 'AUTOROUTE' &&
@@ -243,9 +304,13 @@ export class InputHandler {
     }
 
     if (this.outilActif === 'ROND_POINT') {
-      if (this.grille.placerRondPoint(cellule.x, cellule.y)) {
-        this.surChangementReseau();
-      }
+      this.enTrainDeGlisserRondPoint = true;
+      const valide = this.grille.peutPlacerRondPoint(cellule.x, cellule.y);
+      this.rendu.definirApercuRondPoint({
+        x: cellule.x,
+        y: cellule.y,
+        valide,
+      });
       return;
     }
 
@@ -387,6 +452,7 @@ export class InputHandler {
     }
     this.enTrainDeTracer = false;
     this.enTrainDeGommer = false;
+    this.enTrainDeGlisserRondPoint = false;
     this.batimentEnReorientation = null;
     this.departAutoroute = null;
     this.historiqueTrace = [];

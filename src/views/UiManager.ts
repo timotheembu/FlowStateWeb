@@ -26,6 +26,10 @@ export interface CallbacksUiManager {
   readonly surChoixOffreLundi: (indexOffre: number) => void;
   readonly surSelectionOutil: (outil: OutilEdition) => void;
   readonly surBasculeModeEdition: () => void;
+  readonly surDebutGlisserRondPoint?: (
+    clientX: number,
+    clientY: number,
+  ) => void;
 }
 
 function nombreVersHexCss(couleur: number): string {
@@ -294,6 +298,22 @@ export class UiManager {
           this.callbacks.surSelectionOutil(outil);
         }
       });
+
+      if (bouton.dataset.outil === 'ROND_POINT') {
+        bouton.addEventListener('pointerdown', (evenement: PointerEvent) => {
+          if (evenement.button !== CONFIG_CONTROLES.boutonSourisGauche) {
+            return;
+          }
+          evenement.preventDefault();
+          this.callbacks.surSelectionOutil('ROND_POINT');
+          if (this.callbacks.surDebutGlisserRondPoint !== undefined) {
+            this.callbacks.surDebutGlisserRondPoint(
+              evenement.clientX,
+              evenement.clientY,
+            );
+          }
+        });
+      }
     }
 
     this.btnModeEdition.addEventListener('click', () => {
