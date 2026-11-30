@@ -150,6 +150,44 @@ export class Grille {
     return this.carteId;
   }
 
+  public contientEau(): boolean {
+    if (this.ponts.size > 0) {
+      return true;
+    }
+    for (let y = 0; y < this.hauteur; y += 1) {
+      for (let x = 0; x < this.largeur; x += 1) {
+        if (this.cellules[y][x] === CASE_EAU) {
+          return true;
+        }
+      }
+    }
+    for (const terrain of this.terrainsOrigine.values()) {
+      if (terrain === CASE_EAU) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public contientMontagnes(): boolean {
+    if (this.tunnels.size > 0) {
+      return true;
+    }
+    for (let y = 0; y < this.hauteur; y += 1) {
+      for (let x = 0; x < this.largeur; x += 1) {
+        if (this.cellules[y][x] === CASE_MONTAGNE) {
+          return true;
+        }
+      }
+    }
+    for (const terrain of this.terrainsOrigine.values()) {
+      if (terrain === CASE_MONTAGNE) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   public obtenirStockRoutes(): number {
     return this.stockRoutes;
   }

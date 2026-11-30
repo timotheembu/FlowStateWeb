@@ -774,9 +774,67 @@ export class GameEngine {
     return null;
   }
 
+  private autoroutesSontDebloquees(): boolean {
+    const nbBatiments = this.maisons.length + this.usines.length;
+    const encoreEnPhaseInitiale =
+      this.numeroSemaine < CONFIG_PROGRESSION.seuilSemaineAutoroute &&
+      nbBatiments < CONFIG_PROGRESSION.seuilBatimentsAutoroute;
+
+    if (encoreEnPhaseInitiale) {
+      return false;
+    }
+
+    if (this.rayonExpansionActuel >= CONFIG_PROGRESSION.seuilDistanceAutoroute) {
+      return true;
+    }
+
+    for (const usine of this.usines) {
+      for (const maison of this.maisons) {
+        if (maison.couleur === usine.couleur) {
+          const dist = Math.hypot(maison.x - usine.x, maison.y - usine.y);
+          if (dist >= CONFIG_PROGRESSION.seuilDistanceAutoroute) {
+            return true;
+          }
+        }
+      }
+    }
+
+    return false;
+  }
+
+  private filtrerCatalogueOffresHebdomadaires(
+    carteContientEau: boolean,
+    carteContientMontagnes: boolean,
+    autorouteDebloquee: boolean,
+  ): OffreHebdomadaire[] {
+    const catalogueFiltre: OffreHebdomadaire[] = [];
+    for (const offre of CONFIG_TEMPS_ET_RECOMPENSES.offresHebdomadaires) {
+      if (offre.typeBonus === 'PONT' && !carteContientEau) {
+        continue;
+      }
+      if (offre.typeBonus === 'TUNNEL' && !carteContientMontagnes) {
+        continue;
+      }
+      if (offre.typeBonus === 'AUTOROUTE' && !autorouteDebloquee) {
+        continue;
+      }
+      catalogueFiltre.push(offre);
+    }
+    return catalogueFiltre;
+  }
+
   private declencherChoixHebdomadaire(): void {
     this.choixHebdomadaireActif = true;
-    const catalogue = [...CONFIG_TEMPS_ET_RECOMPENSES.offresHebdomadaires];
+
+    const carteContientEau = this.grille.contientEau();
+    const carteContientMontagnes = this.grille.contientMontagnes();
+    const autorouteDebloquee = this.autoroutesSontDebloquees();
+
+    const catalogue = this.filtrerCatalogueOffresHebdomadaires(
+      carteContientEau,
+      carteContientMontagnes,
+      autorouteDebloquee,
+    );
     const choisies: OffreHebdomadaire[] = [];
 
     let referenceTerrestre: CoordonneesGrille | null = null;
@@ -790,25 +848,58 @@ export class GameEngine {
       referenceTerrestre,
     );
 
-    if (analyse.besoinPont) {
+    if (carteContientEau && analyse.besoinPont) {
       const offrePont = this.trouverOffreParType(catalogue, 'PONT');
       if (offrePont !== null) {
         choisies.push(offrePont);
       }
-    } else if (analyse.besoinTunnel) {
+    } else if (carteContientMontagnes && analyse.besoinTunnel) {
       const offreTunnel = this.trouverOffreParType(catalogue, 'TUNNEL');
       if (offreTunnel !== null) {
         choisies.push(offreTunnel);
       }
     }
 
+    const typesPrioritairesTrafic = [
+      ...CONFIG_TEMPS_ET_RECOMPENSES.bonusPrioritairesTrafic,
+    ];
     if (
-      choisies.length < CONFIG_TEMPS_ET_RECOMPENSES.nbOffresParLundi &&
-      this.rayonExpansionActuel >= CONFIG_PROGRESSION.seuilDistanceAutoroute
+      Math.random() <
+        CONFIG_TEMPS_ET_RECOMPENSES.probabiliteInversionOrdrePrioritaire &&
+      typesPrioritairesTrafic.length >=
+        CONFIG_TEMPS_ET_RECOMPENSES.nbOffresParLundi
     ) {
-      const offreAutoroute = this.trouverOffreParType(catalogue, 'AUTOROUTE');
-      if (offreAutoroute !== null) {
-        choisies.push(offreAutoroute);
+      const premier = typesPrioritairesTrafic[0];
+      typesPrioritairesTrafic[0] = typesPrioritairesTrafic[1];
+      typesPrioritairesTrafic[1] = premier;
+    }
+
+    if (!autorouteDebloquee) {
+      for (const typeTrafic of typesPrioritairesTrafic) {
+        if (choisies.length >= CONFIG_TEMPS_ET_RECOMPENSES.nbOffresParLundi) {
+          break;
+        }
+        const offreTrafic = this.trouverOffreParType(catalogue, typeTrafic);
+        if (offreTrafic !== null) {
+          choisies.push(offreTrafic);
+        }
+      }
+    } else {
+      if (choisies.length === 0 && typesPrioritairesTrafic.length > 0) {
+        const offreTrafic = this.trouverOffreParType(
+          catalogue,
+          typesPrioritairesTrafic[0],
+        );
+        if (offreTrafic !== null) {
+          choisies.push(offreTrafic);
+        }
+      }
+
+      if (choisies.length < CONFIG_TEMPS_ET_RECOMPENSES.nbOffresParLundi) {
+        const offreAutoroute = this.trouverOffreParType(catalogue, 'AUTOROUTE');
+        if (offreAutoroute !== null) {
+          choisies.push(offreAutoroute);
+        }
       }
     }
 

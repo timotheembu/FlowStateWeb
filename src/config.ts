@@ -434,11 +434,25 @@ export const RAYON_SPAWN_INITIAL = 3;
 export const PAS_EXPANSION_RAYON_PAR_SEMAINE = 1.4;
 export const PAS_DEZOOM_PAR_BATIMENT = 0.65;
 export const SEUIL_DISTANCE_AUTOROUTE = 9;
+export const SEUIL_SEMAINE_AUTOROUTE = 4;
+export const SEUIL_BATIMENTS_AUTOROUTE = 12;
 export const SEUIL_DEBUT_DEZOOM_BATIMENTS = 5;
 export const SEUIL_DEBUT_DEZOOM_JOURS = 4;
 export const SEUIL_SEMAINES_SANS_OBSTACLE = 2;
 export const MARGE_COURONNE_EXPANSION_CASES = 3;
 export const RAYON_RECHERCHE_DEPART_QUARTIER = 8;
+
+export const ROUTES_BONUS_LOT_PONT = 15;
+export const ROUTES_BONUS_LOT_TUNNEL = 15;
+export const ROUTES_BONUS_LOT_FEU = 20;
+export const ROUTES_BONUS_LOT_ROND_POINT = 15;
+export const ROUTES_BONUS_LOT_AUTOROUTE = 10;
+
+export const QUANTITE_BONUS_PONT = 1;
+export const QUANTITE_BONUS_TUNNEL = 1;
+export const QUANTITE_BONUS_FEU = 2;
+export const QUANTITE_BONUS_ROND_POINT = 1;
+export const QUANTITE_BONUS_AUTOROUTE = 1;
 
 export const CONFIG_PROGRESSION = {
   intervalleSpawnInitialSec: INTERVALLE_SPAWN_INITIAL,
@@ -457,6 +471,8 @@ export const CONFIG_PROGRESSION = {
   pasDezoomParBatiment: PAS_DEZOOM_PAR_BATIMENT,
   rayonSpawnMaxCases: 14,
   seuilDistanceAutoroute: SEUIL_DISTANCE_AUTOROUTE,
+  seuilSemaineAutoroute: SEUIL_SEMAINE_AUTOROUTE,
+  seuilBatimentsAutoroute: SEUIL_BATIMENTS_AUTOROUTE,
   margeCouronneExpansionCases: MARGE_COURONNE_EXPANSION_CASES,
   rayonRechercheDepartQuartier: RAYON_RECHERCHE_DEPART_QUARTIER,
   seuilDebutDezoomBatiments: SEUIL_DEBUT_DEZOOM_BATIMENTS,
@@ -473,50 +489,57 @@ export const CONFIG_PROGRESSION = {
   margeVisibleAutourSpawnCases: 3,
 } as const;
 
+export const BONUS_PRIORITAIRES_TRAFIC: readonly TypeBonusHebdomadaire[] = [
+  'ROND_POINT',
+  'FEU_CIRCULATION',
+];
+
 export const CONFIG_TEMPS_ET_RECOMPENSES = {
   dureeJourneeSec: 6.5,
   joursSemaine: ['LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM', 'DIM'] as const,
   nbOffresParLundi: 2,
+  probabiliteInversionOrdrePrioritaire: 0.5,
+  bonusPrioritairesTrafic: BONUS_PRIORITAIRES_TRAFIC,
   offresHebdomadaires: [
     {
       id: 'lot_pont',
       titre: '1 Pont + 15 Routes',
       description: 'Permet de franchir les rivières et bras de mer.',
-      routesBonus: 15,
+      routesBonus: ROUTES_BONUS_LOT_PONT,
       typeBonus: 'PONT',
-      quantiteBonus: 1,
+      quantiteBonus: QUANTITE_BONUS_PONT,
     },
     {
       id: 'lot_tunnel',
       titre: '1 Tunnel + 15 Routes',
       description: 'Permet de traverser les massifs montagneux.',
-      routesBonus: 15,
+      routesBonus: ROUTES_BONUS_LOT_TUNNEL,
       typeBonus: 'TUNNEL',
-      quantiteBonus: 1,
+      quantiteBonus: QUANTITE_BONUS_TUNNEL,
     },
     {
       id: 'lot_feu',
       titre: '2 Feux + 20 Routes',
       description: 'Régule les carrefours à fort trafic.',
-      routesBonus: 20,
+      routesBonus: ROUTES_BONUS_LOT_FEU,
       typeBonus: 'FEU_CIRCULATION',
-      quantiteBonus: 2,
+      quantiteBonus: QUANTITE_BONUS_FEU,
     },
     {
       id: 'lot_rond_point',
       titre: '1 Rond-point + 15 Routes',
       description: 'Fluidifie les croisements sans arrêt.',
-      routesBonus: 15,
+      routesBonus: ROUTES_BONUS_LOT_ROND_POINT,
       typeBonus: 'ROND_POINT',
-      quantiteBonus: 1,
+      quantiteBonus: QUANTITE_BONUS_ROND_POINT,
     },
     {
       id: 'lot_autoroute',
       titre: '1 Autoroute + 10 Routes',
       description: 'Liaison rapide point-à-point au-dessus de la ville.',
-      routesBonus: 10,
+      routesBonus: ROUTES_BONUS_LOT_AUTOROUTE,
       typeBonus: 'AUTOROUTE',
-      quantiteBonus: 1,
+      quantiteBonus: QUANTITE_BONUS_AUTOROUTE,
     },
   ] as readonly OffreHebdomadaire[],
 } as const;
