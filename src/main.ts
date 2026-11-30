@@ -113,6 +113,9 @@ async function demarrer(): Promise<void> {
     },
     surRetourMenu: () => {
       moteur.arreterPartie();
+      if (entrees !== null) {
+        entrees.definirActifEnPartie(false);
+      }
       if (ui !== null) {
         ui.afficherMenuPrincipal();
       }
@@ -135,7 +138,7 @@ async function demarrer(): Promise<void> {
     },
   });
 
-  ui.afficherMenuPrincipal();
+  ui.afficherPageAccueil();
 
   rendu.ajouterBoucle((dtSecondes: number) => {
     moteur.mettreAJour(dtSecondes);

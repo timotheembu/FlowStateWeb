@@ -1,13 +1,13 @@
-# Cahier des Charges & Architecture — Mini Motorways (Web / CrazyGames)
+# Cahier des Charges & Architecture — FlowState (Web / CrazyGames)
 
 ## 1. Vision du Projet
-Portage moderne du clone de **Mini Motorways** vers le Web (**Vite + TypeScript + PixiJS + HTML/CSS**) à destination de **CrazyGames**.
-Esthétique *flat design* pastel inspirée de l'original : ombres portées douces, rubans d'asphalte lisses avec anticrénelage WebGL, carrousel de sélection de cartes et HUD minimaliste.
+Jeu de stratégie et de gestion de trafic urbain **FlowState** pour le Web (**Vite + TypeScript + PixiJS + HTML/CSS**) à destination de **CrazyGames**.
+Esthétique *flat design* pastel : ombres portées douces, rubans d'asphalte lisses avec anticrénelage WebGL, page d'accueil dédiée, carrousel de sélection de cartes et HUD minimaliste.
 Développement en **vibecoding itératif strict** : une seule étape à la fois, testée et validée sur une branche Git dédiée avant fusion sur `main`.
 
 ## 2. Architecture MVC Stricte
 ```text
-mini-motorways-web/
+flowstate-web/
 ├── index.html                  # Structure du Canvas WebGL et des overlays HUD / Menus
 ├── package.json
 ├── tsconfig.json
@@ -40,4 +40,7 @@ Roadmap Itérative
 - [x] **Étape 4d :** Caméra ultra-rapprochée au démarrage (expansion très progressive jusqu'à la fin de partie) et offres hebdomadaires intelligentes du lundi (proposition ciblée de Pont, Tunnel ou Autoroute selon les prochains spawns prévus).
 - [x] **Étape 4e :** Franchissement complet des Ponts et Tunnels (consommés uniquement au retour sur la terre ferme), tracé continu sans relâcher la souris après réorientation de la sortie d'une Maison, et verrouillage du dézoom manuel au-delà du zoom courant de la partie.
 - [x] **Étape 4f :** Récompenses hebdomadaires du lundi adaptées au terrain et à l'avancement (pas d'autoroutes en début de partie, priorité aux ronds-points et feux, zéro pont/tunnel si la carte ne contient pas d'eau ou de montagne).
-- [ ] **Étape 5 :** Intégration du SDK CrazyGames (`@crazygames/sdk` : événements `gameplayStart`, `gameplayStop`, `happytime` et build de production optimisé).
+- [x] **Étape 4g :** Identité **FlowState** (suppression intégrale de toute mention à l'ancien nom dans le code, l'interface et la documentation) et création d'une **Page d'accueil** au lancement du jeu menant vers le carrousel de cartes.
+- [x] **Étape 4h :** Application de la nouvelle identité visuelle **FlowState** : fond `#FAF8F5`, palette tropicale vibrante (`#FF1493`, `#00F0FF`, `#FF6B00`, `#7B2CBF`, `#39FF14`), routes et autoroutes aériennes gris ardoise `#2B2E36` avec pointillés blancs, bâtiments vectoriels à contours nets et logo circulaire sur l'écran d'accueil.
+- [ ] **Étape 4i :** Circulation circulaire autour des ronds-points, trajectoire d'accès propre vers les parkings d'usines, pose des ronds-points par glisser-déposer avec aperçu en direct, et fusion visuelle/spatiale stricte (zéro chevauchement entre ronds-points, maisons, usines et routes).
+- [ ] **Étape 5a :** Rythme Web & Ergonomie Desktop : mode **Blitz** (3–5 min) en plus du mode Classique, début de partie plus dynamique (premiers carrefours dès 2 min), contrôle de vitesse du temps (`Espace` pause, `1`/`2`/`3` vitesse), feedback audio Web Audio API (sans fichiers externes) et tutoriel visuel sans texte au 1er niveau.

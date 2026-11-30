@@ -3,16 +3,227 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Mini Motorways Web</title>
+    <title>FlowState</title>
     <link rel="stylesheet" href="/styles/main.css" />
   </head>
   <body>
     <main id="zone-jeu" aria-label="Carte du jeu"></main>
 
-    <!-- Menu principal en carrousel -->
-    <section id="ecran-menu" class="overlay-ecran" aria-label="Sélection de la carte">
+    <!-- Page d'accueil FlowState -->
+    <section id="ecran-accueil" class="overlay-ecran" aria-label="Page d'accueil FlowState">
+      <div class="carte-accueil">
+        <div class="illustration-accueil" aria-hidden="true">
+          <svg viewBox="0 0 320 300" class="svg-logo-flowstate">
+            <!-- Bâtiments périphériques du logo (Usine en haut à gauche + Maisons colorées) -->
+            <g transform="translate(86, 68) rotate(-38)">
+              <rect x="-24" y="2" width="44" height="22" rx="3" fill="#8d95a5" stroke="#1e222b" stroke-width="2" />
+              <line x1="-18" y1="8" x2="-18" y2="20" stroke="#ffffff" stroke-width="1.5" />
+              <line x1="-10" y1="8" x2="-10" y2="20" stroke="#ffffff" stroke-width="1.5" />
+              <line x1="-2" y1="8" x2="-2" y2="20" stroke="#ffffff" stroke-width="1.5" />
+              <line x1="6" y1="8" x2="6" y2="20" stroke="#ffffff" stroke-width="1.5" />
+              <polygon points="-16,4 -16,-12 -4,-4 -4,-12 8,-4 8,-12 18,-4 18,4" fill="#c5cbd8" stroke="#1e222b" stroke-width="2" stroke-linejoin="round" />
+              <rect x="4" y="-24" width="6" height="14" rx="1" fill="#c5cbd8" stroke="#1e222b" stroke-width="2" />
+              <rect x="12" y="-20" width="5" height="11" rx="1" fill="#c5cbd8" stroke="#1e222b" stroke-width="2" />
+            </g>
+
+            <!-- Maisons périphériques -->
+            <g transform="translate(198, 66) rotate(28)">
+              <rect x="-9" y="-6" width="18" height="12" rx="2" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
+              <rect x="-10" y="-11" width="20" height="6" rx="1.5" fill="#ff6b00" stroke="#1e222b" stroke-width="2" />
+            </g>
+            <g transform="translate(226, 98) rotate(58)">
+              <rect x="-9" y="-6" width="18" height="12" rx="2" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
+              <rect x="-10" y="-11" width="20" height="6" rx="1.5" fill="#7b2cbf" stroke="#1e222b" stroke-width="2" />
+            </g>
+            <g transform="translate(92, 184) rotate(-122)">
+              <rect x="-9" y="-6" width="18" height="12" rx="2" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
+              <rect x="-10" y="-11" width="20" height="6" rx="1.5" fill="#00f0ff" stroke="#1e222b" stroke-width="2" />
+            </g>
+            <g transform="translate(116, 214) rotate(-148)">
+              <rect x="-9" y="-6" width="18" height="12" rx="2" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
+              <rect x="-10" y="-11" width="20" height="6" rx="1.5" fill="#39ff14" stroke="#1e222b" stroke-width="2" />
+            </g>
+            <g transform="translate(206, 204) rotate(132)">
+              <rect x="-9" y="-6" width="18" height="12" rx="2" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
+              <rect x="-10" y="-11" width="20" height="6" rx="1.5" fill="#ff1493" stroke="#1e222b" stroke-width="2" />
+            </g>
+            <g transform="translate(224, 182) rotate(118)">
+              <rect x="-8" y="-5" width="16" height="10" rx="2" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
+              <rect x="-9" y="-9" width="18" height="5" rx="1.5" fill="#ff6b00" stroke="#1e222b" stroke-width="2" />
+            </g>
+
+            <!-- Boucles entrelacées aux 5 couleurs tropicales FlowState -->
+            <!-- Boucle Orange -->
+            <circle cx="160" cy="140" r="64" fill="none" stroke="#1e222b" stroke-width="16" />
+            <circle cx="160" cy="140" r="64" fill="none" stroke="#ff6b00" stroke-width="11" />
+            <circle cx="160" cy="140" r="64" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="6 6" opacity="0.7" />
+
+            <!-- Boucle Magenta (Haut-Gauche) -->
+            <path
+              d="M 74 140 C 74 102, 118 118, 128 84 C 136 52, 184 52, 188 86"
+              fill="none"
+              stroke="#1e222b"
+              stroke-width="16"
+              stroke-linecap="round"
+            />
+            <path
+              d="M 74 140 C 74 102, 118 118, 128 84 C 136 52, 184 52, 188 86"
+              fill="none"
+              stroke="#ff1493"
+              stroke-width="11"
+              stroke-linecap="round"
+            />
+
+            <!-- Boucle Vert Lime (Bas-Droite) -->
+            <path
+              d="M 206 112 C 254 112, 254 168, 206 168 C 180 168, 186 226, 152 226"
+              fill="none"
+              stroke="#1e222b"
+              stroke-width="16"
+              stroke-linecap="round"
+            />
+            <path
+              d="M 206 112 C 254 112, 254 168, 206 168 C 180 168, 186 226, 152 226"
+              fill="none"
+              stroke="#39ff14"
+              stroke-width="11"
+              stroke-linecap="round"
+            />
+
+            <!-- Boucle Violette (Bas-Gauche) -->
+            <path
+              d="M 74 140 C 74 176, 114 164, 134 188 C 146 204, 132 226, 160 226"
+              fill="none"
+              stroke="#1e222b"
+              stroke-width="16"
+              stroke-linecap="round"
+            />
+            <path
+              d="M 74 140 C 74 176, 114 164, 134 188 C 146 204, 132 226, 160 226"
+              fill="none"
+              stroke="#7b2cbf"
+              stroke-width="11"
+              stroke-linecap="round"
+            />
+
+            <!-- Boucle Turquoise Électrique -->
+            <path
+              d="M 96 140 A 64 64 0 0 1 160 76 M 224 140 A 64 64 0 0 1 160 204"
+              fill="none"
+              stroke="#1e222b"
+              stroke-width="16"
+              stroke-linecap="round"
+            />
+            <path
+              d="M 96 140 A 64 64 0 0 1 160 76 M 224 140 A 64 64 0 0 1 160 204"
+              fill="none"
+              stroke="#00f0ff"
+              stroke-width="11"
+              stroke-linecap="round"
+            />
+
+            <!-- Échangeur routier central en gris ardoise #2B2E36 -->
+            <!-- Axe vertical et axe horizontal -->
+            <line x1="160" y1="36" x2="160" y2="244" stroke="#1e222b" stroke-width="24" />
+            <line x1="56" y1="140" x2="264" y2="140" stroke="#1e222b" stroke-width="24" />
+            <circle cx="160" cy="140" r="38" fill="none" stroke="#1e222b" stroke-width="24" />
+
+            <line x1="160" y1="36" x2="160" y2="244" stroke="#2b2e36" stroke-width="19" />
+            <line x1="56" y1="140" x2="264" y2="140" stroke="#2b2e36" stroke-width="19" />
+            <circle cx="160" cy="140" r="38" fill="none" stroke="#2b2e36" stroke-width="19" />
+
+            <!-- Marquages blancs centraux des axes et de l'anneau -->
+            <line x1="160" y1="38" x2="160" y2="96" stroke="#ffffff" stroke-width="1.8" />
+            <line x1="160" y1="184" x2="160" y2="242" stroke="#ffffff" stroke-width="1.8" />
+            <line x1="58" y1="140" x2="116" y2="140" stroke="#ffffff" stroke-width="1.8" />
+            <line x1="204" y1="140" x2="262" y2="140" stroke="#ffffff" stroke-width="1.8" />
+            <circle cx="160" cy="140" r="38" fill="none" stroke="#ffffff" stroke-width="1.6" />
+
+            <!-- Bretelles aériennes diagonales en S -->
+            <path
+              d="M 122 140 C 122 106, 192 108, 232 68"
+              fill="none"
+              stroke="#1e222b"
+              stroke-width="20"
+              stroke-linecap="square"
+            />
+            <path
+              d="M 122 140 C 122 106, 192 108, 232 68"
+              fill="none"
+              stroke="#2b2e36"
+              stroke-width="15"
+              stroke-linecap="square"
+            />
+            <path
+              d="M 124 138 C 124 106, 192 108, 230 70"
+              fill="none"
+              stroke="#ffffff"
+              stroke-width="1.6"
+            />
+
+            <path
+              d="M 198 140 C 198 174, 128 172, 88 212"
+              fill="none"
+              stroke="#1e222b"
+              stroke-width="20"
+              stroke-linecap="square"
+            />
+            <path
+              d="M 198 140 C 198 174, 128 172, 88 212"
+              fill="none"
+              stroke="#2b2e36"
+              stroke-width="15"
+              stroke-linecap="square"
+            />
+            <path
+              d="M 196 142 C 196 174, 128 172, 90 210"
+              fill="none"
+              stroke="#ffffff"
+              stroke-width="1.6"
+            />
+
+            <!-- Îlot central blanc cassé #FAF8F5 -->
+            <circle cx="160" cy="140" r="26" fill="#faf8f5" stroke="#1e222b" stroke-width="3" />
+          </svg>
+        </div>
+
+        <h1 class="titre-accueil">FlowState</h1>
+        <p class="sous-titre-accueil">
+          Concevez des réseaux routiers fluides et accompagnez la croissance organique de chaque métropole.
+        </p>
+
+        <div class="bandeau-stats-accueil" aria-label="Statistiques globales">
+          <div class="pastille-stat-accueil">
+            <span class="libelle-stat-accueil">Record global</span>
+            <strong id="record-global-accueil" class="valeur-stat-accueil">0</strong>
+          </div>
+          <div class="pastille-stat-accueil">
+            <span class="libelle-stat-accueil">Trajets cumulés (Best)</span>
+            <strong id="score-cumule-accueil" class="valeur-stat-accueil">0</strong>
+          </div>
+        </div>
+
+        <button id="btn-accueil-jouer" class="btn-accueil-jouer" type="button">
+          <span>Jouer</span>
+          <span class="indice-touche-accueil">Entrée</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Menu de sélection des villes en carrousel -->
+    <section id="ecran-menu" class="overlay-ecran masque" aria-label="Sélection de la carte">
+      <button
+        id="btn-retour-accueil"
+        class="btn-hud-rond btn-haut-gauche"
+        type="button"
+        title="Retour à l'accueil"
+        aria-label="Retour à l'accueil"
+      >
+        &#8592;
+      </button>
+
       <header class="entete-menu">
-        <h1 class="titre-jeu">MINI MOTORWAYS</h1>
+        <h1 class="titre-jeu">FlowState</h1>
         <p class="sous-titre-jeu">Choisissez une métropole et reliez ses quartiers</p>
       </header>
 

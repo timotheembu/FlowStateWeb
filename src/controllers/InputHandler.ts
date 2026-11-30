@@ -22,6 +22,7 @@ export class InputHandler {
   private readonly surChangementReseau: () => void;
 
   private modeEdition: boolean;
+  private actifEnPartie: boolean;
   private outilActif: OutilEdition;
   private enTrainDeTracer: boolean;
   private enTrainDeGommer: boolean;
@@ -43,6 +44,7 @@ export class InputHandler {
     this.surChangementReseau = surChangementReseau;
 
     this.modeEdition = CONFIG_CONTROLES.modeEditionInitial;
+    this.actifEnPartie = false;
     this.outilActif = 'ROUTE';
     this.enTrainDeTracer = false;
     this.enTrainDeGommer = false;
@@ -63,9 +65,19 @@ export class InputHandler {
     this.maisons = maisons;
     this.usines = usines;
     this.modeEdition = CONFIG_CONTROLES.modeEditionInitial;
+    this.actifEnPartie = true;
     this.outilActif = 'ROUTE';
     this.reinitialiserGestes();
     this.rendu.definirModeEdition(this.modeEdition);
+  }
+
+  public definirActifEnPartie(actif: boolean): void {
+    this.actifEnPartie = actif;
+    if (!actif) {
+      this.modeEdition = false;
+      this.reinitialiserGestes();
+      this.rendu.definirModeEdition(false);
+    }
   }
 
   public estModeEdition(): boolean {
@@ -94,6 +106,9 @@ export class InputHandler {
     const canvas = this.rendu.obtenirCanvas();
 
     window.addEventListener('keydown', (evenement: KeyboardEvent) => {
+      if (!this.actifEnPartie) {
+        return;
+      }
       if (evenement.code === CONFIG_CONTROLES.toucheModeEdition) {
         this.basculerModeEdition();
         return;

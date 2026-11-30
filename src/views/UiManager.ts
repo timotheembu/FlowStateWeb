@@ -3,6 +3,7 @@ import {
   CASE_EAU,
   CASE_MONTAGNE,
   CONFIG_APERCU_CARTE,
+  CONFIG_CONTROLES,
   DefinitionCarte,
   IdentifiantCarte,
   IdentifiantTheme,
@@ -42,8 +43,12 @@ export class UiManager {
   private readonly scoreManager: ScoreManager;
   private readonly callbacks: CallbacksUiManager;
   private indexCarteActive: number;
+  private estSurPageAccueil: boolean;
   private readonly themesChoisisParCarte: Map<IdentifiantCarte, IdentifiantTheme>;
 
+  private readonly ecranAccueil: HTMLElement;
+  private readonly recordGlobalAccueil: HTMLElement;
+  private readonly scoreCumuleAccueil: HTMLElement;
   private readonly ecranMenu: HTMLElement;
   private readonly pisteCarrousel: HTMLElement;
   private readonly hudJeu: HTMLElement;
@@ -67,6 +72,7 @@ export class UiManager {
     this.scoreManager = scoreManager;
     this.callbacks = callbacks;
     this.indexCarteActive = 0;
+    this.estSurPageAccueil = true;
     this.themesChoisisParCarte = new Map<IdentifiantCarte, IdentifiantTheme>();
 
     for (const id of ORDRE_CARTES_CARROUSEL) {
@@ -76,6 +82,9 @@ export class UiManager {
       );
     }
 
+    this.ecranAccueil = this.obtenirElement('ecran-accueil');
+    this.recordGlobalAccueil = this.obtenirElement('record-global-accueil');
+    this.scoreCumuleAccueil = this.obtenirElement('score-cumule-accueil');
     this.ecranMenu = this.obtenirElement('ecran-menu');
     this.pisteCarrousel = this.obtenirElement('piste-carrousel');
     this.hudJeu = this.obtenirElement('hud-jeu');
@@ -96,10 +105,23 @@ export class UiManager {
     this.meilleurScoreGameOver = this.obtenirElement('meilleur-score-gameover');
 
     this.attacherEvenementsStatiques();
+    this.mettreAJourStatistiquesAccueil();
     this.rendreCarrousel();
   }
 
+  public afficherPageAccueil(): void {
+    this.estSurPageAccueil = true;
+    this.mettreAJourStatistiquesAccueil();
+    this.ecranAccueil.classList.remove('masque');
+    this.ecranMenu.classList.add('masque');
+    this.hudJeu.classList.add('masque');
+    this.modaleLundi.classList.add('masque');
+    this.modaleGameOver.classList.add('masque');
+  }
+
   public afficherMenuPrincipal(): void {
+    this.estSurPageAccueil = false;
+    this.ecranAccueil.classList.add('masque');
     this.ecranMenu.classList.remove('masque');
     this.hudJeu.classList.add('masque');
     this.modaleLundi.classList.add('masque');
@@ -108,10 +130,26 @@ export class UiManager {
   }
 
   public afficherHudJeu(): void {
+    this.estSurPageAccueil = false;
+    this.ecranAccueil.classList.add('masque');
     this.ecranMenu.classList.add('masque');
     this.hudJeu.classList.remove('masque');
     this.modaleLundi.classList.add('masque');
     this.modaleGameOver.classList.add('masque');
+  }
+
+  private mettreAJourStatistiquesAccueil(): void {
+    let recordGlobal = 0;
+    let totalCumule = 0;
+    for (const id of ORDRE_CARTES_CARROUSEL) {
+      const meilleur = this.scoreManager.obtenirMeilleurScore(id);
+      totalCumule += meilleur;
+      if (meilleur > recordGlobal) {
+        recordGlobal = meilleur;
+      }
+    }
+    this.recordGlobalAccueil.textContent = String(recordGlobal);
+    this.scoreCumuleAccueil.textContent = String(totalCumule);
   }
 
   public mettreAJourHud(
@@ -190,6 +228,29 @@ export class UiManager {
   }
 
   private attacherEvenementsStatiques(): void {
+    const btnAccueilJouer = this.obtenirElement('btn-accueil-jouer');
+    btnAccueilJouer.addEventListener('click', () => {
+      this.afficherMenuPrincipal();
+    });
+
+    const btnRetourAccueil = this.obtenirElement('btn-retour-accueil');
+    btnRetourAccueil.addEventListener('click', () => {
+      this.afficherPageAccueil();
+    });
+
+    window.addEventListener('keydown', (evenement: KeyboardEvent) => {
+      if (!this.estSurPageAccueil) {
+        return;
+      }
+      if (
+        evenement.code === CONFIG_CONTROLES.toucheValiderEntree ||
+        evenement.code === CONFIG_CONTROLES.toucheValiderEspace
+      ) {
+        evenement.preventDefault();
+        this.afficherMenuPrincipal();
+      }
+    });
+
     const btnPrec = this.obtenirElement('btn-carrousel-prec');
     const btnSuiv = this.obtenirElement('btn-carrousel-suiv');
 

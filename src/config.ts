@@ -27,27 +27,59 @@ export type TypeCase =
   | typeof CASE_PONT
   | typeof CASE_TUNNEL;
 
+export const COULEUR_FOND_PRINCIPAL = 0xfaf8f5;
+export const COULEUR_EAU_LAVANDE = 0xa3a8e8;
+export const COULEUR_BORDURE_EAU_LAVANDE = 0x8a90d6;
+export const COULEUR_ASPHALTE_ARDOISE = 0x2b2e36;
+export const COULEUR_POINTILLES_BLANCS = 0xffffff;
+export const COULEUR_CONTOUR_VECTORIEL = 0x1e222b;
+export const COULEUR_BORDURE_CLAIRE_ROUTE = 0x8d95a5;
+
 export type CouleurReseau =
-  | 'cyan'
-  | 'corail'
-  | 'jaune_pastel'
-  | 'vert_menthe'
-  | 'violet_doux'
-  | 'orange';
+  | 'magenta'
+  | 'turquoise'
+  | 'orange'
+  | 'violet'
+  | 'vert_lime';
 
 export interface DefinitionCouleurReseau {
   readonly principal: number;
   readonly fonce: number;
+  readonly clair: number;
   readonly nom: string;
 }
 
 export const COULEURS_RESEAU: Record<CouleurReseau, DefinitionCouleurReseau> = {
-  cyan: { principal: 0x5bc0be, fonce: 0x3f9e9c, nom: 'Cyan' },
-  corail: { principal: 0xf27d72, fonce: 0xd65f54, nom: 'Corail' },
-  jaune_pastel: { principal: 0xf4cf6a, fonce: 0xd9b24c, nom: 'Jaune Pastel' },
-  vert_menthe: { principal: 0x76cfa6, fonce: 0x57b088, nom: 'Vert Menthe' },
-  violet_doux: { principal: 0xa68dd9, fonce: 0x876dbe, nom: 'Violet Doux' },
-  orange: { principal: 0xf4a261, fonce: 0xd98443, nom: 'Orange' },
+  magenta: {
+    principal: 0xff1493,
+    fonce: 0xc90d72,
+    clair: 0xff5cb5,
+    nom: 'Magenta Vif',
+  },
+  turquoise: {
+    principal: 0x00f0ff,
+    fonce: 0x00b8c4,
+    clair: 0x75f8ff,
+    nom: 'Turquoise Électrique',
+  },
+  orange: {
+    principal: 0xff6b00,
+    fonce: 0xcc5500,
+    clair: 0xff9447,
+    nom: 'Orange Mandarine',
+  },
+  violet: {
+    principal: 0x7b2cbf,
+    fonce: 0x5a1e91,
+    clair: 0x9f59e0,
+    nom: 'Violet Profond',
+  },
+  vert_lime: {
+    principal: 0x39ff14,
+    fonce: 0x27c40a,
+    clair: 0x7aff61,
+    nom: 'Vert Lime Acide',
+  },
 };
 
 export type IdentifiantTheme = 'creme_sauge' | 'corail_lagon' | 'mode_nuit';
@@ -75,54 +107,54 @@ export interface ThemeVisuel {
 export const THEMES_VISUELS: Record<IdentifiantTheme, ThemeVisuel> = {
   creme_sauge: {
     id: 'creme_sauge',
-    nom: 'Crème & Sauge',
-    fondExterieur: 0xf4efe6,
-    fondExterieurCss: '#F4EFE6',
-    fondTerrain: 0xeae4d3,
-    ligneGrille: 0xdfd8c5,
-    alphaLigneGrille: 0.55,
-    eau: 0x93c5c3,
-    eauProfonde: 0x7eb3b1,
-    montagne: 0xb5c4a1,
-    montagneSommet: 0xa0b18b,
-    ombrePortee: 0x4a463b,
-    alphaOmbrePortee: 0.14,
-    vignettageCouleur: 0x3e3a30,
-    alphaVignettage: 0.12,
+    nom: 'FlowState Clair',
+    fondExterieur: COULEUR_FOND_PRINCIPAL,
+    fondExterieurCss: '#FAF8F5',
+    fondTerrain: 0xf4f1ea,
+    ligneGrille: 0xe3ded3,
+    alphaLigneGrille: 0.6,
+    eau: COULEUR_EAU_LAVANDE,
+    eauProfonde: COULEUR_BORDURE_EAU_LAVANDE,
+    montagne: 0xb9bed6,
+    montagneSommet: 0x9ea5c4,
+    ombrePortee: 0x2b2e36,
+    alphaOmbrePortee: 0.16,
+    vignettageCouleur: 0x2b2e36,
+    alphaVignettage: 0.08,
   },
   corail_lagon: {
     id: 'corail_lagon',
-    nom: 'Corail & Lagon',
-    fondExterieur: 0xfdf6ec,
-    fondExterieurCss: '#FDF6EC',
-    fondTerrain: 0xf5e9d8,
-    ligneGrille: 0xe8d7c1,
-    alphaLigneGrille: 0.5,
-    eau: 0x7ed0ce,
-    eauProfonde: 0x64beb9,
-    montagne: 0xf29f8f,
-    montagneSommet: 0xe58876,
-    ombrePortee: 0x593a34,
-    alphaOmbrePortee: 0.14,
-    vignettageCouleur: 0x4d322b,
-    alphaVignettage: 0.11,
+    nom: 'Ivoire & Lavande',
+    fondExterieur: COULEUR_FOND_PRINCIPAL,
+    fondExterieurCss: '#FAF8F5',
+    fondTerrain: 0xf6f2eb,
+    ligneGrille: 0xe6e0d4,
+    alphaLigneGrille: 0.55,
+    eau: 0x95a4f0,
+    eauProfonde: 0x7c8cde,
+    montagne: 0xc4b8d8,
+    montagneSommet: 0xaa9bc4,
+    ombrePortee: 0x2b2e36,
+    alphaOmbrePortee: 0.16,
+    vignettageCouleur: 0x2b2e36,
+    alphaVignettage: 0.08,
   },
   mode_nuit: {
     id: 'mode_nuit',
-    nom: 'Mode Nuit',
-    fondExterieur: 0x1b222c,
-    fondExterieurCss: '#1B222C',
-    fondTerrain: 0x242d3a,
-    ligneGrille: 0x313c4d,
+    nom: 'Ardoise Nocturne',
+    fondExterieur: 0x181b22,
+    fondExterieurCss: '#181B22',
+    fondTerrain: 0x20242e,
+    ligneGrille: 0x2e3442,
     alphaLigneGrille: 0.55,
-    eau: 0x3b6687,
-    eauProfonde: 0x2e5370,
-    montagne: 0x555e73,
-    montagneSommet: 0x667087,
-    ombrePortee: 0x0b0e14,
-    alphaOmbrePortee: 0.32,
-    vignettageCouleur: 0x090c11,
-    alphaVignettage: 0.28,
+    eau: 0x5c64a8,
+    eauProfonde: 0x48508c,
+    montagne: 0x454c5e,
+    montagneSommet: 0x586075,
+    ombrePortee: 0x090b0f,
+    alphaOmbrePortee: 0.34,
+    vignettageCouleur: 0x090b0f,
+    alphaVignettage: 0.26,
   },
 };
 
@@ -177,12 +209,11 @@ export const ORDRE_CARTES_CARROUSEL: readonly IdentifiantCarte[] = [
 ];
 
 export const ORDRE_COULEURS_RESEAU: readonly CouleurReseau[] = [
-  'cyan',
-  'corail',
-  'jaune_pastel',
-  'vert_menthe',
-  'violet_doux',
+  'magenta',
+  'turquoise',
   'orange',
+  'violet',
+  'vert_lime',
 ];
 
 export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
@@ -191,7 +222,7 @@ export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
     nom: 'Orléans',
     description:
       'Franchissez la courbe majestueuse de la Loire pour relier les deux rives en pleine expansion.',
-    couleurEnteteCss: '#7EB3B1',
+    couleurEnteteCss: '#FF1493',
     themeParDefaut: 'creme_sauge',
     variantesThemes: ['creme_sauge', 'mode_nuit', 'corail_lagon'],
     rivieres: [
@@ -231,7 +262,7 @@ export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
     nom: 'Zurich',
     description:
       'Naviguez entre les rives de la Limmat, le lac au sud et les contreforts alpins.',
-    couleurEnteteCss: '#8FA98F',
+    couleurEnteteCss: '#7B2CBF',
     themeParDefaut: 'creme_sauge',
     variantesThemes: ['creme_sauge', 'mode_nuit', 'corail_lagon'],
     rivieres: [
@@ -278,9 +309,9 @@ export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
     nom: 'Manila',
     description:
       'Organisez un réseau dense autour de la baie et du fleuve Pasig malgré les reliefs côtiers.',
-    couleurEnteteCss: '#E58876',
-    themeParDefaut: 'corail_lagon',
-    variantesThemes: ['corail_lagon', 'mode_nuit', 'creme_sauge'],
+    couleurEnteteCss: '#FF6B00',
+    themeParDefaut: 'creme_sauge',
+    variantesThemes: ['creme_sauge', 'mode_nuit', 'corail_lagon'],
     rivieres: [
       {
         axe: 'horizontal',
@@ -325,9 +356,9 @@ export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
     nom: 'Rio de Janeiro',
     description:
       'Contournez les célèbres pains de sucre ou percez des tunnels face à la baie de Guanabara.',
-    couleurEnteteCss: '#64BEB9',
-    themeParDefaut: 'corail_lagon',
-    variantesThemes: ['corail_lagon', 'mode_nuit', 'creme_sauge'],
+    couleurEnteteCss: '#00B8C4',
+    themeParDefaut: 'creme_sauge',
+    variantesThemes: ['creme_sauge', 'mode_nuit', 'corail_lagon'],
     rivieres: [],
     bassins: [
       {
@@ -400,6 +431,8 @@ export const CONFIG_CONTROLES = {
   toucheOutilRondPoint: 'Digit3',
   toucheOutilAutoroute: 'Digit4',
   toucheOutilGomme: 'Digit5',
+  toucheValiderEntree: 'Enter',
+  toucheValiderEspace: 'Space',
   boutonSourisGauche: 0,
   boutonSourisMilieu: 1,
   boutonSourisDroit: 2,
@@ -545,7 +578,7 @@ export const CONFIG_TEMPS_ET_RECOMPENSES = {
 } as const;
 
 export const CONFIG_SAUVEGARDE = {
-  cleLocalStorage: 'mini_motorways_meilleurs_scores_v1',
+  cleLocalStorage: 'flowstate_scores_v1',
 } as const;
 
 export const CONFIG_APERCU_CARTE = {
@@ -575,37 +608,64 @@ export const CONFIG_INFRASTRUCTURES = {
 } as const;
 
 export const CONFIG_RENDU_INFRASTRUCTURES = {
-  couleurTablierPont: 0xc2b29b,
-  couleurRambardePont: 0x8f7e68,
-  largeurPontPx: 26,
-  epaisseurRambardePx: 2.5,
-  decalageRambardePx: 12,
-  couleurPortailTunnel: 0x7d8491,
-  couleurEntreeTunnel: 0x2c323b,
-  rayonTunnelPx: 14,
-  rayonEntreeTunnelPx: 9,
-  couleurBoitierFeu: 0x2f3640,
-  couleurFeuVert: 0x58d68d,
-  couleurFeuRouge: 0xec7063,
-  rayonBoitierFeuPx: 8,
-  rayonPastilleFeuPx: 2.6,
-  decalagePastilleFeuPx: 3.4,
-  rayonRondPointPx: 20,
-  rayonIlotRondPointPx: 8,
-  couleurIlotRondPoint: 0xeae4d3,
-  couleurBordureIlotRondPoint: 0x545d6a,
-  couleurAutoroute: 0xf6d57a,
-  couleurBordureAutoroute: 0xd9b24c,
-  largeurAutoroutePx: 14,
-  largeurBordureAutoroutePx: 18,
-  decalageOmbreAutorouteX: 4,
-  decalageOmbreAutorouteY: 8,
-  alphaOmbreAutoroute: 0.18,
-  hauteurArcheAutoroutePx: 70,
+  couleurTablierPont: 0x9aa2b4,
+  couleurRambardePont: COULEUR_CONTOUR_VECTORIEL,
+  couleurPilePont: 0x7a8294,
+  largeurPontPx: 30,
+  epaisseurRambardePx: 2,
+  decalageRambardePx: 13,
+  largeurPilePontPx: 6,
+  depassementPilePontPx: 4,
+  couleurPortailTunnel: 0xa2a9ba,
+  couleurArcheTunnel: 0xc5cbd8,
+  couleurEntreeTunnel: COULEUR_CONTOUR_VECTORIEL,
+  rayonTunnelPx: 15,
+  rayonEntreeTunnelPx: 10,
+  epaisseurContourTunnelPx: 2,
+  couleurBoitierFeu: COULEUR_ASPHALTE_ARDOISE,
+  couleurContourBoitierFeu: COULEUR_CONTOUR_VECTORIEL,
+  couleurFeuVert: 0x39ff14,
+  couleurFeuOrange: 0xff6b00,
+  couleurFeuRouge: 0xff1493,
+  rayonBoitierFeuPx: 8.5,
+  rayonPastilleFeuPx: 2.7,
+  decalagePastilleFeuPx: 3.6,
+  rayonRondPointPx: 21,
+  rayonExterieurContourRondPointPx: 23,
+  rayonBordureClaireRondPointPx: 21.8,
+  rayonPointillesRondPointPx: 14.5,
+  nbTiretsRondPoint: 12,
+  ratioPleinTiretRondPoint: 0.55,
+  rayonIlotRondPointPx: 8.5,
+  rayonCoeurIlotRondPointPx: 5.5,
+  couleurIlotRondPoint: COULEUR_FOND_PRINCIPAL,
+  couleurBordureIlotRondPoint: COULEUR_CONTOUR_VECTORIEL,
+  couleurAnneauInterneIlot: 0xd5d9e2,
+  couleurAutoroute: COULEUR_ASPHALTE_ARDOISE,
+  couleurBordureClaireAutoroute: 0xd8dde6,
+  couleurContourAutoroute: COULEUR_CONTOUR_VECTORIEL,
+  largeurAutoroutePx: 15,
+  largeurBordureClaireAutoroutePx: 18.5,
+  largeurContourAutoroutePx: 21.5,
+  decalageOmbreAutorouteX: 6,
+  decalageOmbreAutorouteY: 11,
+  alphaOmbreAutoroute: 0.24,
+  hauteurArcheAutoroutePx: 72,
   facteurHauteurArcheDistance: 0.22,
-  rayonBadgeAutoroutePx: 11,
-  couleurBadgeAutoroute: 0xd9b24c,
-  couleurTexteBadgeAutoroute: 0xffffff,
+  espacementPilesAutoroutePx: 44,
+  porteeLatPileAutoroutePx: 13.5,
+  largeurBasePileAutoroutePx: 7,
+  largeurSommetPileAutoroutePx: 4.5,
+  couleurPileAutoroute: 0x9aa2b4,
+  longueurTiretAutoroutePx: 10,
+  espacementTiretAutoroutePx: 8,
+  epaisseurTiretAutoroutePx: 1.8,
+  nbEchantillonsCourbeAutoroute: 48,
+  rayonBadgeAutoroutePx: 11.5,
+  couleurBadgeAutoroute: COULEUR_ASPHALTE_ARDOISE,
+  couleurBordureBadgeAutoroute: COULEUR_POINTILLES_BLANCS,
+  epaisseurBordureBadgeAutoroutePx: 2,
+  couleurTexteBadgeAutoroute: COULEUR_POINTILLES_BLANCS,
   taillePoliceBadgeAutoroutePx: 12,
   facteurPointMilieuBezier: 0.5,
   facteurSommetArcheBezier: 0.25,
@@ -616,7 +676,8 @@ export const CONFIG_RENDU = {
   diviseurDemiCase: 2,
   echelleRayonEau: 0.56,
   echelleRayonMontagne: 0.55,
-  echelleBordureProfondeEau: 0.72,
+  echelleBordureProfondeEau: 0.88,
+  echelleContourMontagne: 1.06,
   echelleSommetMontagne: 0.62,
   decalageOmbreX: 4,
   decalageOmbreY: 6,
@@ -636,14 +697,23 @@ export const CONFIG_TEST_ETAPE_1 = {
 } as const;
 
 export const CONFIG_ROUTES = {
-  couleurAsphalte: 0x545d6a,
-  couleurAsphalteBordure: 0x454d58,
-  largeurChausseePx: 22,
+  couleurAsphalte: COULEUR_ASPHALTE_ARDOISE,
+  couleurAsphalteBordure: COULEUR_BORDURE_CLAIRE_ROUTE,
+  couleurContourVectoriel: COULEUR_CONTOUR_VECTORIEL,
+  couleurPointilles: COULEUR_POINTILLES_BLANCS,
+  largeurContourExterieurPx: 26,
+  largeurBordureClairePx: 23.5,
+  largeurChausseePx: 20.5,
+  epaisseurPointillesPx: 1.7,
+  longueurTiretPointillesPx: 7.5,
+  espacementTiretPointillesPx: 6.5,
+  margeExtremitePointillesPx: 4,
+  rayonCarrefourAsphaltePx: 10.25,
   stockInitialRoutes: 30,
-  decalageVoieDroitePx: 5.5,
-  decalageOmbreRouteX: 2,
-  decalageOmbreRouteY: 3,
-  alphaOmbreRoute: 0.16,
+  decalageVoieDroitePx: 5.2,
+  decalageOmbreRouteX: 2.5,
+  decalageOmbreRouteY: 3.5,
+  alphaOmbreRoute: 0.18,
 } as const;
 
 export const CONFIG_ENTITES = {
@@ -704,39 +774,67 @@ export const CONFIG_PARKING_USINE = {
 } as const;
 
 export const CONFIG_RENDU_ENTITES = {
-  tailleMaisonPx: 24,
-  rayonMaisonPx: 5,
-  largeurAlleeMaisonPx: 10,
-  couleurCorpsMaison: 0xffffff,
+  tailleMaisonPx: 26,
+  rayonMaisonPx: 3.5,
+  largeurAlleeMaisonPx: 12,
+  largeurContourAlleeMaisonPx: 15,
+  epaisseurContourVectorielPx: 2,
+  couleurContourVectoriel: COULEUR_CONTOUR_VECTORIEL,
+  couleurCorpsMaison: COULEUR_FOND_PRINCIPAL,
+  tailleLucarneMaisonPx: 5,
+  decalageLucarneMaisonPx: 4.5,
   margeExterieureUsinePx: 3,
   ecartToitsDoubleUsinePx: 6,
   largeurUsinePx: LARGEUR_USINE_CASES * TAILLE_CASE_PX - 6,
   hauteurUsinePx: HAUTEUR_USINE_CASES * TAILLE_CASE_PX - 6,
-  rayonUsinePx: 8,
-  couleurParkingUsine: 0x4a525e,
-  couleurMarquageParking: 0xffffff,
-  alphaMarquageParking: 0.75,
-  epaisseurMarquageParking: 1.5,
+  rayonUsinePx: 7,
+  couleurParkingUsine: COULEUR_ASPHALTE_ARDOISE,
+  couleurBordureParkingUsine: COULEUR_BORDURE_CLAIRE_ROUTE,
+  couleurMarquageParking: COULEUR_POINTILLES_BLANCS,
+  couleurHachuresParking: 0xffb703,
+  largeurZoneHachureePx: 12,
+  hauteurZoneHachureePx: 20,
+  nbLignesHachuresParking: 3,
+  alphaMarquageParking: 0.88,
+  epaisseurMarquageParking: 1.6,
   nbColonnesPastillesUsine: 5,
-  rayonPastilleDemandePx: 3.2,
+  rayonPastilleDemandePx: 3.4,
   espacementPastillesPx: 11,
-  hauteurToitUsinePx: 32,
-  longueurVoiturePx: 13,
-  largeurVoiturePx: 8,
-  rayonVoiturePx: 3,
-  decalageOmbreEntiteX: 2.5,
-  decalageOmbreEntiteY: 3.5,
-  alphaOmbreEntite: 0.22,
-  couleurPareBriseVoiture: 0x2f3640,
-  alphaPareBriseVoiture: 0.45,
-  margePastillesHautPx: 10,
+  hauteurToitUsinePx: 36,
+  hauteurExtensionGaucheUsinePx: 14,
+  ratioLargeurExtensionGaucheUsine: 0.34,
+  nbDentsShedUsine: 3,
+  profondeurDentShedPx: 7,
+  rayonBaseChemineePx: 6.5,
+  rayonSommetChemineePx: 4.5,
+  rayonBoucheChemineePx: 2.6,
+  decalageChemineeXFacteur: 0.78,
+  decalageChemineeYFacteur: 0.38,
+  largeurFenetreUsinePx: 7,
+  hauteurFenetreUsinePx: 4,
+  espacementFenetreUsinePx: 10,
+  margeFenetreBasToitPx: 8,
+  longueurVoiturePx: 15,
+  largeurVoiturePx: 9.2,
+  rayonVoiturePx: 4.5,
+  epaisseurContourVoiturePx: 1.5,
+  decalageOmbreEntiteX: 3,
+  decalageOmbreEntiteY: 4,
+  alphaOmbreEntite: 0.24,
+  couleurPareBriseVoiture: COULEUR_CONTOUR_VECTORIEL,
+  alphaPareBriseVoiture: 0.82,
+  margePastillesHautPx: 11,
   diviseurMoitie: 2,
+  diviseurTiers: 3,
   diviseurQuart: 4,
-  decalageAlleeFacteur: 0.42,
-  decalagePareBriseX: 2.5,
-  largeurPareBrisePx: 3.5,
-  hauteurPareBrisePx: 5.5,
-  rayonPareBrisePx: 1,
+  decalageAlleeFacteur: 0.45,
+  decalagePareBriseX: 2.8,
+  largeurPareBrisePx: 3.6,
+  hauteurPareBrisePx: 6.2,
+  decalageLunetteArriereX: -3.6,
+  largeurLunetteArrierePx: 2.2,
+  hauteurLunetteArrierePx: 5.4,
+  rayonPareBrisePx: 1.4,
 } as const;
 
 export const CONFIG_DEMO_ETAPE_2 = {
