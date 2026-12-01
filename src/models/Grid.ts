@@ -650,7 +650,6 @@ export class Grille {
     if (
       typeActuel === CASE_MAISON ||
       typeActuel === CASE_USINE ||
-      typeActuel === CASE_RESERVEE_USINE ||
       typeActuel === CASE_EAU ||
       typeActuel === CASE_MONTAGNE
     ) {
@@ -659,7 +658,10 @@ export class Grille {
     if (this.stockRoutes <= 0) {
       return false;
     }
-    return typeActuel === CASE_VIDE;
+    if (typeActuel === CASE_VIDE || typeActuel === CASE_RESERVEE_USINE) {
+      return true;
+    }
+    return false;
   }
 
   public placerRoute(x: number, y: number): boolean {
@@ -672,7 +674,11 @@ export class Grille {
 
     const typeActuel = this.obtenirCase(x, y);
     const cle = this.cleCellule(x, y);
-    this.terrainsOrigine.set(cle, typeActuel);
+    if (typeActuel === CASE_RESERVEE_USINE) {
+      this.terrainsOrigine.set(cle, CASE_VIDE);
+    } else {
+      this.terrainsOrigine.set(cle, typeActuel);
+    }
     this.definirCase(x, y, CASE_ROUTE);
     this.stockRoutes -= 1;
     return true;
@@ -899,6 +905,20 @@ export class Grille {
         if (!this.estDansGrille(cx, cy)) {
           return false;
         }
+        const typeCase = this.obtenirCase(cx, cy);
+        if (typeCase !== CASE_VIDE && typeCase !== CASE_RESERVEE_USINE) {
+          return false;
+        }
+        if (this.estDansEmpriseRondPoint(cx, cy)) {
+          return false;
+        }
+      }
+    }
+
+    for (let dy = 0; dy < hauteurExt; dy += 1) {
+      for (let dx = 0; dx < largeurExt; dx += 1) {
+        const cx = origineExtX + dx;
+        const cy = origineExtY + dy;
         this.definirCase(cx, cy, CASE_USINE);
         this.identifiantBatimentParCase.set(
           this.cleCellule(cx, cy),
@@ -953,7 +973,11 @@ export class Grille {
     }
 
     const typeNouvelleSortie = this.obtenirCase(nouvelleSortieX, nouvelleSortieY);
-    if (typeNouvelleSortie !== CASE_VIDE && typeNouvelleSortie !== CASE_ROUTE) {
+    if (
+      typeNouvelleSortie !== CASE_VIDE &&
+      typeNouvelleSortie !== CASE_ROUTE &&
+      typeNouvelleSortie !== CASE_RESERVEE_USINE
+    ) {
       return false;
     }
 
@@ -1030,7 +1054,10 @@ export class Grille {
       }
     }
 
-    if (typeNouvelleSortie === CASE_VIDE) {
+    if (
+      typeNouvelleSortie === CASE_VIDE ||
+      typeNouvelleSortie === CASE_RESERVEE_USINE
+    ) {
       this.terrainsOrigine.set(cleNouvelleSortie, CASE_VIDE);
       this.definirCase(nouvelleSortieX, nouvelleSortieY, CASE_ROUTE);
     }
@@ -1057,10 +1084,6 @@ export class Grille {
 
     const typeA = this.obtenirCase(ax, ay);
     const typeB = this.obtenirCase(bx, by);
-
-    if (typeA === CASE_RESERVEE_USINE || typeB === CASE_RESERVEE_USINE) {
-      return false;
-    }
 
     if (!this.respecteRegleSortieBatiment(ax, ay, bx, by, typeA)) {
       return false;

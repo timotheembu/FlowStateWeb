@@ -398,9 +398,36 @@ body {
   align-items: center;
   gap: 10px;
   background: rgba(255, 255, 255, 0.92);
-  padding: 6px 14px;
+  padding: 6px 14px 6px 8px;
   border-radius: 999px;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+}
+
+.btn-pause-horloge {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid #1e222b;
+  background: #faf8f5;
+  color: #1e222b;
+  font-size: 0.85rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.btn-pause-horloge:hover {
+  transform: scale(1.08);
+  background: #ffffff;
+}
+
+.btn-pause-horloge.en-pause {
+  background: #ff1493;
+  color: #ffffff;
+  border-color: #1e222b;
 }
 
 .texte-jour {

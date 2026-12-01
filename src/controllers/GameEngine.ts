@@ -66,6 +66,7 @@ export class GameEngine {
   private chronoJourSec: number;
   private numeroSemaine: number;
   private enCoursDePartie: boolean;
+  private enPause: boolean;
   private choixHebdomadaireActif: boolean;
   private estGameOver: boolean;
   private offresCourantes: OffreHebdomadaire[];
@@ -99,6 +100,7 @@ export class GameEngine {
     this.chronoJourSec = 0;
     this.numeroSemaine = 1;
     this.enCoursDePartie = false;
+    this.enPause = false;
     this.choixHebdomadaireActif = false;
     this.estGameOver = false;
     this.offresCourantes = [];
@@ -154,6 +156,29 @@ export class GameEngine {
     return this.enCoursDePartie;
   }
 
+  public estEnPause(): boolean {
+    return this.enPause;
+  }
+
+  public definirPause(actif: boolean): void {
+    if (!this.enCoursDePartie || this.estGameOver) {
+      this.enPause = false;
+      return;
+    }
+    this.enPause = actif;
+  }
+
+  public basculerPause(): void {
+    if (
+      !this.enCoursDePartie ||
+      this.choixHebdomadaireActif ||
+      this.estGameOver
+    ) {
+      return;
+    }
+    this.enPause = !this.enPause;
+  }
+
   public estChoixHebdomadaireActif(): boolean {
     return this.choixHebdomadaireActif;
   }
@@ -164,6 +189,7 @@ export class GameEngine {
 
   public arreterPartie(): void {
     this.enCoursDePartie = false;
+    this.enPause = false;
     this.choixHebdomadaireActif = false;
   }
 
@@ -184,6 +210,7 @@ export class GameEngine {
     this.chronoJourSec = 0;
     this.numeroSemaine = 1;
     this.enCoursDePartie = true;
+    this.enPause = false;
     this.choixHebdomadaireActif = false;
     this.estGameOver = false;
     this.offresCourantes = [];
@@ -227,6 +254,7 @@ export class GameEngine {
   public mettreAJour(dtSecondes: number): void {
     if (
       !this.enCoursDePartie ||
+      this.enPause ||
       this.choixHebdomadaireActif ||
       this.estGameOver
     ) {
@@ -407,10 +435,9 @@ export class GameEngine {
       Math.random() < CONFIG_PROGRESSION.probabiliteNouvelleUsine;
 
     if (peutCreerUsine) {
-      if (this.extensionsDoublesEnAttente.length > 0) {
+      while (this.extensionsDoublesEnAttente.length > 0) {
         const extension = this.extensionsDoublesEnAttente.shift();
-        if (extension !== undefined) {
-          this.completerDoubleUsine(extension);
+        if (extension !== undefined && this.completerDoubleUsine(extension)) {
           this.callbacks.surMiseAJourReseau();
           return;
         }
@@ -434,7 +461,18 @@ export class GameEngine {
     }
   }
 
-  private completerDoubleUsine(extension: ExtensionDoubleReservee): void {
+  private completerDoubleUsine(extension: ExtensionDoubleReservee): boolean {
+    if (
+      !this.grille.zoneEstVide(
+        extension.origineExtX,
+        extension.origineExtY,
+        extension.largeurExt,
+        extension.hauteurExt,
+      )
+    ) {
+      return false;
+    }
+
     let couleur = this.obtenirProchaineCouleurReseau();
     if (couleur === extension.usinePrincipale.couleur) {
       couleur = this.obtenirProchaineCouleurReseau();
@@ -449,7 +487,7 @@ export class GameEngine {
         extension.hauteurExt,
       )
     ) {
-      return;
+      return false;
     }
 
     this.compteurEntites += 1;
@@ -465,6 +503,7 @@ export class GameEngine {
     extension.usinePrincipale.fusionnerEnDoubleUsine(secondeUsine);
     this.usines.push(secondeUsine);
     this.faireApparaitreMaisonPourCouleur(couleur);
+    return true;
   }
 
   private faireApparaitreUsineEtMaisonAssociee(couleur: CouleurReseau): void {
@@ -540,12 +579,6 @@ export class GameEngine {
       const largeurExt = LARGEUR_DOUBLE_USINE_CASES - LARGEUR_USINE_CASES;
       const hauteurExt = HAUTEUR_DOUBLE_USINE_CASES;
 
-      this.grille.reserverZoneExtensionUsine(
-        origineExtX,
-        origineExtY,
-        largeurExt,
-        hauteurExt,
-      );
       this.extensionsDoublesEnAttente.push({
         usinePrincipale: usine,
         origineExtX,

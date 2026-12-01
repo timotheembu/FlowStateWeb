@@ -26,6 +26,7 @@ export interface CallbacksUiManager {
   readonly surChoixOffreLundi: (indexOffre: number) => void;
   readonly surSelectionOutil: (outil: OutilEdition) => void;
   readonly surBasculeModeEdition: () => void;
+  readonly surBasculePause: () => void;
   readonly surDebutGlisserRondPoint?: (
     clientX: number,
     clientY: number,
@@ -59,6 +60,7 @@ export class UiManager {
   private readonly valeurScore: HTMLElement;
   private readonly texteJour: HTMLElement;
   private readonly aiguilleHorloge: HTMLElement;
+  private readonly btnPauseJeu: HTMLElement;
   private readonly stockRoutes: HTMLElement;
   private readonly stockFeux: HTMLElement;
   private readonly stockRondsPoints: HTMLElement;
@@ -95,6 +97,7 @@ export class UiManager {
     this.valeurScore = this.obtenirElement('valeur-score');
     this.texteJour = this.obtenirElement('texte-jour');
     this.aiguilleHorloge = this.obtenirElement('aiguille-horloge');
+    this.btnPauseJeu = this.obtenirElement('btn-pause-jeu');
     this.stockRoutes = this.obtenirElement('stock-routes');
     this.stockFeux = this.obtenirElement('stock-feux');
     this.stockRondsPoints = this.obtenirElement('stock-ronds-points');
@@ -163,11 +166,20 @@ export class UiManager {
     progressionJour: number,
     outilActif: OutilEdition,
     modeEdition: boolean,
+    enPause: boolean,
   ): void {
     this.valeurScore.textContent = String(score);
     this.texteJour.textContent = jourAbrege;
     const angle = progressionJour * CONFIG_APERCU_CARTE.degresTourComplet;
     this.aiguilleHorloge.style.transform = `translateX(-50%) rotate(${angle}deg)`;
+
+    if (enPause) {
+      this.btnPauseJeu.textContent = '▶';
+      this.btnPauseJeu.classList.add('en-pause');
+    } else {
+      this.btnPauseJeu.textContent = '⏸';
+      this.btnPauseJeu.classList.remove('en-pause');
+    }
 
     this.stockRoutes.textContent = String(grille.obtenirStockRoutes());
     this.stockFeux.textContent = String(grille.obtenirStockFeux());
@@ -318,6 +330,10 @@ export class UiManager {
 
     this.btnModeEdition.addEventListener('click', () => {
       this.callbacks.surBasculeModeEdition();
+    });
+
+    this.btnPauseJeu.addEventListener('click', () => {
+      this.callbacks.surBasculePause();
     });
   }
 

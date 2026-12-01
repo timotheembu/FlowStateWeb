@@ -421,11 +421,15 @@ export type OutilEdition =
   | 'GOMME';
 
 export const TOUCHE_MODE_EDITION = 'KeyE';
+export const TOUCHE_PAUSE = 'Space';
 export const MODE_EDITION_INITIAL = false;
+export const RAYON_DETECTION_CASE = 0.68;
 
 export const CONFIG_CONTROLES = {
   toucheModeEdition: TOUCHE_MODE_EDITION,
+  touchePause: TOUCHE_PAUSE,
   modeEditionInitial: MODE_EDITION_INITIAL,
+  rayonDetectionCase: RAYON_DETECTION_CASE,
   toucheOutilRoute: 'Digit1',
   toucheOutilFeu: 'Digit2',
   toucheOutilRondPoint: 'Digit3',

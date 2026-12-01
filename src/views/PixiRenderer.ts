@@ -190,6 +190,42 @@ export class PixiRenderer {
     return { x: col, y: lig };
   }
 
+  public convertirEcranVersGrilleAvecRayon(
+    clientX: number,
+    clientY: number,
+    rayonDemiCase: number,
+  ): CoordonneesGrille | null {
+    const rect = this.application.canvas.getBoundingClientRect();
+    const ecranX = clientX - rect.left;
+    const ecranY = clientY - rect.top;
+
+    const mondeX =
+      (ecranX - this.conteneurMonde.position.x) / this.zoomActuel +
+      this.conteneurMonde.pivot.x;
+    const mondeY =
+      (ecranY - this.conteneurMonde.position.y) / this.zoomActuel +
+      this.conteneurMonde.pivot.y;
+
+    const col = Math.floor(mondeX / TAILLE_CASE_PX);
+    const lig = Math.floor(mondeY / TAILLE_CASE_PX);
+
+    if (!this.grille.estDansGrille(col, lig)) {
+      return null;
+    }
+
+    const demiCase = TAILLE_CASE_PX / CONFIG_RENDU.diviseurDemiCase;
+    const centreX = col * TAILLE_CASE_PX + demiCase;
+    const centreY = lig * TAILLE_CASE_PX + demiCase;
+    const distanceNormalisee =
+      Math.hypot(mondeX - centreX, mondeY - centreY) / demiCase;
+
+    if (distanceNormalisee > rayonDemiCase) {
+      return null;
+    }
+
+    return { x: col, y: lig };
+  }
+
   public ajouterBoucle(rappel: (dtSecondes: number) => void): void {
     this.application.ticker.add((ticker) => {
       rappel(ticker.deltaMS / CONFIG_RENDU.msParSeconde);

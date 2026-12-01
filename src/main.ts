@@ -78,6 +78,9 @@ async function demarrer(): Promise<void> {
         rendu.rafraichirReseau(moteur.obtenirMaisons(), moteur.obtenirUsines());
       }
     },
+    () => {
+      moteur.basculerPause();
+    },
   );
 
   const lancerNouvelleSession = (
@@ -136,6 +139,9 @@ async function demarrer(): Promise<void> {
         entrees.basculerModeEdition();
       }
     },
+    surBasculePause: () => {
+      moteur.basculerPause();
+    },
     surDebutGlisserRondPoint: (clientX: number, clientY: number) => {
       if (entrees !== null) {
         entrees.demarrerGlisserDeposerRondPoint(clientX, clientY);
@@ -163,6 +169,7 @@ async function demarrer(): Promise<void> {
         moteur.obtenirProgressionJour(),
         entrees.obtenirOutilActif(),
         entrees.estModeEdition(),
+        moteur.estEnPause(),
       );
     }
   });
