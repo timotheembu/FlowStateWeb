@@ -1,4 +1,5 @@
 import {
+  CONFIG_ALERTE_USINE,
   CONFIG_ENTITES,
   CONFIG_INFRASTRUCTURES,
   CONFIG_PARKING_USINE,
@@ -7,6 +8,8 @@ import {
   HAUTEUR_USINE_CASES,
   LARGEUR_DOUBLE_USINE_CASES,
   LARGEUR_USINE_CASES,
+  NIVEAU_USINE_AGRANDIE,
+  NIVEAU_USINE_INITIAL,
   NOMBRE_PLACES_PARKING_DOUBLE_USINE,
   NOMBRE_PLACES_PARKING_USINE,
 } from '../config';
@@ -61,6 +64,7 @@ export class Usine {
   public caseSortie: CoordonneesGrille;
   public estSecondaireDouble: boolean;
   public usinePartenaire: Usine | null;
+  public niveau: number;
   private placesParking: Array<Voiture | null>;
   private demandesEnAttente: number;
   private demandesAssignees: number;
@@ -91,6 +95,7 @@ export class Usine {
     }
     this.estSecondaireDouble = false;
     this.usinePartenaire = null;
+    this.niveau = NIVEAU_USINE_INITIAL;
     this.placesParking = [];
     for (let i = 0; i < NOMBRE_PLACES_PARKING_USINE; i += 1) {
       this.placesParking.push(null);
@@ -194,14 +199,55 @@ export class Usine {
     }
   }
 
+  public evoluerEnNiveau2(): boolean {
+    if (this.niveau >= NIVEAU_USINE_AGRANDIE) {
+      return false;
+    }
+    this.niveau = NIVEAU_USINE_AGRANDIE;
+    return true;
+  }
+
+  public obtenirIntervalleDemandeSec(): number {
+    if (this.niveau >= NIVEAU_USINE_AGRANDIE) {
+      return (
+        CONFIG_ENTITES.intervalleDemandeUsineSec *
+        CONFIG_ENTITES.facteurCadenceUsineNiveau2
+      );
+    }
+    return CONFIG_ENTITES.intervalleDemandeUsineSec;
+  }
+
+  public obtenirSeuilAlerteSaturation(): number {
+    if (this.niveau >= NIVEAU_USINE_AGRANDIE) {
+      return CONFIG_ALERTE_USINE.seuilAlerteDemandesNiveau2;
+    }
+    return CONFIG_ALERTE_USINE.seuilAlerteDemandes;
+  }
+
+  public obtenirSeuilCritiqueSaturation(): number {
+    if (this.niveau >= NIVEAU_USINE_AGRANDIE) {
+      return CONFIG_ALERTE_USINE.seuilCritiqueDemandesNiveau2;
+    }
+    return CONFIG_ALERTE_USINE.seuilCritiqueDemandes;
+  }
+
+  public obtenirSeuilDefaite(): number {
+    if (this.niveau >= NIVEAU_USINE_AGRANDIE) {
+      return CONFIG_ENTITES.maxDemandesParUsineNiveau2;
+    }
+    return CONFIG_ENTITES.maxDemandesParUsine;
+  }
+
   public mettreAJour(dtSecondes: number): void {
-    if (this.demandesEnAttente >= CONFIG_ENTITES.maxDemandesParUsine) {
+    const seuilDefaite = this.obtenirSeuilDefaite();
+    if (this.demandesEnAttente >= seuilDefaite) {
       return;
     }
 
+    const intervalleDemande = this.obtenirIntervalleDemandeSec();
     this.chronoDemande += dtSecondes;
-    if (this.chronoDemande >= CONFIG_ENTITES.intervalleDemandeUsineSec) {
-      this.chronoDemande -= CONFIG_ENTITES.intervalleDemandeUsineSec;
+    if (this.chronoDemande >= intervalleDemande) {
+      this.chronoDemande -= intervalleDemande;
       this.demandesEnAttente += 1;
     }
   }
@@ -299,6 +345,38 @@ export class Voiture {
       return false;
     }
     return true;
+  }
+
+  public obtenirCasesOccupeesOuVisees(): CoordonneesGrille[] {
+    if (!this.estVisible() || this.surAutoroute) {
+      return [];
+    }
+    if (
+      this.etat !== 'ALLER_USINE' &&
+      this.etat !== 'RETOUR_MAISON' &&
+      this.etat !== 'ATTENTE_PARKING'
+    ) {
+      return [];
+    }
+
+    const resultat: CoordonneesGrille[] = [];
+    const vues = new Set<string>();
+    const ajouter = (coord: CoordonneesGrille): void => {
+      const cle = `${coord.x},${coord.y}`;
+      if (!vues.has(cle)) {
+        vues.add(cle);
+        resultat.push(coord);
+      }
+    };
+
+    ajouter({ x: Math.round(this.x), y: Math.round(this.y) });
+    if (this.indexEtape >= 0 && this.indexEtape < this.itineraire.length) {
+      ajouter(this.itineraire[this.indexEtape].caseGrille);
+    }
+    if (this.indexEtape > 0 && this.indexEtape - 1 < this.itineraire.length) {
+      ajouter(this.itineraire[this.indexEtape - 1].caseGrille);
+    }
+    return resultat;
   }
 
   public estSurVoieRoutiere(): boolean {
@@ -707,24 +785,26 @@ export class Voiture {
     ) {
       return;
     }
-    if (
+
+    const entreDansZoneFantome =
+      !grille.estCaseEnSuppression(caseAtteinte.x, caseAtteinte.y) &&
+      grille.estCaseEnSuppression(prochaineCase.x, prochaineCase.y);
+
+    const estConnectee =
       grille.sontConnectees(
         caseAtteinte.x,
         caseAtteinte.y,
         prochaineCase.x,
         prochaineCase.y,
-      )
-    ) {
-      return;
-    }
-    if (
+      ) ||
       grille.sontRelieesParAutoroute(
         caseAtteinte.x,
         caseAtteinte.y,
         prochaineCase.x,
         prochaineCase.y,
-      )
-    ) {
+      );
+
+    if (estConnectee && !entreDansZoneFantome) {
       return;
     }
 
@@ -749,6 +829,30 @@ export class Voiture {
         this.indexEtape = 1;
       } else {
         this.indexEtape = 0;
+      }
+      return;
+    }
+
+    if (this.etat === 'ALLER_USINE') {
+      if (this.usineCible !== null) {
+        this.usineCible.libererDemandeAssignee();
+      }
+      this.etat = 'RETOUR_MAISON';
+      const cheminRetour = trouverChemin(grille, caseAtteinte, {
+        x: this.maisonOrigine.x,
+        y: this.maisonOrigine.y,
+      });
+      if (cheminRetour !== null && cheminRetour.length > 0) {
+        this.itineraireBrut = cheminRetour;
+        this.itineraire = this.construireItineraireDetaille(
+          cheminRetour,
+          grille,
+        );
+        if (this.itineraire.length > 1) {
+          this.indexEtape = 1;
+        } else {
+          this.indexEtape = 0;
+        }
       }
     }
   }

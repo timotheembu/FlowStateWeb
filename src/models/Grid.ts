@@ -181,6 +181,8 @@ export class Grille {
   private readonly tunnels: Set<string>;
   private readonly ouvragesParId: Map<string, OuvrageFranchissement>;
   private readonly idOuvrageParCase: Map<string, string>;
+  private readonly casesEnSuppression: Set<string>;
+  private readonly ouvragesEnSuppression: Set<string>;
   private compteurOuvrages: number;
   private ouvrageProvisoire: OuvrageProvisoire | null;
   private readonly feuxCirculation: Map<string, FeuCirculation>;
@@ -210,6 +212,8 @@ export class Grille {
     this.tunnels = new Set<string>();
     this.ouvragesParId = new Map<string, OuvrageFranchissement>();
     this.idOuvrageParCase = new Map<string, string>();
+    this.casesEnSuppression = new Set<string>();
+    this.ouvragesEnSuppression = new Set<string>();
     this.compteurOuvrages = 0;
     this.ouvrageProvisoire = null;
     this.feuxCirculation = new Map<string, FeuCirculation>();
@@ -881,6 +885,7 @@ export class Grille {
       return false;
     }
     if (this.estCaseRoutiere(x, y)) {
+      this.annulerSuppressionFantome(x, y);
       return true;
     }
 
@@ -893,6 +898,7 @@ export class Grille {
     }
     this.definirCase(x, y, CASE_ROUTE);
     this.stockRoutes -= 1;
+    this.annulerSuppressionFantome(x, y);
     return true;
   }
 
@@ -1350,6 +1356,9 @@ export class Grille {
       this.placerRoute(bx, by);
     }
 
+    this.annulerSuppressionFantome(ax, ay);
+    this.annulerSuppressionFantome(bx, by);
+
     const cleA = this.cleCellule(ax, ay);
     const cleB = this.cleCellule(bx, by);
 
@@ -1551,6 +1560,177 @@ export class Grille {
       return true;
     }
     return false;
+  }
+
+  public estCaseEnSuppression(x: number, y: number): boolean {
+    return this.casesEnSuppression.has(this.cleCellule(x, y));
+  }
+
+  public estAreteEnSuppression(
+    ax: number,
+    ay: number,
+    bx: number,
+    by: number,
+  ): boolean {
+    return this.estCaseEnSuppression(ax, ay) || this.estCaseEnSuppression(bx, by);
+  }
+
+  public estOuvrageEnSuppression(idOuvrage: string): boolean {
+    return this.ouvragesEnSuppression.has(idOuvrage);
+  }
+
+  public annulerSuppressionFantome(x: number, y: number): void {
+    const cle = this.cleCellule(x, y);
+    const idOuvrage = this.idOuvrageParCase.get(cle);
+    if (idOuvrage !== undefined && this.ouvragesEnSuppression.has(idOuvrage)) {
+      this.ouvragesEnSuppression.delete(idOuvrage);
+      const ouvrage = this.ouvragesParId.get(idOuvrage);
+      if (ouvrage !== undefined) {
+        for (const c of ouvrage.cases) {
+          this.casesEnSuppression.delete(this.cleCellule(c.x, c.y));
+        }
+      }
+      return;
+    }
+    this.casesEnSuppression.delete(cle);
+  }
+
+  private estOuvrageOccupe(
+    ouvrage: OuvrageFranchissement,
+    casesOccupees: ReadonlySet<string>,
+  ): boolean {
+    for (const c of ouvrage.cases) {
+      if (casesOccupees.has(this.cleCellule(c.x, c.y))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private marquerOuvrageEnSuppression(ouvrage: OuvrageFranchissement): void {
+    this.ouvragesEnSuppression.add(ouvrage.id);
+    for (const c of ouvrage.cases) {
+      this.casesEnSuppression.add(this.cleCellule(c.x, c.y));
+    }
+  }
+
+  public demanderSuppressionRouteOuInfrastructure(
+    x: number,
+    y: number,
+    casesOccupees: ReadonlySet<string>,
+  ): boolean {
+    if (!this.estDansGrille(x, y) || !this.estCaseRoutiere(x, y)) {
+      return false;
+    }
+
+    const cle = this.cleCellule(x, y);
+    const idOuvrage = this.idOuvrageParCase.get(cle);
+    if (idOuvrage !== undefined) {
+      if (this.ouvragesEnSuppression.has(idOuvrage)) {
+        return false;
+      }
+      const ouvrage = this.ouvragesParId.get(idOuvrage);
+      if (ouvrage !== undefined && this.estOuvrageOccupe(ouvrage, casesOccupees)) {
+        this.marquerOuvrageEnSuppression(ouvrage);
+        return true;
+      }
+      return this.supprimerOuvrageComplet(idOuvrage);
+    }
+
+    if (this.estCaseSortieObligatoire(x, y)) {
+      let modifie = false;
+      if (this.supprimerFeuCirculation(x, y)) {
+        modifie = true;
+      }
+      if (this.supprimerRondPoint(x, y)) {
+        modifie = true;
+      }
+      if (this.supprimerAutoroutesSurCase(x, y) > 0) {
+        modifie = true;
+      }
+
+      const voisins = this.obtenirVoisinsConnectes(x, y);
+      for (const voisin of voisins) {
+        if (this.estSegmentSortieObligatoire(x, y, voisin.x, voisin.y)) {
+          continue;
+        }
+        const cleVoisin = this.cleCellule(voisin.x, voisin.y);
+        const voisinEstSortieObligatoire = this.estCaseSortieObligatoire(
+          voisin.x,
+          voisin.y,
+        );
+        const segmentOccupe =
+          casesOccupees.has(cle) && casesOccupees.has(cleVoisin);
+
+        if (segmentOccupe && !voisinEstSortieObligatoire) {
+          if (
+            this.demanderSuppressionRouteOuInfrastructure(
+              voisin.x,
+              voisin.y,
+              casesOccupees,
+            )
+          ) {
+            modifie = true;
+          }
+        } else if (!casesOccupees.has(cleVoisin)) {
+          this.deconnecterCases(x, y, voisin.x, voisin.y);
+          modifie = true;
+        }
+      }
+      return modifie;
+    }
+
+    if (this.casesEnSuppression.has(cle)) {
+      return false;
+    }
+
+    if (casesOccupees.has(cle)) {
+      this.casesEnSuppression.add(cle);
+      return true;
+    }
+
+    return this.supprimerRouteOuInfrastructure(x, y);
+  }
+
+  public finaliserSuppressionsLiberees(
+    casesOccupees: ReadonlySet<string>,
+  ): boolean {
+    let modifie = false;
+
+    for (const idOuvrage of Array.from(this.ouvragesEnSuppression)) {
+      const ouvrage = this.ouvragesParId.get(idOuvrage);
+      if (ouvrage === undefined) {
+        this.ouvragesEnSuppression.delete(idOuvrage);
+        continue;
+      }
+      if (this.estOuvrageOccupe(ouvrage, casesOccupees)) {
+        continue;
+      }
+      this.ouvragesEnSuppression.delete(idOuvrage);
+      for (const c of ouvrage.cases) {
+        this.casesEnSuppression.delete(this.cleCellule(c.x, c.y));
+      }
+      if (this.supprimerOuvrageComplet(idOuvrage)) {
+        modifie = true;
+      }
+    }
+
+    for (const cle of Array.from(this.casesEnSuppression)) {
+      const idOuvrage = this.idOuvrageParCase.get(cle);
+      if (idOuvrage !== undefined && this.ouvragesEnSuppression.has(idOuvrage)) {
+        continue;
+      }
+      if (casesOccupees.has(cle)) {
+        continue;
+      }
+      this.casesEnSuppression.delete(cle);
+      const coord = this.decoderCle(cle);
+      if (this.supprimerRouteOuInfrastructure(coord.x, coord.y)) {
+        modifie = true;
+      }
+    }
+
+    return modifie;
   }
 
   public supprimerRouteOuInfrastructure(x: number, y: number): boolean {

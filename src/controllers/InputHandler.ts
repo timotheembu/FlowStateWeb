@@ -127,6 +127,18 @@ export class InputHandler {
     }
   }
 
+  private construireCasesOccupeesParVoitures(): Set<string> {
+    const casesOccupees = new Set<string>();
+    for (const maison of this.maisons) {
+      for (const voiture of maison.voitures) {
+        for (const coord of voiture.obtenirCasesOccupeesOuVisees()) {
+          casesOccupees.add(`${coord.x},${coord.y}`);
+        }
+      }
+    }
+    return casesOccupees;
+  }
+
   private estEditionBloquee(): boolean {
     return this.editionVerrouillee || this.editionVerrouilleePause;
   }
@@ -540,7 +552,13 @@ export class InputHandler {
           return;
         }
         this.enTrainDeGommer = true;
-        if (this.grille.supprimerRouteOuInfrastructure(cellule.x, cellule.y)) {
+        if (
+          this.grille.demanderSuppressionRouteOuInfrastructure(
+            cellule.x,
+            cellule.y,
+            this.construireCasesOccupeesParVoitures(),
+          )
+        ) {
           this.surChangementReseau();
         }
         return;
@@ -705,7 +723,13 @@ export class InputHandler {
       }
 
       if (this.enTrainDeGommer) {
-        if (this.grille.supprimerRouteOuInfrastructure(cellule.x, cellule.y)) {
+        if (
+          this.grille.demanderSuppressionRouteOuInfrastructure(
+            cellule.x,
+            cellule.y,
+            this.construireCasesOccupeesParVoitures(),
+          )
+        ) {
           this.surChangementReseau();
         }
       }

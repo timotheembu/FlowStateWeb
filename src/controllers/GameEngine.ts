@@ -13,6 +13,7 @@ import {
   IdentifiantTheme,
   LARGEUR_DOUBLE_USINE_CASES,
   LARGEUR_USINE_CASES,
+  NIVEAU_USINE_INITIAL,
   ORDRE_COULEURS_RESEAU,
   OffreHebdomadaire,
   TAILLE_GRILLE,
@@ -24,7 +25,7 @@ import {
 } from '../config';
 import { Maison, Usine, Voiture } from '../models/Entity';
 import { CoordonneesGrille, Grille } from '../models/Grid';
-import { trouverChemin } from '../models/Pathfinding';
+import { trouverCheminAvecCout } from '../models/Pathfinding';
 import { ScoreManager } from '../models/ScoreManager';
 
 export interface DetailsGameOver {
@@ -481,8 +482,7 @@ export class GameEngine {
       totalLivrees += usine.obtenirTotalDemandesLivrees();
       if (
         usineSaturee === null &&
-        usine.obtenirDemandesEnAttente() >=
-          CONFIG_PROGRESSION.seuilCritiqueDemandesUsine
+        usine.obtenirDemandesEnAttente() >= usine.obtenirSeuilDefaite()
       ) {
         usineSaturee = usine;
       }
@@ -497,6 +497,16 @@ export class GameEngine {
 
     for (const voiture of this.voitures) {
       voiture.mettreAJour(dtEffectif, this.voitures, this.grille);
+    }
+
+    const casesOccupees = new Set<string>();
+    for (const voiture of this.voitures) {
+      for (const coord of voiture.obtenirCasesOccupeesOuVisees()) {
+        casesOccupees.add(`${coord.x},${coord.y}`);
+      }
+    }
+    if (this.grille.finaliserSuppressionsLiberees(casesOccupees)) {
+      this.callbacks.surMiseAJourReseau();
     }
   }
 
@@ -672,20 +682,26 @@ export class GameEngine {
   }
 
   private declencherApparitionProcedurale(): void {
-    const peutCreerUsine =
-      this.usines.length < CONFIG_PROGRESSION.nbMaxUsines &&
+    const doitTraiterBrancheUsine =
       Math.random() < CONFIG_PROGRESSION.probabiliteNouvelleUsine;
 
-    if (peutCreerUsine) {
-      if (this.tenterActivationDoubleUsineDifferee()) {
+    if (doitTraiterBrancheUsine) {
+      if (this.tenterEvolutionUsineExistante()) {
         this.callbacks.surMiseAJourReseau();
         return;
       }
 
-      const couleur = this.obtenirProchaineCouleurReseau();
-      this.faireApparaitreUsineEtMaisonAssociee(couleur);
-      this.callbacks.surMiseAJourReseau();
-      return;
+      if (this.usines.length < CONFIG_PROGRESSION.nbMaxUsines) {
+        if (this.tenterActivationDoubleUsineDifferee()) {
+          this.callbacks.surMiseAJourReseau();
+          return;
+        }
+
+        const couleur = this.obtenirProchaineCouleurReseau();
+        this.faireApparaitreUsineEtMaisonAssociee(couleur);
+        this.callbacks.surMiseAJourReseau();
+        return;
+      }
     }
 
     if (
@@ -698,6 +714,35 @@ export class GameEngine {
         this.callbacks.surMiseAJourReseau();
       }
     }
+  }
+
+  private tenterEvolutionUsineExistante(): boolean {
+    if (this.numeroSemaine < CONFIG_PROGRESSION.seuilSemaineEvolutionUsine) {
+      return false;
+    }
+
+    const candidates = this.usines.filter(
+      (usine) => usine.niveau === NIVEAU_USINE_INITIAL,
+    );
+    if (candidates.length === 0) {
+      return false;
+    }
+
+    if (Math.random() >= CONFIG_PROGRESSION.probabiliteEvolutionUsine) {
+      return false;
+    }
+
+    const cible = candidates[Math.floor(Math.random() * candidates.length)];
+    if (!cible.evoluerEnNiveau2()) {
+      return false;
+    }
+
+    this.ajouterOndeApparition(
+      cible.x + (LARGEUR_USINE_CASES - 1) / CONFIG_RENDU.diviseurDemiCase,
+      cible.y + (HAUTEUR_USINE_CASES - 1) / CONFIG_RENDU.diviseurDemiCase,
+      cible.couleur,
+    );
+    return true;
   }
 
   private tenterActivationDoubleUsineDifferee(): boolean {
@@ -808,6 +853,7 @@ export class GameEngine {
     let posUsine = this.trouverEmplacementUsineMultiCases(
       largeurRecherche,
       hauteurRecherche,
+      couleur,
     );
     let estDoubleReservee = tenterDouble && posUsine !== null;
 
@@ -815,6 +861,7 @@ export class GameEngine {
       posUsine = this.trouverEmplacementUsineMultiCases(
         LARGEUR_USINE_CASES,
         HAUTEUR_USINE_CASES,
+        couleur,
       );
       estDoubleReservee = false;
     }
@@ -937,9 +984,78 @@ export class GameEngine {
     return true;
   }
 
+  private trouverReferenceObstaclePourCouleur(
+    couleurCible: CouleurReseau,
+  ): CoordonneesGrille | null {
+    for (const maison of this.maisons) {
+      if (maison.couleur === couleurCible) {
+        return maison.caseSortie;
+      }
+    }
+    if (this.usines.length > 0) {
+      return this.usines[0].caseSortie;
+    }
+    return null;
+  }
+
   private trouverEmplacementUsineMultiCases(
     largeurCases: number,
     hauteurCases: number,
+    couleurCible?: CouleurReseau,
+  ): CoordonneesGrille | null {
+    let referenceObstacle: CoordonneesGrille | null = null;
+    if (couleurCible !== undefined) {
+      referenceObstacle = this.trouverReferenceObstaclePourCouleur(couleurCible);
+    }
+
+    if (
+      couleurCible !== undefined &&
+      !this.doitImposerConnectiviteTerrestre() &&
+      referenceObstacle !== null &&
+      Math.random() < CONFIG_PROGRESSION.probabiliteUsineOutreObstacle
+    ) {
+      const outreObstacle = this.chercherEmplacementUsine(
+        largeurCases,
+        hauteurCases,
+        couleurCible,
+        referenceObstacle,
+        true,
+        true,
+      );
+      if (outreObstacle !== null) {
+        return outreObstacle;
+      }
+    }
+
+    const distantQuartier = this.chercherEmplacementUsine(
+      largeurCases,
+      hauteurCases,
+      couleurCible,
+      referenceObstacle,
+      false,
+      true,
+    );
+    if (distantQuartier !== null) {
+      return distantQuartier;
+    }
+
+    return this.chercherEmplacementUsine(
+      largeurCases,
+      hauteurCases,
+      couleurCible,
+      referenceObstacle,
+      false,
+      false,
+    );
+  }
+
+  private chercherEmplacementUsine(
+    largeurCases: number,
+    hauteurCases: number,
+    couleurCible: CouleurReseau | undefined,
+    referenceObstacle: CoordonneesGrille | null,
+    exigerSeparationObstacle: boolean,
+    exigerDistanceQuartier: boolean,
   ): CoordonneesGrille | null {
     const marge = CONFIG_PROGRESSION.margeBordGrilleSpawn;
     let rayon = Math.round(this.rayonExpansionActuel);
@@ -983,6 +1099,14 @@ export class GameEngine {
             continue;
           }
 
+          if (
+            exigerDistanceQuartier &&
+            couleurCible !== undefined &&
+            !this.respecteDistanceUsineQuartierCouleur(x, y, couleurCible)
+          ) {
+            continue;
+          }
+
           const cellulesEmprise: CoordonneesGrille[] = [];
           for (let dy = 0; dy < hauteurCases; dy += 1) {
             for (let dx = 0; dx < largeurCases; dx += 1) {
@@ -1000,6 +1124,18 @@ export class GameEngine {
             continue;
           }
 
+          if (exigerSeparationObstacle && referenceObstacle !== null) {
+            if (
+              this.grille.estAccessibleParRouteSimple(
+                referenceObstacle,
+                acces.sortie,
+                cellulesEmprise,
+              )
+            ) {
+              continue;
+            }
+          }
+
           return { x, y };
         }
       }
@@ -1009,9 +1145,115 @@ export class GameEngine {
     return null;
   }
 
+  private respecteDistanceUsineQuartierCouleur(
+    x: number,
+    y: number,
+    couleurCible: CouleurReseau,
+  ): boolean {
+    const centreUsineX =
+      x + (LARGEUR_USINE_CASES - 1) / CONFIG_RENDU.diviseurDemiCase;
+    const centreUsineY =
+      y + (HAUTEUR_USINE_CASES - 1) / CONFIG_RENDU.diviseurDemiCase;
+
+    for (const maison of this.maisons) {
+      if (maison.couleur !== couleurCible) {
+        continue;
+      }
+      const dist = Math.hypot(
+        maison.x - centreUsineX,
+        maison.y - centreUsineY,
+      );
+      if (dist < CONFIG_PROGRESSION.distanceMinUsineQuartierMemeCouleur) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private estEmplacementMaisonValide(
+    x: number,
+    y: number,
+    couleurCible: CouleurReseau,
+  ): boolean {
+    const marge = CONFIG_PROGRESSION.margeBordGrilleSpawn;
+    if (
+      x < marge ||
+      x > TAILLE_GRILLE - 1 - marge ||
+      y < marge ||
+      y > TAILLE_GRILLE - 1 - marge
+    ) {
+      return false;
+    }
+    if (
+      !this.grille.estDansZoneJouable(x, y) ||
+      this.grille.obtenirCase(x, y) !== CASE_VIDE
+    ) {
+      return false;
+    }
+    const sortie = this.grille.trouverSortieLibreAdjacente(x, y);
+    if (sortie === null) {
+      return false;
+    }
+    if (!this.respecteDistanceMaisonUsines(x, y)) {
+      return false;
+    }
+    return this.estSortieConnecteeAuReseauTerrestre(sortie, couleurCible, [
+      { x, y },
+    ]);
+  }
+
+  private trouverEmplacementMaisonEnQuartier(
+    maisonsMemeCouleur: readonly Maison[],
+    couleurCible: CouleurReseau,
+  ): CoordonneesGrille | null {
+    const rayonMin = CONFIG_PROGRESSION.rayonMinQuartierMaison;
+    const rayonMax = CONFIG_PROGRESSION.rayonMaxQuartierMaison;
+    const plage = rayonMax * CONFIG_RENDU.diviseurDemiCase + 1;
+
+    for (
+      let tentative = 0;
+      tentative < CONFIG_PROGRESSION.nbTentativesPlacementQuartier;
+      tentative += 1
+    ) {
+      const ref =
+        maisonsMemeCouleur[
+          Math.floor(Math.random() * maisonsMemeCouleur.length)
+        ];
+      const dx = Math.floor(Math.random() * plage) - rayonMax;
+      const dy = Math.floor(Math.random() * plage) - rayonMax;
+      const distance = Math.hypot(dx, dy);
+      if (distance < rayonMin || distance > rayonMax) {
+        continue;
+      }
+
+      const x = ref.x + dx;
+      const y = ref.y + dy;
+      if (this.estEmplacementMaisonValide(x, y, couleurCible)) {
+        return { x, y };
+      }
+    }
+    return null;
+  }
+
   private trouverEmplacementMaisonValide(
     couleurCible: CouleurReseau,
   ): CoordonneesGrille | null {
+    const maisonsMemeCouleur = this.maisons.filter(
+      (maison) => maison.couleur === couleurCible,
+    );
+    if (
+      maisonsMemeCouleur.length > 0 &&
+      Math.random() < CONFIG_PROGRESSION.probabiliteQuartierMaison
+    ) {
+      const posQuartier = this.trouverEmplacementMaisonEnQuartier(
+        maisonsMemeCouleur,
+        couleurCible,
+      );
+      if (posQuartier !== null) {
+        return posQuartier;
+      }
+    }
+
     const marge = CONFIG_PROGRESSION.margeBordGrilleSpawn;
     let rayon = Math.round(this.rayonExpansionActuel);
 
@@ -1036,31 +1278,9 @@ export class GameEngine {
           const x = minX + Math.floor(Math.random() * (maxX - minX + 1));
           const y = minY + Math.floor(Math.random() * (maxY - minY + 1));
 
-          if (
-            !this.grille.estDansZoneJouable(x, y) ||
-            this.grille.obtenirCase(x, y) !== CASE_VIDE
-          ) {
-            continue;
+          if (this.estEmplacementMaisonValide(x, y, couleurCible)) {
+            return { x, y };
           }
-
-          const sortie = this.grille.trouverSortieLibreAdjacente(x, y);
-          if (sortie === null) {
-            continue;
-          }
-
-          if (!this.respecteDistanceMaisonUsines(x, y)) {
-            continue;
-          }
-
-          if (
-            !this.estSortieConnecteeAuReseauTerrestre(sortie, couleurCible, [
-              { x, y },
-            ])
-          ) {
-            continue;
-          }
-
-          return { x, y };
         }
       }
 
@@ -1280,22 +1500,24 @@ export class GameEngine {
     usine: Usine,
     uniquementLiees: boolean,
   ): { voiture: Voiture; chemin: CoordonneesGrille[] } | null {
+    let meilleur: {
+      voiture: Voiture;
+      chemin: CoordonneesGrille[];
+      cout: number;
+    } | null = null;
+
     for (const maison of this.maisons) {
       if (maison.couleur !== usine.couleur) {
         continue;
       }
-      if (uniquementLiees) {
-        if (maison.idUsineLiee !== usine.ordreApparition) {
-          continue;
-        }
-      } else if (maison.idUsineLiee !== null) {
+      if (uniquementLiees && maison.idUsineLiee !== usine.ordreApparition) {
         continue;
       }
       const candidate = maison.obtenirVoitureDisponible();
       if (candidate === null) {
         continue;
       }
-      const chemin = trouverChemin(
+      const resultatChemin = trouverCheminAvecCout(
         this.grille,
         { x: maison.x, y: maison.y },
         {
@@ -1303,11 +1525,22 @@ export class GameEngine {
           y: usine.caseAncrageSortie.y,
         },
       );
-      if (chemin !== null) {
-        return { voiture: candidate, chemin };
+      if (resultatChemin === null) {
+        continue;
+      }
+      if (meilleur === null || resultatChemin.cout < meilleur.cout) {
+        meilleur = {
+          voiture: candidate,
+          chemin: resultatChemin.chemin,
+          cout: resultatChemin.cout,
+        };
       }
     }
-    return null;
+
+    if (meilleur === null) {
+      return null;
+    }
+    return { voiture: meilleur.voiture, chemin: meilleur.chemin };
   }
 
   private assignerTrajetsDisponibles(): void {

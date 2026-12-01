@@ -494,8 +494,30 @@ export interface OffreHebdomadaire {
 }
 
 export const DUREE_REPOS_MAISON = 2.0;
+export const VOITURES_PAR_MAISON = 2;
+export const DEPORT_VOIE_DROITE = 5.2;
 export const SEUIL_DEFAITE_USINE = 10;
 export const SEUIL_ALERTE_SATURATION_USINE = 7;
+export const NIVEAU_USINE_INITIAL = 1;
+export const NIVEAU_USINE_AGRANDIE = 2;
+export const SEUIL_SEMAINE_EVOLUTION_USINE = 3;
+export const PROBABILITE_EVOLUTION_USINE = 0.35;
+export const FACTEUR_CADENCE_USINE_NIVEAU_2 = 0.72;
+export const SEUIL_ALERTE_SATURATION_USINE_NIVEAU_2 = 9;
+export const SEUIL_CRITIQUE_SATURATION_USINE_NIVEAU_2 = 10;
+export const SEUIL_DEFAITE_USINE_NIVEAU_2 = 12;
+export const PROBABILITE_QUARTIER_MAISON = 0.75;
+export const RAYON_MIN_QUARTIER_MAISON = 2;
+export const RAYON_MAX_QUARTIER_MAISON = 4;
+export const DISTANCE_MIN_USINE_QUARTIER_MEME_COULEUR = 6;
+export const PROBABILITE_USINE_OUTRE_OBSTACLE = 0.65;
+export const NB_TENTATIVES_PLACEMENT_QUARTIER = 45;
+export const ALPHA_ROUTE_FANTOME = 0.42;
+export const COULEUR_TIRETS_FANTOME = COULEUR_POINTILLES_BLANCS;
+export const LONGUEUR_TIRET_FANTOME_PX = 6;
+export const ESPACEMENT_TIRET_FANTOME_PX = 5;
+export const EPAISSEUR_TIRET_FANTOME_PX = 2.2;
+export const ALPHA_TIRETS_FANTOME = 0.9;
 export const DUREE_ANIMATION_DEFAITE = 1.4;
 export const ZOOM_CIBLE_ANIMATION_DEFAITE = 2.6;
 export const LARGEUR_USINE_CASES = 3;
@@ -592,6 +614,14 @@ export const CONFIG_PROGRESSION = {
   margeVisibleAutourSpawnCases: 3,
   rayonZoneJouableInitialCases: RAYON_ZONE_JOUABLE_INITIAL,
   margeZoneJouableAutourSpawnCases: MARGE_ZONE_JOUABLE_AUTOUR_SPAWN,
+  probabiliteQuartierMaison: PROBABILITE_QUARTIER_MAISON,
+  rayonMinQuartierMaison: RAYON_MIN_QUARTIER_MAISON,
+  rayonMaxQuartierMaison: RAYON_MAX_QUARTIER_MAISON,
+  distanceMinUsineQuartierMemeCouleur: DISTANCE_MIN_USINE_QUARTIER_MEME_COULEUR,
+  probabiliteUsineOutreObstacle: PROBABILITE_USINE_OUTRE_OBSTACLE,
+  nbTentativesPlacementQuartier: NB_TENTATIVES_PLACEMENT_QUARTIER,
+  seuilSemaineEvolutionUsine: SEUIL_SEMAINE_EVOLUTION_USINE,
+  probabiliteEvolutionUsine: PROBABILITE_EVOLUTION_USINE,
 } as const;
 
 export const BONUS_PRIORITAIRES_TRAFIC: readonly TypeBonusHebdomadaire[] = [
@@ -822,20 +852,28 @@ export const CONFIG_ROUTES = {
   seuilDegreCarrefour: 3,
   rayonCarrefourAsphaltePx: 10.25,
   stockInitialRoutes: STOCK_ROUTES_INITIAL,
-  decalageVoieDroitePx: 5.2,
+  decalageVoieDroitePx: DEPORT_VOIE_DROITE,
   decalageOmbreRouteX: 2.5,
   decalageOmbreRouteY: 3.5,
   alphaOmbreRoute: 0.18,
+  alphaRouteFantome: ALPHA_ROUTE_FANTOME,
+  couleurTiretsFantome: COULEUR_TIRETS_FANTOME,
+  longueurTiretFantomePx: LONGUEUR_TIRET_FANTOME_PX,
+  espacementTiretFantomePx: ESPACEMENT_TIRET_FANTOME_PX,
+  epaisseurTiretFantomePx: EPAISSEUR_TIRET_FANTOME_PX,
+  alphaTiretsFantome: ALPHA_TIRETS_FANTOME,
 } as const;
 
 export const CONFIG_ENTITES = {
-  voituresParMaison: 2,
+  voituresParMaison: VOITURES_PAR_MAISON,
   vitesseVoitureCasesParSec: 3.4,
   dureeArretUsineSec: 1.5,
   dureeReposMaisonSec: DUREE_REPOS_MAISON,
   intervalleDemandeUsineSec: 6.2,
+  facteurCadenceUsineNiveau2: FACTEUR_CADENCE_USINE_NIVEAU_2,
   delaiPremiereDemandeSec: 1.5,
   maxDemandesParUsine: SEUIL_DEFAITE_USINE,
+  maxDemandesParUsineNiveau2: SEUIL_DEFAITE_USINE_NIVEAU_2,
   distanceDetectionTraficCases: 0.75,
   distanceArretTraficCases: 0.42,
   facteurRalentissementTrafic: 0.35,
@@ -954,11 +992,19 @@ export const CONFIG_RENDU_ENTITES = {
   largeurLunetteArrierePx: 2.2,
   hauteurLunetteArrierePx: 5.4,
   rayonPareBrisePx: 1.4,
+  surplusHauteurToitNiveau2Px: 6,
+  hauteurModuleSecondaireNiveau2Px: 10,
+  ratioLargeurModuleSecondaireNiveau2: 0.56,
+  decalageSecondeChemineeXFacteur: 0.56,
+  margeBandeauNiveau2Px: 4,
+  hauteurBandeauNiveau2Px: 3,
 } as const;
 
 export const CONFIG_ALERTE_USINE = {
   seuilAlerteDemandes: SEUIL_ALERTE_SATURATION_USINE,
   seuilCritiqueDemandes: 8,
+  seuilAlerteDemandesNiveau2: SEUIL_ALERTE_SATURATION_USINE_NIVEAU_2,
+  seuilCritiqueDemandesNiveau2: SEUIL_CRITIQUE_SATURATION_USINE_NIVEAU_2,
   couleurAlerteOrange: 0xff6b00,
   couleurAlerteCritique: 0xff1493,
   couleurPointExclamation: 0xffffff,

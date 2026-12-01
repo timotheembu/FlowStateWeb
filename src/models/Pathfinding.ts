@@ -44,20 +44,27 @@ function reconstruireChemin(
   return chemin;
 }
 
+export interface ResultatChemin {
+  readonly chemin: CoordonneesGrille[];
+  readonly cout: number;
+}
+
 /**
  * Algorithme A* en 8 directions s'appuyant sur le graphe grille.obtenirVoisinsConnectes()
  * et sur les autoroutes (raccourcis à coût réduit), avec heuristique octile.
+ * Ignore les cases en suppression (routes/ponts fantômes), sauf la case de départ
+ * afin qu'un véhicule déjà engagé puisse en sortir.
  */
-export function trouverChemin(
+export function trouverCheminAvecCout(
   grille: Grille,
   depart: CoordonneesGrille,
   arrivee: CoordonneesGrille,
-): CoordonneesGrille[] | null {
+): ResultatChemin | null {
   const cleDepart = cleNoeud(depart.x, depart.y);
   const cleArrivee = cleNoeud(arrivee.x, arrivee.y);
 
   if (cleDepart === cleArrivee) {
-    return [depart];
+    return { chemin: [depart], cout: 0 };
   }
 
   const ouverts: NoeudAStar[] = [
@@ -88,7 +95,10 @@ export function trouverChemin(
     ouverts.splice(indiceMeilleur, 1);
 
     if (courant.cle === cleArrivee) {
-      return reconstruireChemin(parents, { x: courant.x, y: courant.y });
+      return {
+        chemin: reconstruireChemin(parents, { x: courant.x, y: courant.y }),
+        cout: courant.g,
+      };
     }
 
     if (fermes.has(courant.cle)) {
@@ -100,6 +110,12 @@ export function trouverChemin(
     for (const voisin of voisins) {
       const cleVoisin = cleNoeud(voisin.x, voisin.y);
       if (fermes.has(cleVoisin)) {
+        continue;
+      }
+      if (
+        grille.estCaseEnSuppression(voisin.x, voisin.y) &&
+        cleVoisin !== cleDepart
+      ) {
         continue;
       }
 
@@ -135,6 +151,9 @@ export function trouverChemin(
       if (fermes.has(cleSortie)) {
         continue;
       }
+      if (grille.estCaseEnSuppression(sortie.x, sortie.y)) {
+        continue;
+      }
 
       const distanceEuclidienne = Math.hypot(
         sortie.x - courant.x,
@@ -162,4 +181,16 @@ export function trouverChemin(
   }
 
   return null;
+}
+
+export function trouverChemin(
+  grille: Grille,
+  depart: CoordonneesGrille,
+  arrivee: CoordonneesGrille,
+): CoordonneesGrille[] | null {
+  const resultat = trouverCheminAvecCout(grille, depart, arrivee);
+  if (resultat === null) {
+    return null;
+  }
+  return resultat.chemin;
 }
