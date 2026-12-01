@@ -5,6 +5,7 @@ import {
   OffreHebdomadaire,
   OutilEdition,
   THEMES_VISUELS,
+  VITESSE_SIMULATION_NORMALE,
 } from './config';
 import { GameEngine } from './controllers/GameEngine';
 import { InputHandler } from './controllers/InputHandler';
@@ -81,6 +82,12 @@ async function demarrer(): Promise<void> {
     () => {
       moteur.basculerPause();
     },
+    () => {
+      moteur.definirVitesseSimulation(VITESSE_SIMULATION_NORMALE);
+    },
+    () => {
+      moteur.basculerVitesseRapide();
+    },
   );
 
   const lancerNouvelleSession = (
@@ -142,6 +149,9 @@ async function demarrer(): Promise<void> {
     surBasculePause: () => {
       moteur.basculerPause();
     },
+    surBasculeVitesseRapide: () => {
+      moteur.basculerVitesseRapide();
+    },
     surDebutGlisserRondPoint: (clientX: number, clientY: number) => {
       if (entrees !== null) {
         entrees.demarrerGlisserDeposerRondPoint(clientX, clientY);
@@ -170,6 +180,7 @@ async function demarrer(): Promise<void> {
         entrees.obtenirOutilActif(),
         entrees.estModeEdition(),
         moteur.estEnPause(),
+        moteur.obtenirVitesseSimulation(),
       );
     }
   });

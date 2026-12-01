@@ -12,6 +12,9 @@ import {
   OutilEdition,
   TAILLE_GRILLE,
   THEMES_VISUELS,
+  TypeBonusHebdomadaire,
+  VITESSE_SIMULATION_RAPIDE,
+  VitesseSimulation,
 } from '../config';
 import { Grille } from '../models/Grid';
 import { ScoreManager } from '../models/ScoreManager';
@@ -27,6 +30,7 @@ export interface CallbacksUiManager {
   readonly surSelectionOutil: (outil: OutilEdition) => void;
   readonly surBasculeModeEdition: () => void;
   readonly surBasculePause: () => void;
+  readonly surBasculeVitesseRapide: () => void;
   readonly surDebutGlisserRondPoint?: (
     clientX: number,
     clientY: number,
@@ -61,6 +65,7 @@ export class UiManager {
   private readonly texteJour: HTMLElement;
   private readonly aiguilleHorloge: HTMLElement;
   private readonly btnPauseJeu: HTMLElement;
+  private readonly btnVitesseX2: HTMLElement;
   private readonly stockRoutes: HTMLElement;
   private readonly stockFeux: HTMLElement;
   private readonly stockRondsPoints: HTMLElement;
@@ -98,6 +103,7 @@ export class UiManager {
     this.texteJour = this.obtenirElement('texte-jour');
     this.aiguilleHorloge = this.obtenirElement('aiguille-horloge');
     this.btnPauseJeu = this.obtenirElement('btn-pause-jeu');
+    this.btnVitesseX2 = this.obtenirElement('btn-vitesse-x2');
     this.stockRoutes = this.obtenirElement('stock-routes');
     this.stockFeux = this.obtenirElement('stock-feux');
     this.stockRondsPoints = this.obtenirElement('stock-ronds-points');
@@ -167,6 +173,7 @@ export class UiManager {
     outilActif: OutilEdition,
     modeEdition: boolean,
     enPause: boolean,
+    vitesseSimulation: VitesseSimulation,
   ): void {
     this.valeurScore.textContent = String(score);
     this.texteJour.textContent = jourAbrege;
@@ -177,6 +184,12 @@ export class UiManager {
       this.btnPauseJeu.classList.add('en-pause');
     } else {
       this.btnPauseJeu.classList.remove('en-pause');
+    }
+
+    if (vitesseSimulation === VITESSE_SIMULATION_RAPIDE) {
+      this.btnVitesseX2.classList.add('actif-x2');
+    } else {
+      this.btnVitesseX2.classList.remove('actif-x2');
     }
 
     this.stockRoutes.textContent = String(grille.obtenirStockRoutes());
@@ -212,17 +225,24 @@ export class UiManager {
       const bouton = document.createElement('button');
       bouton.type = 'button';
       bouton.className = 'carte-offre-lundi';
+      bouton.title = offre.titre;
+      bouton.setAttribute('aria-label', offre.titre);
 
-      const titre = document.createElement('span');
-      titre.className = 'titre-offre-lundi';
-      titre.textContent = offre.titre;
+      const ligne = document.createElement('div');
+      ligne.className = 'ligne-recompenses-lundi';
 
-      const desc = document.createElement('span');
-      desc.className = 'desc-offre-lundi';
-      desc.textContent = offre.description;
+      const itemBonus = this.creerItemRecompenseSvg(
+        this.obtenirSvgRecompense(offre.typeBonus),
+        `+${offre.quantiteBonus}`,
+      );
+      const itemRoutes = this.creerItemRecompenseSvg(
+        this.obtenirSvgRecompense('ROUTE'),
+        `+${offre.routesBonus}`,
+      );
 
-      bouton.appendChild(titre);
-      bouton.appendChild(desc);
+      ligne.appendChild(itemBonus);
+      ligne.appendChild(itemRoutes);
+      bouton.appendChild(ligne);
 
       bouton.addEventListener('click', () => {
         this.modaleLundi.classList.add('masque');
@@ -233,6 +253,47 @@ export class UiManager {
     }
 
     this.modaleLundi.classList.remove('masque');
+  }
+
+  private creerItemRecompenseSvg(
+    svgMarkup: string,
+    quantiteTexte: string,
+  ): HTMLElement {
+    const bloc = document.createElement('div');
+    bloc.className = 'item-recompense-lundi';
+
+    const boiteIcone = document.createElement('div');
+    boiteIcone.className = 'boite-icone-lundi';
+    boiteIcone.innerHTML = svgMarkup;
+
+    const quantite = document.createElement('span');
+    quantite.className = 'quantite-recompense-lundi';
+    quantite.textContent = quantiteTexte;
+
+    bloc.appendChild(boiteIcone);
+    bloc.appendChild(quantite);
+    return bloc;
+  }
+
+  private obtenirSvgRecompense(
+    type: TypeBonusHebdomadaire | 'ROUTE',
+  ): string {
+    if (type === 'ROUTE') {
+      return '<svg viewBox="0 0 32 32" class="icone-svg-lundi" aria-hidden="true"><rect x="3" y="9" width="26" height="14" rx="2.5" fill="#1e222b" /><rect x="4" y="10.5" width="24" height="11" rx="1.5" fill="#8d95a5" /><rect x="4" y="12" width="24" height="8" rx="1" fill="#2b2e36" /></svg>';
+    }
+    if (type === 'PONT') {
+      return '<svg viewBox="0 0 28 24" class="icone-svg-lundi" aria-hidden="true"><rect x="2" y="13" width="24" height="8" rx="3" fill="#9fa8da" /><path d="M 2 15 Q 14 5 26 15 L 26 20 Q 14 11 2 20 Z" fill="#8d95a5" stroke="#1e222b" stroke-width="1.6" stroke-linejoin="round" /><path d="M 2 12 Q 14 4 26 12" fill="none" stroke="#2b2e36" stroke-width="4" stroke-linecap="round" /></svg>';
+    }
+    if (type === 'TUNNEL') {
+      return '<svg viewBox="0 0 28 24" class="icone-svg-lundi" aria-hidden="true"><path d="M 4 21 L 4 11 A 10 10 0 0 1 24 11 L 24 21 Z" fill="#c5cbd8" stroke="#1e222b" stroke-width="1.8" stroke-linejoin="round" /><path d="M 8.5 21 L 8.5 13 A 5.5 5.5 0 0 1 19.5 13 L 19.5 21 Z" fill="#1e222b" /><path d="M 10.5 21 L 12 14 L 16 14 L 17.5 21 Z" fill="#2b2e36" /></svg>';
+    }
+    if (type === 'FEU_CIRCULATION') {
+      return '<svg viewBox="0 0 32 32" class="icone-svg-lundi" aria-hidden="true"><rect x="10" y="3" width="12" height="26" rx="4" fill="#2b2e36" stroke="#1e222b" stroke-width="2" /><circle cx="16" cy="9.2" r="2.7" fill="#ff3b5c" /><circle cx="16" cy="16" r="2.7" fill="#ff6b00" /><circle cx="16" cy="22.8" r="2.7" fill="#39ff14" /></svg>';
+    }
+    if (type === 'ROND_POINT') {
+      return '<svg viewBox="0 0 32 32" class="icone-svg-lundi" aria-hidden="true"><line x1="16" y1="2" x2="16" y2="30" stroke="#1e222b" stroke-width="7.5" stroke-linecap="round" /><line x1="2" y1="16" x2="30" y2="16" stroke="#1e222b" stroke-width="7.5" stroke-linecap="round" /><circle cx="16" cy="16" r="10.5" fill="#1e222b" /><line x1="16" y1="3" x2="16" y2="29" stroke="#2b2e36" stroke-width="4.5" stroke-linecap="round" /><line x1="3" y1="16" x2="29" y2="16" stroke="#2b2e36" stroke-width="4.5" stroke-linecap="round" /><circle cx="16" cy="16" r="8.8" fill="#2b2e36" /><circle cx="16" cy="16" r="4.2" fill="#faf8f5" stroke="#1e222b" stroke-width="1.8" /></svg>';
+    }
+    return '<svg viewBox="0 0 32 32" class="icone-svg-lundi" aria-hidden="true"><rect x="8" y="6" width="4" height="20" rx="1" fill="#8d95a5" stroke="#1e222b" stroke-width="1.6" /><rect x="20" y="6" width="4" height="20" rx="1" fill="#8d95a5" stroke="#1e222b" stroke-width="1.6" /><rect x="2" y="10" width="28" height="12" rx="2.5" fill="#1e222b" /><rect x="3" y="11.5" width="26" height="9" rx="1.5" fill="#8d95a5" /><rect x="3" y="13" width="26" height="6" rx="1" fill="#2b2e36" /></svg>';
   }
 
   public afficherModaleGameOver(scoreFinal: number, meilleurScore: number): void {
@@ -332,6 +393,10 @@ export class UiManager {
 
     this.btnPauseJeu.addEventListener('click', () => {
       this.callbacks.surBasculePause();
+    });
+
+    this.btnVitesseX2.addEventListener('click', () => {
+      this.callbacks.surBasculeVitesseRapide();
     });
   }
 

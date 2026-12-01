@@ -422,12 +422,29 @@ export type OutilEdition =
 
 export const TOUCHE_MODE_EDITION = 'KeyE';
 export const TOUCHE_PAUSE = 'Space';
+export const TOUCHE_VITESSE_1X = 'Digit1';
+export const TOUCHE_VITESSE_1X_PAVE = 'Numpad1';
+export const TOUCHE_VITESSE_2X = 'Digit2';
+export const TOUCHE_VITESSE_2X_PAVE = 'Numpad2';
 export const MODE_EDITION_INITIAL = false;
 export const RAYON_DETECTION_CASE = 0.62;
+
+export const VITESSE_SIMULATION_PAUSE = 0;
+export const VITESSE_SIMULATION_NORMALE = 1;
+export const VITESSE_SIMULATION_RAPIDE = 2;
+
+export type VitesseSimulation =
+  | typeof VITESSE_SIMULATION_PAUSE
+  | typeof VITESSE_SIMULATION_NORMALE
+  | typeof VITESSE_SIMULATION_RAPIDE;
 
 export const CONFIG_CONTROLES = {
   toucheModeEdition: TOUCHE_MODE_EDITION,
   touchePause: TOUCHE_PAUSE,
+  toucheVitesseNormale: TOUCHE_VITESSE_1X,
+  toucheVitesseNormalePave: TOUCHE_VITESSE_1X_PAVE,
+  toucheVitesseRapide: TOUCHE_VITESSE_2X,
+  toucheVitesseRapidePave: TOUCHE_VITESSE_2X_PAVE,
   modeEditionInitial: MODE_EDITION_INITIAL,
   rayonDetectionCase: RAYON_DETECTION_CASE,
   toucheOutilRoute: 'Digit1',
@@ -465,9 +482,14 @@ export const HAUTEUR_USINE_CASES = 2;
 export const LARGEUR_DOUBLE_USINE_CASES = 4;
 export const HAUTEUR_DOUBLE_USINE_CASES = 2;
 export const PROBABILITE_DOUBLE_USINE = 0.15;
+export const DELAI_MIN_DOUBLE_USINE_JOURS = 10;
+export const PROBABILITE_ACTIVATION_DOUBLE_USINE = 0.35;
 export const INTERVALLE_SPAWN_INITIAL = 34.0;
 export const ZONE_VISIBLE_INITIALE = 9;
 export const RAYON_SPAWN_INITIAL = 3;
+export const RAYON_SPAWN_CONCENTRE = 5;
+export const SEUIL_SEMAINES_VILLE_CONCENTREE = 3;
+export const SEUIL_BATIMENTS_VILLE_CONCENTREE = 12;
 export const PAS_EXPANSION_RAYON_PAR_SEMAINE = 1.4;
 export const PAS_DEZOOM_PAR_BATIMENT = 0.65;
 export const SEUIL_DISTANCE_AUTOROUTE = 9;
@@ -479,10 +501,11 @@ export const SEUIL_SEMAINES_SANS_OBSTACLE = 2;
 export const MARGE_COURONNE_EXPANSION_CASES = 3;
 export const RAYON_RECHERCHE_DEPART_QUARTIER = 8;
 
-export const ROUTES_BONUS_LOT_PONT = 15;
-export const ROUTES_BONUS_LOT_TUNNEL = 15;
-export const ROUTES_BONUS_LOT_FEU = 20;
-export const ROUTES_BONUS_LOT_ROND_POINT = 15;
+export const STOCK_ROUTES_INITIAL = 20;
+export const ROUTES_BONUS_LOT_PONT = 10;
+export const ROUTES_BONUS_LOT_TUNNEL = 10;
+export const ROUTES_BONUS_LOT_FEU = 12;
+export const ROUTES_BONUS_LOT_ROND_POINT = 10;
 export const ROUTES_BONUS_LOT_AUTOROUTE = 10;
 
 export const QUANTITE_BONUS_PONT = 1;
@@ -498,11 +521,16 @@ export const CONFIG_PROGRESSION = {
   intervalleSpawnMinSec: 9.0,
   probabiliteNouvelleUsine: 0.28,
   probabiliteDoubleUsine: PROBABILITE_DOUBLE_USINE,
+  delaiMinDoubleUsineJours: DELAI_MIN_DOUBLE_USINE_JOURS,
+  probabiliteActivationDoubleUsine: PROBABILITE_ACTIVATION_DOUBLE_USINE,
   nbMaxUsines: 8,
   nbMaxMaisons: 28,
   zoneVisibleInitialeCases: ZONE_VISIBLE_INITIALE,
   zoneVisibleMaxCases: TAILLE_GRILLE,
   rayonSpawnInitialCases: RAYON_SPAWN_INITIAL,
+  rayonSpawnConcentreCases: RAYON_SPAWN_CONCENTRE,
+  seuilSemainesVilleConcentree: SEUIL_SEMAINES_VILLE_CONCENTREE,
+  seuilBatimentsVilleConcentree: SEUIL_BATIMENTS_VILLE_CONCENTREE,
   pasExpansionRayonCases: 0.45,
   pasExpansionRayonParSemaine: PAS_EXPANSION_RAYON_PAR_SEMAINE,
   pasDezoomParBatiment: PAS_DEZOOM_PAR_BATIMENT,
@@ -540,7 +568,7 @@ export const CONFIG_TEMPS_ET_RECOMPENSES = {
   offresHebdomadaires: [
     {
       id: 'lot_pont',
-      titre: '1 Pont + 15 Routes',
+      titre: '1 Pont + 10 Routes',
       description: 'Permet de franchir les rivières et bras de mer.',
       routesBonus: ROUTES_BONUS_LOT_PONT,
       typeBonus: 'PONT',
@@ -548,7 +576,7 @@ export const CONFIG_TEMPS_ET_RECOMPENSES = {
     },
     {
       id: 'lot_tunnel',
-      titre: '1 Tunnel + 15 Routes',
+      titre: '1 Tunnel + 10 Routes',
       description: 'Permet de traverser les massifs montagneux.',
       routesBonus: ROUTES_BONUS_LOT_TUNNEL,
       typeBonus: 'TUNNEL',
@@ -556,7 +584,7 @@ export const CONFIG_TEMPS_ET_RECOMPENSES = {
     },
     {
       id: 'lot_feu',
-      titre: '2 Feux + 20 Routes',
+      titre: '2 Feux + 12 Routes',
       description: 'Régule les carrefours à fort trafic.',
       routesBonus: ROUTES_BONUS_LOT_FEU,
       typeBonus: 'FEU_CIRCULATION',
@@ -564,7 +592,7 @@ export const CONFIG_TEMPS_ET_RECOMPENSES = {
     },
     {
       id: 'lot_rond_point',
-      titre: '1 Rond-point + 15 Routes',
+      titre: '1 Rond-point + 10 Routes',
       description: 'Fluidifie les croisements sans arrêt.',
       routesBonus: ROUTES_BONUS_LOT_ROND_POINT,
       typeBonus: 'ROND_POINT',
@@ -724,7 +752,7 @@ export const CONFIG_ROUTES = {
   margeRondPointPointillesPx: 22.5,
   seuilDegreCarrefour: 3,
   rayonCarrefourAsphaltePx: 10.25,
-  stockInitialRoutes: 30,
+  stockInitialRoutes: STOCK_ROUTES_INITIAL,
   decalageVoieDroitePx: 5.2,
   decalageOmbreRouteX: 2.5,
   decalageOmbreRouteY: 3.5,

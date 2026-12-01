@@ -16,6 +16,10 @@ import {
   OffreHebdomadaire,
   TAILLE_GRILLE,
   TypeBonusHebdomadaire,
+  VITESSE_SIMULATION_NORMALE,
+  VITESSE_SIMULATION_PAUSE,
+  VITESSE_SIMULATION_RAPIDE,
+  VitesseSimulation,
 } from '../config';
 import { Maison, Usine, Voiture } from '../models/Entity';
 import { CoordonneesGrille, Grille } from '../models/Grid';
@@ -43,6 +47,7 @@ interface ExtensionDoubleReservee {
   readonly origineExtY: number;
   readonly largeurExt: number;
   readonly hauteurExt: number;
+  readonly jourCreation: number;
 }
 
 /**
@@ -67,6 +72,10 @@ export class GameEngine {
   private numeroSemaine: number;
   private enCoursDePartie: boolean;
   private enPause: boolean;
+  private vitesseSimulation: VitesseSimulation;
+  private vitesseAvantPause:
+    | typeof VITESSE_SIMULATION_NORMALE
+    | typeof VITESSE_SIMULATION_RAPIDE;
   private choixHebdomadaireActif: boolean;
   private estGameOver: boolean;
   private offresCourantes: OffreHebdomadaire[];
@@ -101,6 +110,8 @@ export class GameEngine {
     this.numeroSemaine = 1;
     this.enCoursDePartie = false;
     this.enPause = false;
+    this.vitesseSimulation = VITESSE_SIMULATION_NORMALE;
+    this.vitesseAvantPause = VITESSE_SIMULATION_NORMALE;
     this.choixHebdomadaireActif = false;
     this.estGameOver = false;
     this.offresCourantes = [];
@@ -160,12 +171,38 @@ export class GameEngine {
     return this.enPause;
   }
 
-  public definirPause(actif: boolean): void {
+  public obtenirVitesseSimulation(): VitesseSimulation {
+    return this.vitesseSimulation;
+  }
+
+  public definirVitesseSimulation(vitesse: VitesseSimulation): void {
     if (!this.enCoursDePartie || this.estGameOver) {
       this.enPause = false;
+      this.vitesseSimulation = VITESSE_SIMULATION_NORMALE;
       return;
     }
-    this.enPause = actif;
+    if (this.choixHebdomadaireActif) {
+      return;
+    }
+    if (vitesse === VITESSE_SIMULATION_PAUSE) {
+      if (this.vitesseSimulation !== VITESSE_SIMULATION_PAUSE) {
+        this.vitesseAvantPause = this.vitesseSimulation;
+      }
+      this.enPause = true;
+      this.vitesseSimulation = VITESSE_SIMULATION_PAUSE;
+    } else {
+      this.enPause = false;
+      this.vitesseSimulation = vitesse;
+      this.vitesseAvantPause = vitesse;
+    }
+  }
+
+  public definirPause(actif: boolean): void {
+    if (actif) {
+      this.definirVitesseSimulation(VITESSE_SIMULATION_PAUSE);
+    } else {
+      this.definirVitesseSimulation(this.vitesseAvantPause);
+    }
   }
 
   public basculerPause(): void {
@@ -176,7 +213,26 @@ export class GameEngine {
     ) {
       return;
     }
-    this.enPause = !this.enPause;
+    if (this.enPause) {
+      this.definirVitesseSimulation(this.vitesseAvantPause);
+    } else {
+      this.definirVitesseSimulation(VITESSE_SIMULATION_PAUSE);
+    }
+  }
+
+  public basculerVitesseRapide(): void {
+    if (
+      !this.enCoursDePartie ||
+      this.choixHebdomadaireActif ||
+      this.estGameOver
+    ) {
+      return;
+    }
+    if (this.vitesseSimulation === VITESSE_SIMULATION_RAPIDE) {
+      this.definirVitesseSimulation(VITESSE_SIMULATION_NORMALE);
+    } else {
+      this.definirVitesseSimulation(VITESSE_SIMULATION_RAPIDE);
+    }
   }
 
   public estChoixHebdomadaireActif(): boolean {
@@ -190,6 +246,8 @@ export class GameEngine {
   public arreterPartie(): void {
     this.enCoursDePartie = false;
     this.enPause = false;
+    this.vitesseSimulation = VITESSE_SIMULATION_NORMALE;
+    this.vitesseAvantPause = VITESSE_SIMULATION_NORMALE;
     this.choixHebdomadaireActif = false;
   }
 
@@ -211,6 +269,8 @@ export class GameEngine {
     this.numeroSemaine = 1;
     this.enCoursDePartie = true;
     this.enPause = false;
+    this.vitesseSimulation = VITESSE_SIMULATION_NORMALE;
+    this.vitesseAvantPause = VITESSE_SIMULATION_NORMALE;
     this.choixHebdomadaireActif = false;
     this.estGameOver = false;
     this.offresCourantes = [];
@@ -255,13 +315,16 @@ export class GameEngine {
     if (
       !this.enCoursDePartie ||
       this.enPause ||
+      this.vitesseSimulation === VITESSE_SIMULATION_PAUSE ||
       this.choixHebdomadaireActif ||
       this.estGameOver
     ) {
       return;
     }
 
-    this.chronoJourSec += dtSecondes;
+    const dtEffectif = dtSecondes * this.vitesseSimulation;
+
+    this.chronoJourSec += dtEffectif;
     if (this.chronoJourSec >= CONFIG_TEMPS_ET_RECOMPENSES.dureeJourneeSec) {
       this.chronoJourSec -= CONFIG_TEMPS_ET_RECOMPENSES.dureeJourneeSec;
       this.joursTotauxEcoules += 1;
@@ -276,7 +339,7 @@ export class GameEngine {
       }
     }
 
-    this.chronoSpawnSec += dtSecondes;
+    this.chronoSpawnSec += dtEffectif;
     if (this.chronoSpawnSec >= this.intervalleSpawnActuelSec) {
       this.chronoSpawnSec = 0;
       let facteurAcceleration: number =
@@ -292,8 +355,9 @@ export class GameEngine {
       this.declencherApparitionProcedurale();
 
       if (this.peutDemarrerDezoomCamera()) {
+        const plafondRayon = this.obtenirPlafondRayonActuel();
         this.rayonExpansionActuel = Math.min(
-          CONFIG_PROGRESSION.rayonSpawnMaxCases,
+          plafondRayon,
           this.rayonExpansionActuel + CONFIG_PROGRESSION.pasExpansionRayonCases,
         );
         this.zoneVisibleActuelleCases = Math.min(
@@ -305,11 +369,11 @@ export class GameEngine {
       }
     }
 
-    this.grille.mettreAJourFeux(dtSecondes);
+    this.grille.mettreAJourFeux(dtEffectif);
 
     let totalLivrees = 0;
     for (const usine of this.usines) {
-      usine.mettreAJour(dtSecondes);
+      usine.mettreAJour(dtEffectif);
       totalLivrees += usine.obtenirTotalDemandesLivrees();
       if (
         usine.obtenirDemandesEnAttente() >=
@@ -325,13 +389,25 @@ export class GameEngine {
     this.assignerTrajetsDisponibles();
 
     for (const voiture of this.voitures) {
-      voiture.mettreAJour(dtSecondes, this.voitures, this.grille);
+      voiture.mettreAJour(dtEffectif, this.voitures, this.grille);
     }
   }
 
+  private obtenirPlafondRayonActuel(): number {
+    const nbBatiments = this.maisons.length + this.usines.length;
+    if (
+      this.numeroSemaine <= CONFIG_PROGRESSION.seuilSemainesVilleConcentree &&
+      nbBatiments < CONFIG_PROGRESSION.seuilBatimentsVilleConcentree
+    ) {
+      return CONFIG_PROGRESSION.rayonSpawnConcentreCases;
+    }
+    return CONFIG_PROGRESSION.rayonSpawnMaxCases;
+  }
+
   private elargirRayonHebdomadaire(): void {
+    const plafondRayon = this.obtenirPlafondRayonActuel();
     this.rayonExpansionActuel = Math.min(
-      CONFIG_PROGRESSION.rayonSpawnMaxCases,
+      plafondRayon,
       this.rayonExpansionActuel +
         CONFIG_PROGRESSION.pasExpansionRayonParSemaine,
     );
@@ -435,12 +511,9 @@ export class GameEngine {
       Math.random() < CONFIG_PROGRESSION.probabiliteNouvelleUsine;
 
     if (peutCreerUsine) {
-      while (this.extensionsDoublesEnAttente.length > 0) {
-        const extension = this.extensionsDoublesEnAttente.shift();
-        if (extension !== undefined && this.completerDoubleUsine(extension)) {
-          this.callbacks.surMiseAJourReseau();
-          return;
-        }
+      if (this.tenterActivationDoubleUsineDifferee()) {
+        this.callbacks.surMiseAJourReseau();
+        return;
       }
 
       const couleur = this.obtenirProchaineCouleurReseau();
@@ -459,6 +532,45 @@ export class GameEngine {
         this.callbacks.surMiseAJourReseau();
       }
     }
+  }
+
+  private tenterActivationDoubleUsineDifferee(): boolean {
+    for (let i = this.extensionsDoublesEnAttente.length - 1; i >= 0; i -= 1) {
+      const ext = this.extensionsDoublesEnAttente[i];
+      if (
+        !this.grille.zoneEstVide(
+          ext.origineExtX,
+          ext.origineExtY,
+          ext.largeurExt,
+          ext.hauteurExt,
+        )
+      ) {
+        this.extensionsDoublesEnAttente.splice(i, 1);
+      }
+    }
+
+    if (this.extensionsDoublesEnAttente.length === 0) {
+      return false;
+    }
+
+    if (Math.random() >= CONFIG_PROGRESSION.probabiliteActivationDoubleUsine) {
+      return false;
+    }
+
+    for (let i = 0; i < this.extensionsDoublesEnAttente.length; i += 1) {
+      const ext = this.extensionsDoublesEnAttente[i];
+      const ageEnJours = this.joursTotauxEcoules - ext.jourCreation;
+      if (ageEnJours < CONFIG_PROGRESSION.delaiMinDoubleUsineJours) {
+        continue;
+      }
+
+      this.extensionsDoublesEnAttente.splice(i, 1);
+      if (this.completerDoubleUsine(ext)) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   private completerDoubleUsine(extension: ExtensionDoubleReservee): boolean {
@@ -585,6 +697,7 @@ export class GameEngine {
         origineExtY,
         largeurExt,
         hauteurExt,
+        jourCreation: this.joursTotauxEcoules,
       });
     }
 

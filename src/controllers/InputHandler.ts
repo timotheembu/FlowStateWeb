@@ -21,6 +21,8 @@ export class InputHandler {
   private usines: readonly Usine[];
   private readonly surChangementReseau: () => void;
   private readonly surBasculePause?: () => void;
+  private readonly surVitesseNormale?: () => void;
+  private readonly surBasculeVitesseRapide?: () => void;
 
   private modeEdition: boolean;
   private actifEnPartie: boolean;
@@ -39,6 +41,8 @@ export class InputHandler {
     usines: readonly Usine[],
     surChangementReseau: () => void,
     surBasculePause?: () => void,
+    surVitesseNormale?: () => void,
+    surBasculeVitesseRapide?: () => void,
   ) {
     this.grille = grille;
     this.rendu = rendu;
@@ -46,6 +50,8 @@ export class InputHandler {
     this.usines = usines;
     this.surChangementReseau = surChangementReseau;
     this.surBasculePause = surBasculePause;
+    this.surVitesseNormale = surVitesseNormale;
+    this.surBasculeVitesseRapide = surBasculeVitesseRapide;
 
     this.modeEdition = CONFIG_CONTROLES.modeEditionInitial;
     this.actifEnPartie = false;
@@ -153,16 +159,30 @@ export class InputHandler {
         }
         return;
       }
+      if (
+        evenement.code === CONFIG_CONTROLES.toucheVitesseNormale ||
+        evenement.code === CONFIG_CONTROLES.toucheVitesseNormalePave
+      ) {
+        if (this.surVitesseNormale !== undefined) {
+          this.surVitesseNormale();
+        }
+        return;
+      }
+      if (
+        evenement.code === CONFIG_CONTROLES.toucheVitesseRapide ||
+        evenement.code === CONFIG_CONTROLES.toucheVitesseRapidePave
+      ) {
+        if (this.surBasculeVitesseRapide !== undefined) {
+          this.surBasculeVitesseRapide();
+        }
+        return;
+      }
       if (evenement.code === CONFIG_CONTROLES.toucheModeEdition) {
         this.basculerModeEdition();
         return;
       }
 
-      if (evenement.code === CONFIG_CONTROLES.toucheOutilRoute) {
-        this.definirOutilActif('ROUTE');
-      } else if (evenement.code === CONFIG_CONTROLES.toucheOutilFeu) {
-        this.definirOutilActif('FEU_CIRCULATION');
-      } else if (evenement.code === CONFIG_CONTROLES.toucheOutilRondPoint) {
+      if (evenement.code === CONFIG_CONTROLES.toucheOutilRondPoint) {
         this.definirOutilActif('ROND_POINT');
       } else if (evenement.code === CONFIG_CONTROLES.toucheOutilAutoroute) {
         this.definirOutilActif('AUTOROUTE');

@@ -276,6 +276,19 @@
               <path d="M6.2 4.2L15.8 10L6.2 15.8Z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
             </svg>
           </button>
+          <button
+            id="btn-vitesse-x2"
+            class="btn-vitesse-horloge"
+            type="button"
+            title="Vitesse accélérée x2 [2] / normale [1]"
+            aria-label="Basculer la vitesse x2"
+          >
+            <svg viewBox="0 0 22 16" class="icone-svg-vitesse" aria-hidden="true">
+              <path d="M2.5 3.2L9.5 8L2.5 12.8Z" fill="currentColor" />
+              <path d="M11.5 3.2L18.5 8L11.5 12.8Z" fill="currentColor" />
+            </svg>
+            <span class="libelle-vitesse-x2">x2</span>
+          </button>
           <span id="texte-jour" class="texte-jour">LUN</span>
           <div class="cadran-horloge">
             <div id="aiguille-horloge" class="aiguille-horloge"></div>
@@ -284,13 +297,13 @@
       </div>
 
       <nav class="dock-outils" aria-label="Outils de construction">
-        <button id="btn-outil-route" class="btn-dock actif" data-outil="ROUTE" type="button" title="Route [1]" aria-label="Outil Route">
+        <button id="btn-outil-route" class="btn-dock actif" data-outil="ROUTE" type="button" title="Route" aria-label="Outil Route">
           <svg viewBox="0 0 32 32" class="icone-svg-dock" aria-hidden="true">
             <rect x="3" y="9" width="26" height="14" rx="2.5" fill="#1e222b" />
             <rect x="4" y="10.5" width="24" height="11" rx="1.5" fill="#8d95a5" />
             <rect x="4" y="12" width="24" height="8" rx="1" fill="#2b2e36" />
           </svg>
-          <span id="stock-routes" class="badge-stock badge-stock-routes">30</span>
+          <span id="stock-routes" class="badge-stock badge-stock-routes">20</span>
         </button>
 
         <button id="btn-outil-feu" class="btn-dock" data-outil="FEU_CIRCULATION" type="button" title="Feu de circulation [2]" aria-label="Outil Feu de circulation">
