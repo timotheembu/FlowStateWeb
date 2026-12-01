@@ -38,8 +38,11 @@ export class InputHandler {
   private readonly surVitesseNormale?: () => void;
   private readonly surBasculeVitesseRapide?: () => void;
   private estPointSurDockOutils?: (clientX: number, clientY: number) => boolean;
+  private surBasculeInspectionBonus?: () => void;
+  private surChangementOutil?: (outil: OutilEdition) => void;
 
   private modeEdition: boolean;
+  private editionVerrouillee: boolean;
   private actifEnPartie: boolean;
   private outilActif: OutilEdition;
   private enTrainDeTracer: boolean;
@@ -76,6 +79,7 @@ export class InputHandler {
     this.surBasculeVitesseRapide = surBasculeVitesseRapide;
 
     this.modeEdition = CONFIG_CONTROLES.modeEditionInitial;
+    this.editionVerrouillee = false;
     this.actifEnPartie = false;
     this.outilActif = 'ROUTE';
     this.enTrainDeTracer = false;
@@ -102,6 +106,24 @@ export class InputHandler {
     this.estPointSurDockOutils = detecteur;
   }
 
+  public definirEditionVerrouillee(verrouille: boolean): void {
+    this.editionVerrouillee = verrouille;
+    if (verrouille) {
+      this.reinitialiserGestes();
+      this.rendu.effacerTousLesApercus();
+    }
+  }
+
+  public definirCallbackInspectionBonus(callback: () => void): void {
+    this.surBasculeInspectionBonus = callback;
+  }
+
+  public definirCallbackChangementOutil(
+    callback: (outil: OutilEdition) => void,
+  ): void {
+    this.surChangementOutil = callback;
+  }
+
   public definirContextePartie(
     grille: Grille,
     maisons: readonly Maison[],
@@ -111,16 +133,21 @@ export class InputHandler {
     this.maisons = maisons;
     this.usines = usines;
     this.modeEdition = CONFIG_CONTROLES.modeEditionInitial;
+    this.editionVerrouillee = false;
     this.actifEnPartie = true;
     this.outilActif = 'ROUTE';
     this.reinitialiserGestes();
     this.rendu.definirModeEdition(this.modeEdition);
+    if (this.surChangementOutil !== undefined) {
+      this.surChangementOutil(this.outilActif);
+    }
   }
 
   public definirActifEnPartie(actif: boolean): void {
     this.actifEnPartie = actif;
     if (!actif) {
       this.modeEdition = false;
+      this.editionVerrouillee = false;
       this.reinitialiserGestes();
       this.rendu.definirModeEdition(false);
     }
@@ -131,6 +158,9 @@ export class InputHandler {
   }
 
   public basculerModeEdition(): void {
+    if (this.editionVerrouillee) {
+      return;
+    }
     this.modeEdition = !this.modeEdition;
     this.reinitialiserGestes();
     this.rendu.definirModeEdition(this.modeEdition);
@@ -141,6 +171,9 @@ export class InputHandler {
   }
 
   public definirOutilActif(outil: OutilEdition): void {
+    if (this.editionVerrouillee) {
+      return;
+    }
     this.outilActif = outil;
     if (!this.modeEdition) {
       this.modeEdition = true;
@@ -158,13 +191,16 @@ export class InputHandler {
       this.enTrainDeTracerAutoroute = false;
       this.rendu.definirApercuAutoroute(null);
     }
+    if (this.surChangementOutil !== undefined) {
+      this.surChangementOutil(this.outilActif);
+    }
   }
 
   public demarrerGlisserDeposerRondPoint(
     clientX: number,
     clientY: number,
   ): void {
-    if (!this.actifEnPartie) {
+    if (!this.actifEnPartie || this.editionVerrouillee) {
       return;
     }
     this.definirOutilActif('ROND_POINT');
@@ -178,7 +214,7 @@ export class InputHandler {
   }
 
   public demarrerGlisserDeposerFeu(clientX: number, clientY: number): void {
-    if (!this.actifEnPartie) {
+    if (!this.actifEnPartie || this.editionVerrouillee) {
       return;
     }
     this.definirOutilActif('FEU_CIRCULATION');
@@ -195,7 +231,7 @@ export class InputHandler {
     clientX: number,
     clientY: number,
   ): void {
-    if (!this.actifEnPartie) {
+    if (!this.actifEnPartie || this.editionVerrouillee) {
       return;
     }
     this.definirOutilActif('AUTOROUTE');
@@ -387,6 +423,18 @@ export class InputHandler {
       if (!this.actifEnPartie) {
         return;
       }
+      if (this.editionVerrouillee) {
+        if (
+          evenement.code === CONFIG_CONTROLES.toucheInspectionBonusTab ||
+          evenement.code === CONFIG_CONTROLES.toucheInspectionBonusV
+        ) {
+          evenement.preventDefault();
+          if (this.surBasculeInspectionBonus !== undefined) {
+            this.surBasculeInspectionBonus();
+          }
+        }
+        return;
+      }
       if (evenement.code === CONFIG_CONTROLES.touchePause) {
         evenement.preventDefault();
         if (this.surBasculePause !== undefined) {
@@ -431,7 +479,7 @@ export class InputHandler {
     });
 
     canvas.addEventListener('pointerdown', (evenement: PointerEvent) => {
-      if (!this.modeEdition) {
+      if (!this.modeEdition || this.editionVerrouillee) {
         return;
       }
 
@@ -521,7 +569,7 @@ export class InputHandler {
     });
 
     window.addEventListener('pointermove', (evenement: PointerEvent) => {
-      if (!this.modeEdition) {
+      if (!this.modeEdition || this.editionVerrouillee) {
         return;
       }
 
@@ -641,6 +689,9 @@ export class InputHandler {
     });
 
     window.addEventListener('pointerup', (evenement: PointerEvent) => {
+      if (this.editionVerrouillee) {
+        return;
+      }
       const surCanvas = evenement.target === canvas;
       const surDock = this.estSurDock(evenement.clientX, evenement.clientY);
 
@@ -699,12 +750,16 @@ export class InputHandler {
           this.annulerGlissementVersRoute();
           return;
         }
-        if (this.grille.placerRondPoint(cibleRp.x, cibleRp.y)) {
+        const poseRondPointReussie = this.grille.placerRondPoint(
+          cibleRp.x,
+          cibleRp.y,
+        );
+        if (poseRondPointReussie) {
           this.surChangementReseau();
         }
         this.rendu.definirApercuRondPoint(null);
         this.reinitialiserGestes();
-        if (this.grille.obtenirStockRondsPoints() <= 0) {
+        if (poseRondPointReussie || this.grille.obtenirStockRondsPoints() <= 0) {
           this.definirOutilActif('ROUTE');
         }
         return;
@@ -741,12 +796,16 @@ export class InputHandler {
           this.annulerGlissementVersRoute();
           return;
         }
-        if (this.grille.placerFeuCirculation(cibleFeu.x, cibleFeu.y)) {
+        const poseFeuReussie = this.grille.placerFeuCirculation(
+          cibleFeu.x,
+          cibleFeu.y,
+        );
+        if (poseFeuReussie) {
           this.surChangementReseau();
         }
         this.rendu.definirApercuFeu(null);
         this.reinitialiserGestes();
-        if (this.grille.obtenirStockFeux() <= 0) {
+        if (poseFeuReussie || this.grille.obtenirStockFeux() <= 0) {
           this.definirOutilActif('ROUTE');
         }
         return;
@@ -829,13 +888,20 @@ export class InputHandler {
           });
           return;
         }
-        if (this.grille.placerAutoroute(this.departAutoroute, arrivee)) {
+        const poseAutorouteReussie = this.grille.placerAutoroute(
+          this.departAutoroute,
+          arrivee,
+        );
+        if (poseAutorouteReussie) {
           this.surChangementReseau();
         }
         this.departAutoroute = null;
         this.rendu.definirApercuAutoroute(null);
         this.reinitialiserGestes();
-        if (this.grille.obtenirStockAutoroutes() <= 0) {
+        if (
+          poseAutorouteReussie ||
+          this.grille.obtenirStockAutoroutes() <= 0
+        ) {
           this.definirOutilActif('ROUTE');
         }
         return;
@@ -1043,11 +1109,18 @@ export class InputHandler {
       return;
     }
 
+    const etaitEnOuvrageProvisoire = this.grille.aOuvrageProvisoireEnCours();
     if (
       this.grille.connecterCases(dernier.x, dernier.y, cellule.x, cellule.y)
     ) {
       this.historiqueTrace.push(cellule);
       this.surChangementReseau();
+      if (
+        etaitEnOuvrageProvisoire &&
+        !this.grille.aOuvrageProvisoireEnCours()
+      ) {
+        this.definirOutilActif('ROUTE');
+      }
     }
   }
 

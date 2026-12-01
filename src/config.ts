@@ -426,6 +426,8 @@ export const TOUCHE_VITESSE_1X = 'Digit1';
 export const TOUCHE_VITESSE_1X_PAVE = 'Numpad1';
 export const TOUCHE_VITESSE_2X = 'Digit2';
 export const TOUCHE_VITESSE_2X_PAVE = 'Numpad2';
+export const TOUCHE_INSPECTION_BONUS_TAB = 'Tab';
+export const TOUCHE_INSPECTION_BONUS_V = 'KeyV';
 export const MODE_EDITION_INITIAL = false;
 export const RAYON_DETECTION_CASE = 0.62;
 export const RAYON_DETECTION_EXTREMITE_AUTOROUTE_PX = 20;
@@ -451,6 +453,8 @@ export const CONFIG_CONTROLES = {
   toucheVitesseNormalePave: TOUCHE_VITESSE_1X_PAVE,
   toucheVitesseRapide: TOUCHE_VITESSE_2X,
   toucheVitesseRapidePave: TOUCHE_VITESSE_2X_PAVE,
+  toucheInspectionBonusTab: TOUCHE_INSPECTION_BONUS_TAB,
+  toucheInspectionBonusV: TOUCHE_INSPECTION_BONUS_V,
   modeEditionInitial: MODE_EDITION_INITIAL,
   rayonDetectionCase: RAYON_DETECTION_CASE,
   rayonDetectionExtremiteAutoroutePx: RAYON_DETECTION_EXTREMITE_AUTOROUTE_PX,

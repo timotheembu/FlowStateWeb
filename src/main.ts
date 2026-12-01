@@ -167,12 +167,23 @@ async function demarrer(): Promise<void> {
         entrees.demarrerGlisserDeposerAutoroute(clientX, clientY);
       }
     },
+    surChangementVerrouillageEdition: (verrouille: boolean) => {
+      if (entrees !== null) {
+        entrees.definirEditionVerrouillee(verrouille);
+      }
+    },
   });
 
   if (entrees !== null && ui !== null) {
     const uiRef = ui;
     entrees.definirDetecteurDockOutils((clientX: number, clientY: number) => {
       return uiRef.estPointSurDockOutils(clientX, clientY);
+    });
+    entrees.definirCallbackInspectionBonus(() => {
+      uiRef.basculerInspectionCarteLundi();
+    });
+    entrees.definirCallbackChangementOutil((outil: OutilEdition) => {
+      uiRef.mettreAJourSelectionOutilDock(outil);
     });
   }
 

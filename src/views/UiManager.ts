@@ -40,6 +40,7 @@ export interface CallbacksUiManager {
     clientX: number,
     clientY: number,
   ) => void;
+  readonly surChangementVerrouillageEdition?: (verrouille: boolean) => void;
 }
 
 function nombreVersHexCss(couleur: number): string {
@@ -58,6 +59,8 @@ export class UiManager {
   private readonly callbacks: CallbacksUiManager;
   private indexCarteActive: number;
   private estSurPageAccueil: boolean;
+  private modaleLundiOuverte: boolean;
+  private inspectionCarteLundi: boolean;
   private readonly themesChoisisParCarte: Map<IdentifiantCarte, IdentifiantTheme>;
 
   private readonly ecranAccueil: HTMLElement;
@@ -81,6 +84,8 @@ export class UiManager {
   private readonly dockOutils: HTMLElement | null;
   private readonly modaleLundi: HTMLElement;
   private readonly conteneurOffresLundi: HTMLElement;
+  private readonly btnObserverCarteLundi: HTMLElement;
+  private readonly btnReafficherOffresLundi: HTMLElement;
   private readonly modaleGameOver: HTMLElement;
   private readonly scoreFinalGameOver: HTMLElement;
   private readonly meilleurScoreGameOver: HTMLElement;
@@ -90,6 +95,8 @@ export class UiManager {
     this.callbacks = callbacks;
     this.indexCarteActive = 0;
     this.estSurPageAccueil = true;
+    this.modaleLundiOuverte = false;
+    this.inspectionCarteLundi = false;
     this.themesChoisisParCarte = new Map<IdentifiantCarte, IdentifiantTheme>();
 
     for (const id of ORDRE_CARTES_CARROUSEL) {
@@ -128,6 +135,10 @@ export class UiManager {
     this.dockOutils = conteneurDock;
     this.modaleLundi = this.obtenirElement('modale-lundi');
     this.conteneurOffresLundi = this.obtenirElement('conteneur-offres-lundi');
+    this.btnObserverCarteLundi = this.obtenirElement('btn-observer-carte-lundi');
+    this.btnReafficherOffresLundi = this.obtenirElement(
+      'btn-reafficher-offres-lundi',
+    );
     this.modaleGameOver = this.obtenirElement('modale-gameover');
     this.scoreFinalGameOver = this.obtenirElement('score-final-gameover');
     this.meilleurScoreGameOver = this.obtenirElement('meilleur-score-gameover');
@@ -143,7 +154,7 @@ export class UiManager {
     this.ecranAccueil.classList.remove('masque');
     this.ecranMenu.classList.add('masque');
     this.hudJeu.classList.add('masque');
-    this.modaleLundi.classList.add('masque');
+    this.reinitialiserEtatModaleLundi();
     this.modaleGameOver.classList.add('masque');
   }
 
@@ -152,7 +163,7 @@ export class UiManager {
     this.ecranAccueil.classList.add('masque');
     this.ecranMenu.classList.remove('masque');
     this.hudJeu.classList.add('masque');
-    this.modaleLundi.classList.add('masque');
+    this.reinitialiserEtatModaleLundi();
     this.modaleGameOver.classList.add('masque');
     this.rendreCarrousel();
   }
@@ -162,8 +173,55 @@ export class UiManager {
     this.ecranAccueil.classList.add('masque');
     this.ecranMenu.classList.add('masque');
     this.hudJeu.classList.remove('masque');
-    this.modaleLundi.classList.add('masque');
+    this.reinitialiserEtatModaleLundi();
     this.modaleGameOver.classList.add('masque');
+  }
+
+  private reinitialiserEtatModaleLundi(): void {
+    this.modaleLundiOuverte = false;
+    this.inspectionCarteLundi = false;
+    this.modaleLundi.classList.add('masque');
+    this.modaleLundi.classList.remove('mode-inspection-carte');
+    this.btnReafficherOffresLundi.classList.add('masque');
+    if (this.dockOutils !== null) {
+      this.dockOutils.classList.remove('dock-masque-inspection');
+    }
+    if (this.callbacks.surChangementVerrouillageEdition !== undefined) {
+      this.callbacks.surChangementVerrouillageEdition(false);
+    }
+  }
+
+  public basculerInspectionCarteLundi(): void {
+    if (!this.modaleLundiOuverte) {
+      return;
+    }
+    this.inspectionCarteLundi = !this.inspectionCarteLundi;
+    if (this.inspectionCarteLundi) {
+      this.modaleLundi.classList.add('mode-inspection-carte');
+      this.btnReafficherOffresLundi.classList.remove('masque');
+      if (this.dockOutils !== null) {
+        this.dockOutils.classList.add('dock-masque-inspection');
+      }
+    } else {
+      this.modaleLundi.classList.remove('mode-inspection-carte');
+      this.btnReafficherOffresLundi.classList.add('masque');
+      if (this.dockOutils !== null) {
+        this.dockOutils.classList.remove('dock-masque-inspection');
+      }
+    }
+  }
+
+  public mettreAJourSelectionOutilDock(outilActif: OutilEdition): void {
+    const boutonsOutils = this.hudJeu.querySelectorAll<HTMLElement>(
+      '.btn-dock[data-outil]',
+    );
+    for (const bouton of boutonsOutils) {
+      if (bouton.dataset.outil === outilActif) {
+        bouton.classList.add('actif');
+      } else {
+        bouton.classList.remove('actif');
+      }
+    }
   }
 
   public estPointSurDockOutils(clientX: number, clientY: number): boolean {
@@ -231,16 +289,7 @@ export class UiManager {
     this.stockPonts.textContent = String(grille.obtenirStockPonts());
     this.stockTunnels.textContent = String(grille.obtenirStockTunnels());
 
-    const boutonsOutils = this.hudJeu.querySelectorAll<HTMLElement>(
-      '.btn-dock[data-outil]',
-    );
-    for (const bouton of boutonsOutils) {
-      if (bouton.dataset.outil === outilActif) {
-        bouton.classList.add('actif');
-      } else {
-        bouton.classList.remove('actif');
-      }
-    }
+    this.mettreAJourSelectionOutilDock(outilActif);
 
     if (modeEdition) {
       this.btnModeEdition.classList.add('edition-active');
@@ -277,14 +326,24 @@ export class UiManager {
       bouton.appendChild(ligne);
 
       bouton.addEventListener('click', () => {
-        this.modaleLundi.classList.add('masque');
+        this.reinitialiserEtatModaleLundi();
         this.callbacks.surChoixOffreLundi(i);
       });
 
       this.conteneurOffresLundi.appendChild(bouton);
     }
 
+    this.modaleLundiOuverte = true;
+    this.inspectionCarteLundi = false;
+    this.modaleLundi.classList.remove('mode-inspection-carte');
+    this.btnReafficherOffresLundi.classList.add('masque');
+    if (this.dockOutils !== null) {
+      this.dockOutils.classList.remove('dock-masque-inspection');
+    }
     this.modaleLundi.classList.remove('masque');
+    if (this.callbacks.surChangementVerrouillageEdition !== undefined) {
+      this.callbacks.surChangementVerrouillageEdition(true);
+    }
   }
 
   private creerItemRecompenseSvg(
@@ -389,6 +448,14 @@ export class UiManager {
     btnGameOverMenu.addEventListener('click', () => {
       this.modaleGameOver.classList.add('masque');
       this.callbacks.surRetourMenu();
+    });
+
+    this.btnObserverCarteLundi.addEventListener('click', () => {
+      this.basculerInspectionCarteLundi();
+    });
+
+    this.btnReafficherOffresLundi.addEventListener('click', () => {
+      this.basculerInspectionCarteLundi();
     });
 
     const boutonsOutils = this.hudJeu.querySelectorAll<HTMLElement>(
