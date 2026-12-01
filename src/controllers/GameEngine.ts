@@ -27,14 +27,18 @@ import { CoordonneesGrille, Grille } from '../models/Grid';
 import { trouverChemin } from '../models/Pathfinding';
 import { ScoreManager } from '../models/ScoreManager';
 
+export interface DetailsGameOver {
+  readonly usineSatureeDefaite: Usine;
+  readonly joursTenus: number;
+  readonly trajetsEffectues: number;
+  readonly meilleurScore: number;
+  readonly nouveauRecord: boolean;
+}
+
 export interface CallbacksGameEngine {
   readonly surMiseAJourReseau: () => void;
   readonly surChoixHebdomadaire: (offres: readonly OffreHebdomadaire[]) => void;
-  readonly surGameOver: (
-    scoreFinal: number,
-    meilleurScore: number,
-    nouveauRecord: boolean,
-  ) => void;
+  readonly surGameOver: (details: DetailsGameOver) => void;
   readonly surChangementFacteurZoomExpansion: (
     facteurZoom: number,
     centreQuartier?: CoordonneesGrille,
@@ -88,6 +92,9 @@ export class GameEngine {
     | typeof VITESSE_SIMULATION_RAPIDE;
   private choixHebdomadaireActif: boolean;
   private estGameOver: boolean;
+  private usineSatureeDefaite: Usine | null;
+  private joursTenusDefaite: number;
+  private trajetsEffectuesDefaite: number;
   private offresCourantes: OffreHebdomadaire[];
   private centreQuartier: CoordonneesGrille;
   private rayonExpansionActuel: number;
@@ -129,6 +136,9 @@ export class GameEngine {
     this.vitesseAvantPause = VITESSE_SIMULATION_NORMALE;
     this.choixHebdomadaireActif = false;
     this.estGameOver = false;
+    this.usineSatureeDefaite = null;
+    this.joursTenusDefaite = 0;
+    this.trajetsEffectuesDefaite = 0;
     this.offresCourantes = [];
     const milieu = Math.floor(TAILLE_GRILLE / CONFIG_RENDU.diviseurDemiCase);
     this.centreQuartier = { x: milieu, y: milieu };
@@ -276,12 +286,25 @@ export class GameEngine {
     return this.estGameOver;
   }
 
+  public obtenirUsineSatureeDefaite(): Usine | null {
+    return this.usineSatureeDefaite;
+  }
+
+  public obtenirJoursTenusDefaite(): number {
+    return this.joursTenusDefaite;
+  }
+
+  public obtenirTrajetsEffectuesDefaite(): number {
+    return this.trajetsEffectuesDefaite;
+  }
+
   public arreterPartie(): void {
     this.enCoursDePartie = false;
     this.enPause = false;
     this.vitesseSimulation = VITESSE_SIMULATION_NORMALE;
     this.vitesseAvantPause = VITESSE_SIMULATION_NORMALE;
     this.choixHebdomadaireActif = false;
+    this.usineSatureeDefaite = null;
   }
 
   public demarrerNouvellePartie(
@@ -309,6 +332,9 @@ export class GameEngine {
     this.vitesseAvantPause = VITESSE_SIMULATION_NORMALE;
     this.choixHebdomadaireActif = false;
     this.estGameOver = false;
+    this.usineSatureeDefaite = null;
+    this.joursTenusDefaite = 0;
+    this.trajetsEffectuesDefaite = 0;
     this.offresCourantes = [];
     this.rayonExpansionActuel = CONFIG_PROGRESSION.rayonSpawnInitialCases;
     this.zoneVisibleActuelleCases =
@@ -449,19 +475,23 @@ export class GameEngine {
     this.grille.mettreAJourFeux(dtEffectif, capteursFeux);
 
     let totalLivrees = 0;
+    let usineSaturee: Usine | null = null;
     for (const usine of this.usines) {
       usine.mettreAJour(dtEffectif);
       totalLivrees += usine.obtenirTotalDemandesLivrees();
       if (
+        usineSaturee === null &&
         usine.obtenirDemandesEnAttente() >=
-        CONFIG_PROGRESSION.seuilCritiqueDemandesUsine
+          CONFIG_PROGRESSION.seuilCritiqueDemandesUsine
       ) {
-        this.scoreActuel = totalLivrees;
-        this.declencherGameOver();
-        return;
+        usineSaturee = usine;
       }
     }
     this.scoreActuel = totalLivrees;
+    if (usineSaturee !== null) {
+      this.declencherGameOver(usineSaturee);
+      return;
+    }
 
     this.assignerTrajetsDisponibles();
 
@@ -1227,14 +1257,23 @@ export class GameEngine {
     this.callbacks.surChoixHebdomadaire(this.offresCourantes);
   }
 
-  private declencherGameOver(): void {
+  private declencherGameOver(usineSaturee: Usine): void {
     this.estGameOver = true;
+    this.usineSatureeDefaite = usineSaturee;
+    this.joursTenusDefaite = this.joursTotauxEcoules + 1;
+    this.trajetsEffectuesDefaite = this.scoreActuel;
     const nouveauRecord = this.scoreManager.enregistrerScore(
       this.carteId,
       this.scoreActuel,
     );
     const meilleurScore = this.scoreManager.obtenirMeilleurScore(this.carteId);
-    this.callbacks.surGameOver(this.scoreActuel, meilleurScore, nouveauRecord);
+    this.callbacks.surGameOver({
+      usineSatureeDefaite: usineSaturee,
+      joursTenus: this.joursTenusDefaite,
+      trajetsEffectues: this.trajetsEffectuesDefaite,
+      meilleurScore,
+      nouveauRecord,
+    });
   }
 
   private trouverVoitureEtCheminPourUsine(

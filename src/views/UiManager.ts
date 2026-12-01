@@ -92,6 +92,8 @@ export class UiManager {
   private readonly btnObserverCarteLundi: HTMLElement;
   private readonly btnReafficherOffresLundi: HTMLElement;
   private readonly modaleGameOver: HTMLElement;
+  private readonly resumeTexteGameOver: HTMLElement;
+  private readonly joursTenusGameOver: HTMLElement;
   private readonly scoreFinalGameOver: HTMLElement;
   private readonly meilleurScoreGameOver: HTMLElement;
 
@@ -163,6 +165,8 @@ export class UiManager {
       'btn-reafficher-offres-lundi',
     );
     this.modaleGameOver = this.obtenirElement('modale-gameover');
+    this.resumeTexteGameOver = this.obtenirElement('resume-texte-gameover');
+    this.joursTenusGameOver = this.obtenirElement('jours-tenus-gameover');
     this.scoreFinalGameOver = this.obtenirElement('score-final-gameover');
     this.meilleurScoreGameOver = this.obtenirElement('meilleur-score-gameover');
 
@@ -440,8 +444,22 @@ export class UiManager {
     return '<svg viewBox="0 0 32 32" class="icone-svg-lundi" aria-hidden="true"><rect x="8" y="6" width="4" height="20" rx="1" fill="#8d95a5" stroke="#1e222b" stroke-width="1.6" /><rect x="20" y="6" width="4" height="20" rx="1" fill="#8d95a5" stroke="#1e222b" stroke-width="1.6" /><rect x="2" y="10" width="28" height="12" rx="2.5" fill="#1e222b" /><rect x="3" y="11.5" width="26" height="9" rx="1.5" fill="#8d95a5" /><rect x="3" y="13" width="26" height="6" rx="1" fill="#2b2e36" /></svg>';
   }
 
-  public afficherModaleGameOver(scoreFinal: number, meilleurScore: number): void {
-    this.scoreFinalGameOver.textContent = String(scoreFinal);
+  public afficherModaleGameOver(
+    joursTenus: number,
+    trajetsEffectues: number,
+    meilleurScore: number,
+  ): void {
+    let libelleJours = 'jours';
+    if (joursTenus <= 1) {
+      libelleJours = 'jour';
+    }
+    let libelleTrajets = 'trajets';
+    if (trajetsEffectues <= 1) {
+      libelleTrajets = 'trajet';
+    }
+    this.resumeTexteGameOver.textContent = `Votre réseau a tenu ${joursTenus} ${libelleJours} et assuré ${trajetsEffectues} ${libelleTrajets}.`;
+    this.joursTenusGameOver.textContent = String(joursTenus);
+    this.scoreFinalGameOver.textContent = String(trajetsEffectues);
     this.meilleurScoreGameOver.textContent = String(meilleurScore);
     this.modaleGameOver.classList.remove('masque');
   }

@@ -13,6 +13,7 @@ import {
   CONFIG_INFRASTRUCTURES,
   CONFIG_PROGRESSION,
   CONFIG_RENDU,
+  CONFIG_RENDU_INFRASTRUCTURES,
   CONFIG_ROUTES,
   DefinitionCarte,
   HAUTEUR_USINE_CASES,
@@ -21,6 +22,7 @@ import {
   ParametresBassin,
   ParametresMassif,
   ParametresRiviereSinus,
+  TAILLE_CASE_PX,
   TAILLE_GRILLE,
   TypeBonusHebdomadaire,
   TypeCase,
@@ -65,6 +67,72 @@ export interface Autoroute {
   readonly numero: number;
   readonly depart: CoordonneesGrille;
   readonly arrivee: CoordonneesGrille;
+}
+
+export interface PointControleBezierAutoroute {
+  readonly x: number;
+  readonly y: number;
+  readonly distanceCases: number;
+}
+
+export interface EtatPointBezierAutoroute {
+  readonly x: number;
+  readonly y: number;
+  readonly dirX: number;
+  readonly dirY: number;
+}
+
+export function calculerPointControleBezierAutoroute(
+  depart: CoordonneesGrille,
+  arrivee: CoordonneesGrille,
+): PointControleBezierAutoroute {
+  const distanceCases = Math.hypot(arrivee.x - depart.x, arrivee.y - depart.y);
+  const hauteurArcheMaxCases =
+    CONFIG_RENDU_INFRASTRUCTURES.hauteurArcheAutoroutePx / TAILLE_CASE_PX;
+  const hauteurArcheCases = Math.min(
+    hauteurArcheMaxCases,
+    distanceCases * CONFIG_RENDU_INFRASTRUCTURES.facteurHauteurArcheDistance,
+  );
+  const x =
+    (depart.x + arrivee.x) *
+    CONFIG_RENDU_INFRASTRUCTURES.facteurPointMilieuBezier;
+  const y =
+    (depart.y + arrivee.y) *
+      CONFIG_RENDU_INFRASTRUCTURES.facteurPointMilieuBezier -
+    hauteurArcheCases;
+  return { x, y, distanceCases };
+}
+
+export function evaluerBezierQuadratiqueAutoroute(
+  depart: CoordonneesGrille,
+  controle: { readonly x: number; readonly y: number },
+  arrivee: CoordonneesGrille,
+  t: number,
+): EtatPointBezierAutoroute {
+  const unMoinsT = 1 - t;
+  const mult = CONFIG_RENDU.diviseurDemiCase;
+  const x =
+    unMoinsT * unMoinsT * depart.x +
+    mult * unMoinsT * t * controle.x +
+    t * t * arrivee.x;
+  const y =
+    unMoinsT * unMoinsT * depart.y +
+    mult * unMoinsT * t * controle.y +
+    t * t * arrivee.y;
+  const dx =
+    mult * unMoinsT * (controle.x - depart.x) +
+    mult * t * (arrivee.x - controle.x);
+  const dy =
+    mult * unMoinsT * (controle.y - depart.y) +
+    mult * t * (arrivee.y - controle.y);
+  const norme = Math.hypot(dx, dy);
+  let dirX = 1;
+  let dirY = 0;
+  if (norme > CONFIG_ENTITES.seuilDistanceNulle) {
+    dirX = dx / norme;
+    dirY = dy / norme;
+  }
+  return { x, y, dirX, dirY };
 }
 
 export type TypeOuvrage = 'PONT' | 'TUNNEL';

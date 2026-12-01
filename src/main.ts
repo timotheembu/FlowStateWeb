@@ -7,7 +7,7 @@ import {
   THEMES_VISUELS,
   VITESSE_SIMULATION_NORMALE,
 } from './config';
-import { GameEngine } from './controllers/GameEngine';
+import { DetailsGameOver, GameEngine } from './controllers/GameEngine';
 import { InputHandler } from './controllers/InputHandler';
 import { ScoreManager } from './models/ScoreManager';
 import { PixiRenderer } from './views/PixiRenderer';
@@ -42,9 +42,26 @@ async function demarrer(): Promise<void> {
           ui.afficherModaleLundi(offres);
         }
       },
-      surGameOver: (scoreFinal: number, meilleurScore: number) => {
-        if (ui !== null) {
-          ui.afficherModaleGameOver(scoreFinal, meilleurScore);
+      surGameOver: (details: DetailsGameOver) => {
+        if (entrees !== null) {
+          entrees.definirActifEnPartie(false);
+        }
+        if (rendu !== null) {
+          rendu.demarrerAnimationDefaite(details.usineSatureeDefaite, () => {
+            if (ui !== null) {
+              ui.afficherModaleGameOver(
+                details.joursTenus,
+                details.trajetsEffectues,
+                details.meilleurScore,
+              );
+            }
+          });
+        } else if (ui !== null) {
+          ui.afficherModaleGameOver(
+            details.joursTenus,
+            details.trajetsEffectues,
+            details.meilleurScore,
+          );
         }
       },
       surChangementFacteurZoomExpansion: (
@@ -100,6 +117,7 @@ async function demarrer(): Promise<void> {
     moteur.demarrerNouvellePartie(carteId, themeId);
 
     if (rendu !== null) {
+      rendu.annulerAnimationDefaite();
       rendu.changerCarteEtTheme(moteur.obtenirGrille(), themeId);
       rendu.rafraichirReseau(moteur.obtenirMaisons(), moteur.obtenirUsines());
     }
@@ -123,6 +141,9 @@ async function demarrer(): Promise<void> {
     },
     surRetourMenu: () => {
       moteur.arreterPartie();
+      if (rendu !== null) {
+        rendu.annulerAnimationDefaite();
+      }
       if (entrees !== null) {
         entrees.definirActifEnPartie(false);
       }

@@ -2,6 +2,7 @@ import {
   CONFIG_ENTITES,
   CONFIG_INFRASTRUCTURES,
   CONFIG_PARKING_USINE,
+  CONFIG_RENDU,
   CouleurReseau,
   HAUTEUR_USINE_CASES,
   LARGEUR_DOUBLE_USINE_CASES,
@@ -9,7 +10,14 @@ import {
   NOMBRE_PLACES_PARKING_DOUBLE_USINE,
   NOMBRE_PLACES_PARKING_USINE,
 } from '../config';
-import { AxeFeu, CapteurVehiculeFeu, CoordonneesGrille, Grille } from './Grid';
+import {
+  AxeFeu,
+  CapteurVehiculeFeu,
+  CoordonneesGrille,
+  Grille,
+  calculerPointControleBezierAutoroute,
+  evaluerBezierQuadratiqueAutoroute,
+} from './Grid';
 import { trouverChemin } from './Pathfinding';
 
 export type EtatVoiture =
@@ -27,6 +35,14 @@ interface PointItineraireVoiture {
   readonly y: number;
   readonly caseGrille: CoordonneesGrille;
   readonly estSurAnneauRondPoint: boolean;
+}
+
+interface SegmentAutorouteActif {
+  readonly indexEtapeCible: number;
+  readonly depart: CoordonneesGrille;
+  readonly controle: { readonly x: number; readonly y: number };
+  readonly arrivee: CoordonneesGrille;
+  readonly longueurApprocheeCases: number;
 }
 
 /**
@@ -232,6 +248,8 @@ export class Voiture {
   public dirX: number;
   public dirY: number;
   public surAutoroute: boolean;
+  private progressionAutoroute: number;
+  private segmentAutorouteActif: SegmentAutorouteActif | null;
   private etat: EtatVoiture;
   private itineraireBrut: CoordonneesGrille[];
   private itineraire: PointItineraireVoiture[];
@@ -253,6 +271,8 @@ export class Voiture {
     this.dirX = 1;
     this.dirY = 0;
     this.surAutoroute = false;
+    this.progressionAutoroute = 0;
+    this.segmentAutorouteActif = null;
     this.etat = 'A_LA_MAISON';
     this.itineraireBrut = [];
     this.itineraire = [];
@@ -322,7 +342,7 @@ export class Voiture {
     }
     this.x = this.maisonOrigine.x;
     this.y = this.maisonOrigine.y;
-    this.surAutoroute = false;
+    this.reinitialiserSegmentAutoroute();
     if (this.indexEtape < this.itineraire.length) {
       const premiereCible = this.itineraire[this.indexEtape];
       const dx = premiereCible.x - this.x;
@@ -404,18 +424,24 @@ export class Voiture {
     return points;
   }
 
+  private reinitialiserSegmentAutoroute(): void {
+    this.surAutoroute = false;
+    this.progressionAutoroute = 0;
+    this.segmentAutorouteActif = null;
+  }
+
   public mettreAJour(
     dtSecondes: number,
     toutesLesVoitures: readonly Voiture[],
     grille: Grille,
   ): void {
     if (this.etat === 'A_LA_MAISON') {
-      this.surAutoroute = false;
+      this.reinitialiserSegmentAutoroute();
       return;
     }
 
     if (this.etat === 'REPOS_MAISON') {
-      this.surAutoroute = false;
+      this.reinitialiserSegmentAutoroute();
       this.chronoReposMaison += dtSecondes;
       if (this.chronoReposMaison >= CONFIG_ENTITES.dureeReposMaisonSec) {
         this.chronoReposMaison = 0;
@@ -425,19 +451,19 @@ export class Voiture {
     }
 
     if (this.etat === 'ATTENTE_PARKING') {
-      this.surAutoroute = false;
+      this.reinitialiserSegmentAutoroute();
       this.tenterEntreeParking();
       return;
     }
 
     if (this.etat === 'MANOEUVRE_ENTREE_PARKING') {
-      this.surAutoroute = false;
+      this.reinitialiserSegmentAutoroute();
       this.mettreAJourManoeuvreEntree(dtSecondes);
       return;
     }
 
     if (this.etat === 'A_L_USINE') {
-      this.surAutoroute = false;
+      this.reinitialiserSegmentAutoroute();
       this.chronoArretUsine += dtSecondes;
       if (this.chronoArretUsine >= CONFIG_ENTITES.dureeArretUsineSec) {
         if (this.usineCible !== null) {
@@ -451,7 +477,7 @@ export class Voiture {
     }
 
     if (this.etat === 'MANOEUVRE_SORTIE_PARKING') {
-      this.surAutoroute = false;
+      this.reinitialiserSegmentAutoroute();
       this.mettreAJourManoeuvreSortie(dtSecondes, grille);
       return;
     }
@@ -485,6 +511,81 @@ export class Voiture {
     }
 
     const cible = this.itineraire[this.indexEtape];
+    const segmentDejaEnCours =
+      this.segmentAutorouteActif !== null &&
+      this.segmentAutorouteActif.indexEtapeCible === this.indexEtape;
+    const estSurAutoroute =
+      segmentDejaEnCours || this.estSegmentAutoroute(grille, cible.caseGrille);
+
+    if (estSurAutoroute && this.indexEtape > 0) {
+      this.surAutoroute = true;
+      if (
+        this.segmentAutorouteActif === null ||
+        this.segmentAutorouteActif.indexEtapeCible !== this.indexEtape
+      ) {
+        const departCase = this.itineraire[this.indexEtape - 1].caseGrille;
+        const arriveeCase = cible.caseGrille;
+        const ctrl = calculerPointControleBezierAutoroute(
+          departCase,
+          arriveeCase,
+        );
+        const d1 = Math.hypot(ctrl.x - departCase.x, ctrl.y - departCase.y);
+        const d2 = Math.hypot(arriveeCase.x - ctrl.x, arriveeCase.y - ctrl.y);
+        const longueurApprocheeCases = Math.max(
+          CONFIG_ENTITES.seuilDistanceNulle,
+          (ctrl.distanceCases + d1 + d2) / CONFIG_RENDU.diviseurDemiCase,
+        );
+        this.segmentAutorouteActif = {
+          indexEtapeCible: this.indexEtape,
+          depart: departCase,
+          controle: { x: ctrl.x, y: ctrl.y },
+          arrivee: arriveeCase,
+          longueurApprocheeCases,
+        };
+        this.progressionAutoroute = 0;
+      }
+
+      const vitesseAutoroute =
+        CONFIG_ENTITES.vitesseVoitureCasesParSec *
+        CONFIG_INFRASTRUCTURES.multiplicateurVitesseAutoroute;
+      this.progressionAutoroute +=
+        (vitesseAutoroute * dtSecondes) /
+        this.segmentAutorouteActif.longueurApprocheeCases;
+
+      if (this.progressionAutoroute >= 1) {
+        this.x = cible.x;
+        this.y = cible.y;
+        this.reinitialiserSegmentAutoroute();
+        this.indexEtape += 1;
+
+        if (this.etat === 'ALLER_USINE' && this.estArriveeASortieUsine()) {
+          this.tenterEntreeParking();
+          return;
+        }
+
+        if (this.indexEtape >= this.itineraire.length) {
+          this.finaliserTrajetRoute();
+          return;
+        }
+
+        this.verifierEtRecalculerSiLienRompu(cible.caseGrille, grille);
+        return;
+      }
+
+      const pointCourbe = evaluerBezierQuadratiqueAutoroute(
+        this.segmentAutorouteActif.depart,
+        this.segmentAutorouteActif.controle,
+        this.segmentAutorouteActif.arrivee,
+        this.progressionAutoroute,
+      );
+      this.x = pointCourbe.x;
+      this.y = pointCourbe.y;
+      this.dirX = pointCourbe.dirX;
+      this.dirY = pointCourbe.dirY;
+      return;
+    }
+
+    this.reinitialiserSegmentAutoroute();
     const vx = cible.x - this.x;
     const vy = cible.y - this.y;
     const distance = Math.hypot(vx, vy);
@@ -517,22 +618,15 @@ export class Voiture {
       return;
     }
 
-    const estSurAutoroute = this.estSegmentAutoroute(grille, cible.caseGrille);
-    this.surAutoroute = estSurAutoroute;
     let facteurTrafic = 1;
     if (
-      !estSurAutoroute &&
       !cible.estSurAnneauRondPoint &&
       !grille.estRondPoint(cible.caseGrille.x, cible.caseGrille.y)
     ) {
       facteurTrafic = this.calculerFacteurTrafic(toutesLesVoitures);
     }
 
-    let vitesse = CONFIG_ENTITES.vitesseVoitureCasesParSec;
-    if (estSurAutoroute) {
-      vitesse *= CONFIG_INFRASTRUCTURES.multiplicateurVitesseAutoroute;
-    }
-
+    const vitesse = CONFIG_ENTITES.vitesseVoitureCasesParSec;
     const deplacement = vitesse * facteurTrafic * dtSecondes;
 
     if (deplacement >= distance) {
@@ -671,7 +765,7 @@ export class Voiture {
   }
 
   private tenterEntreeParking(): void {
-    this.surAutoroute = false;
+    this.reinitialiserSegmentAutoroute();
     if (this.usineCible === null) {
       return;
     }
@@ -894,7 +988,7 @@ export class Voiture {
   }
 
   private finaliserTrajetRoute(): void {
-    this.surAutoroute = false;
+    this.reinitialiserSegmentAutoroute();
     if (this.etat === 'ALLER_USINE') {
       this.tenterEntreeParking();
     } else if (this.etat === 'RETOUR_MAISON') {

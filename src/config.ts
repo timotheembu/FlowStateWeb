@@ -495,6 +495,9 @@ export interface OffreHebdomadaire {
 
 export const DUREE_REPOS_MAISON = 2.0;
 export const SEUIL_DEFAITE_USINE = 10;
+export const SEUIL_ALERTE_SATURATION_USINE = 7;
+export const DUREE_ANIMATION_DEFAITE = 1.4;
+export const ZOOM_CIBLE_ANIMATION_DEFAITE = 2.6;
 export const LARGEUR_USINE_CASES = 3;
 export const HAUTEUR_USINE_CASES = 2;
 export const LARGEUR_DOUBLE_USINE_CASES = 4;
@@ -581,6 +584,7 @@ export const CONFIG_PROGRESSION = {
   facteurZoomFinExpansion: 1.0,
   vitesseInterpolationZoomCamera: 2.5,
   seuilCritiqueDemandesUsine: SEUIL_DEFAITE_USINE,
+  seuilAlerteSaturationUsine: SEUIL_ALERTE_SATURATION_USINE,
   distanceMinEntreUsinesCases: 4,
   distanceMinMaisonUsineCases: 2,
   nbMaxTentativesPlacement: 140,
@@ -950,6 +954,47 @@ export const CONFIG_RENDU_ENTITES = {
   largeurLunetteArrierePx: 2.2,
   hauteurLunetteArrierePx: 5.4,
   rayonPareBrisePx: 1.4,
+} as const;
+
+export const CONFIG_ALERTE_USINE = {
+  seuilAlerteDemandes: SEUIL_ALERTE_SATURATION_USINE,
+  seuilCritiqueDemandes: 8,
+  couleurAlerteOrange: 0xff6b00,
+  couleurAlerteCritique: 0xff1493,
+  couleurPointExclamation: 0xffffff,
+  rayonBadgeAlertePx: 11.5,
+  decalageYBadgeAuDessusUsinePx: 16,
+  vitessePulsationBaseRadSec: 5.5,
+  pasAccelerationPulsationParDemande: 2.2,
+  amplitudePulsationBadge: 0.14,
+  rayonHaloMinPx: 14,
+  rayonHaloMaxPx: 28,
+  pasRayonHaloParDemandePx: 4,
+  alphaHaloBase: 0.24,
+  pasAlphaHaloParDemande: 0.11,
+  epaisseurHaloPx: 2.8,
+  demiLargeurBarreExclamationPx: 1.5,
+  hauteurBarreExclamationPx: 8,
+  decalageYBarreExclamationPx: -5.2,
+  rayonPointExclamationPx: 1.6,
+  decalageYPointExclamationPx: 4.6,
+  facteurDemiOndeSinus: 0.5,
+} as const;
+
+export const CONFIG_ANIMATION_DEFAITE = {
+  dureeSec: DUREE_ANIMATION_DEFAITE,
+  zoomCible: ZOOM_CIBLE_ANIMATION_DEFAITE,
+  couleurAnneau: 0xff1493,
+  rayonAnneauMinCases: 1.75,
+  rayonAnneauMaxCases: 2.25,
+  epaisseurAnneauPx: 4.5,
+  alphaAnneauBase: 0.85,
+  vitessePulsationAnneauRadSec: 6.0,
+  seuilMoitieCourbeEase: 0.5,
+  facteurCubiqueEase: 4,
+  diviseurCubiqueEase: 2,
+  facteurFinCubiqueEase: 2,
+  puissanceCubiqueEase: 3,
 } as const;
 
 export const CONFIG_DEMO_ETAPE_2 = {

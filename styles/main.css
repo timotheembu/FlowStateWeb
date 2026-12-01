@@ -828,6 +828,10 @@ body {
   gap: 14px;
 }
 
+.resume-scores-gameover {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .carte-stat {
   background: #f4efe6;
   padding: 14px;

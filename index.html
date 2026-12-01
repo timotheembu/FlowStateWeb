@@ -438,10 +438,14 @@
     <section id="modale-gameover" class="overlay-modale masque" aria-label="Fin de partie">
       <div class="boite-modale">
         <h2 class="titre-modale">Trafic Saturé</h2>
-        <p class="texte-modale">Une usine n'a pas pu être desservie à temps.</p>
-        <div class="resume-scores">
+        <p id="resume-texte-gameover" class="texte-modale">Une usine n'a pas pu être desservie à temps.</p>
+        <div class="resume-scores resume-scores-gameover">
           <div class="carte-stat">
-            <span class="etiquette-stat">Trajets livrés</span>
+            <span class="etiquette-stat">Jours tenus</span>
+            <strong id="jours-tenus-gameover" class="valeur-stat">0</strong>
+          </div>
+          <div class="carte-stat">
+            <span class="etiquette-stat">Trajets effectués</span>
             <strong id="score-final-gameover" class="valeur-stat">0</strong>
           </div>
           <div class="carte-stat">

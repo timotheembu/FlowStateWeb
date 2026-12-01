@@ -2,6 +2,8 @@ import { Application, Container, Graphics, Text } from 'pixi.js';
 import {
   CASE_EAU,
   CASE_MONTAGNE,
+  CONFIG_ALERTE_USINE,
+  CONFIG_ANIMATION_DEFAITE,
   CONFIG_CAMERA,
   CONFIG_CONTROLES,
   CONFIG_INFRASTRUCTURES,
@@ -19,7 +21,11 @@ import {
   TypeCase,
 } from '../config';
 import { Maison, Usine, Voiture } from '../models/Entity';
-import { CoordonneesGrille, Grille } from '../models/Grid';
+import {
+  CoordonneesGrille,
+  Grille,
+  calculerPointControleBezierAutoroute,
+} from '../models/Grid';
 
 export interface ApercuRondPoint {
   readonly x: number;
@@ -70,6 +76,18 @@ interface VecteurDirection {
   readonly dy: number;
 }
 
+interface EtatAnimationDefaite {
+  readonly departCentreMondeX: number;
+  readonly departCentreMondeY: number;
+  readonly departZoom: number;
+  readonly cibleMondeX: number;
+  readonly cibleMondeY: number;
+  readonly cibleZoom: number;
+  readonly surTerminee: () => void;
+  tempsEcouleSec: number;
+  terminee: boolean;
+}
+
 const DIRECTIONS_RACCORD: readonly VecteurDirection[] = [
   { dx: 1, dy: 0 },
   { dx: 0, dy: 1 },
@@ -97,6 +115,7 @@ export class PixiRenderer {
   private readonly calqueVoituresAutoroutes: Container;
   private readonly calqueBadgesAutoroutes: Container;
   private readonly calqueOndesApparition: Graphics;
+  private readonly calqueAlertesUsines: Graphics;
   private readonly calqueHachuresEdition: Graphics;
   private readonly calqueApercuEdition: Graphics;
   private readonly graphiquesVoitures: Map<string, Graphics>;
@@ -116,6 +135,8 @@ export class PixiRenderer {
   private enCoursDeDeplacement: boolean;
   private dernierPointeurX: number;
   private dernierPointeurY: number;
+  private tempsAnimationSec: number;
+  private animationDefaite: EtatAnimationDefaite | null;
 
   constructor(grille: Grille, themeId: keyof typeof THEMES_VISUELS) {
     this.application = new Application();
@@ -133,6 +154,7 @@ export class PixiRenderer {
     this.calqueVoituresAutoroutes = new Container();
     this.calqueBadgesAutoroutes = new Container();
     this.calqueOndesApparition = new Graphics();
+    this.calqueAlertesUsines = new Graphics();
     this.calqueHachuresEdition = new Graphics();
     this.calqueApercuEdition = new Graphics();
     this.graphiquesVoitures = new Map<string, Graphics>();
@@ -152,6 +174,8 @@ export class PixiRenderer {
     this.enCoursDeDeplacement = false;
     this.dernierPointeurX = 0;
     this.dernierPointeurY = 0;
+    this.tempsAnimationSec = 0;
+    this.animationDefaite = null;
   }
 
   public async initialiser(conteneurHtml: HTMLElement): Promise<void> {
@@ -229,13 +253,55 @@ export class PixiRenderer {
     this.grille = nouvelleGrille;
     this.theme = THEMES_VISUELS[nouveauThemeId];
     this.application.renderer.background.color = this.theme.fondTerrain;
+    this.annulerAnimationDefaite();
     this.graphiquesVoitures.clear();
     this.calqueVoitures.removeChildren();
     this.calqueVoituresAutoroutes.removeChildren();
     this.calqueOndesApparition.clear();
+    this.calqueAlertesUsines.clear();
     this.dessinerScene();
     this.centrerCamera();
     this.dessinerVignettage();
+  }
+
+  public demarrerAnimationDefaite(
+    usine: Usine,
+    surTerminee: () => void,
+  ): void {
+    const centreUsine = this.obtenirCentreVisuelUsinePx(usine);
+    const largeurEcran = this.application.screen.width;
+    const hauteurEcran = this.application.screen.height;
+    const centreEcranX = largeurEcran / CONFIG_RENDU.diviseurDemiCase;
+    const centreEcranY = hauteurEcran / CONFIG_RENDU.diviseurDemiCase;
+
+    const departCentreMondeX =
+      (centreEcranX - this.conteneurMonde.position.x) / this.zoomActuel +
+      this.conteneurMonde.pivot.x;
+    const departCentreMondeY =
+      (centreEcranY - this.conteneurMonde.position.y) / this.zoomActuel +
+      this.conteneurMonde.pivot.y;
+    const cibleZoom = Math.min(
+      CONFIG_CAMERA.zoomMax,
+      Math.max(this.zoomActuel, CONFIG_ANIMATION_DEFAITE.zoomCible),
+    );
+
+    this.enCoursDeDeplacement = false;
+    this.animationDefaite = {
+      departCentreMondeX,
+      departCentreMondeY,
+      departZoom: this.zoomActuel,
+      cibleMondeX: centreUsine.x,
+      cibleMondeY: centreUsine.y,
+      cibleZoom,
+      surTerminee,
+      tempsEcouleSec: 0,
+      terminee: false,
+    };
+  }
+
+  public annulerAnimationDefaite(): void {
+    this.animationDefaite = null;
+    this.calqueAlertesUsines.clear();
   }
 
   public definirFacteurZoomExpansion(
@@ -358,7 +424,10 @@ export class PixiRenderer {
 
   public ajouterBoucle(rappel: (dtSecondes: number) => void): void {
     this.application.ticker.add((ticker) => {
-      rappel(ticker.deltaMS / CONFIG_RENDU.msParSeconde);
+      const dtSecondes = ticker.deltaMS / CONFIG_RENDU.msParSeconde;
+      this.tempsAnimationSec += dtSecondes;
+      this.mettreAJourAnimationDefaite(dtSecondes);
+      rappel(dtSecondes);
     });
   }
 
@@ -385,6 +454,7 @@ export class PixiRenderer {
     this.dessinerFeux();
     this.mettreAJourVoitures(voitures);
     this.dessinerOndesApparition(ondesApparition ?? []);
+    this.dessinerAlertesSaturationUsines(usines);
   }
 
   private dessinerScene(): void {
@@ -429,6 +499,7 @@ export class PixiRenderer {
     this.conteneurMonde.addChild(this.calqueVoituresAutoroutes);
     this.conteneurMonde.addChild(this.calqueBadgesAutoroutes);
     this.conteneurMonde.addChild(this.calqueOndesApparition);
+    this.conteneurMonde.addChild(this.calqueAlertesUsines);
 
     this.calqueHachuresEdition.visible = this.modeEdition;
     this.conteneurMonde.addChild(this.calqueHachuresEdition);
@@ -906,16 +977,10 @@ export class PixiRenderer {
     const bx = arrivee.x * TAILLE_CASE_PX + demiCase;
     const by = arrivee.y * TAILLE_CASE_PX + demiCase;
 
-    const distance = Math.hypot(bx - ax, by - ay);
-    const hauteurArche = Math.min(
-      CONFIG_RENDU_INFRASTRUCTURES.hauteurArcheAutoroutePx,
-      distance * CONFIG_RENDU_INFRASTRUCTURES.facteurHauteurArcheDistance,
-    );
-    const cx =
-      (ax + bx) * CONFIG_RENDU_INFRASTRUCTURES.facteurPointMilieuBezier;
-    const cy =
-      (ay + by) * CONFIG_RENDU_INFRASTRUCTURES.facteurPointMilieuBezier -
-      hauteurArche;
+    const controleGrille = calculerPointControleBezierAutoroute(depart, arrivee);
+    const distance = controleGrille.distanceCases * TAILLE_CASE_PX;
+    const cx = controleGrille.x * TAILLE_CASE_PX + demiCase;
+    const cy = controleGrille.y * TAILLE_CASE_PX + demiCase;
 
     const milieuX =
       CONFIG_RENDU_INFRASTRUCTURES.facteurSommetArcheBezier * ax +
@@ -1761,7 +1826,7 @@ export class PixiRenderer {
       let decalageX = 0;
       let decalageY = 0;
 
-      if (voiture.estSurVoieRoutiere()) {
+      if (voiture.estSurVoieRoutiere() && !voiture.surAutoroute) {
         const droiteX = -voiture.dirY;
         const droiteY = voiture.dirX;
         decalageX = droiteX * CONFIG_ROUTES.decalageVoieDroitePx;
@@ -1891,6 +1956,210 @@ export class PixiRenderer {
           alpha,
         });
       }
+    }
+  }
+
+  private obtenirCentreVisuelUsinePx(usine: Usine): {
+    x: number;
+    y: number;
+    topY: number;
+  } {
+    const marge = CONFIG_RENDU_ENTITES.margeExterieureUsinePx;
+    const origine = usine.obtenirOrigineComplexe();
+    const x0 = origine.x * TAILLE_CASE_PX + marge;
+    const y0 = origine.y * TAILLE_CASE_PX + marge;
+    const largeurTotale =
+      usine.largeurCases * TAILLE_CASE_PX -
+      marge * CONFIG_RENDU_ENTITES.diviseurMoitie;
+    const hauteurTotale =
+      usine.hauteurCases * TAILLE_CASE_PX -
+      marge * CONFIG_RENDU_ENTITES.diviseurMoitie;
+
+    let centreX: number;
+    if (usine.usinePartenaire === null) {
+      centreX = x0 + largeurTotale / CONFIG_RENDU_ENTITES.diviseurMoitie;
+    } else {
+      const ecart = CONFIG_RENDU_ENTITES.ecartToitsDoubleUsinePx;
+      const largeurDemiToit =
+        (largeurTotale - ecart) / CONFIG_RENDU_ENTITES.diviseurMoitie;
+      if (!usine.estSecondaireDouble) {
+        centreX = x0 + largeurDemiToit / CONFIG_RENDU_ENTITES.diviseurMoitie;
+      } else {
+        centreX =
+          x0 +
+          largeurDemiToit +
+          ecart +
+          largeurDemiToit / CONFIG_RENDU_ENTITES.diviseurMoitie;
+      }
+    }
+
+    return {
+      x: centreX,
+      y: y0 + hauteurTotale / CONFIG_RENDU_ENTITES.diviseurMoitie,
+      topY: y0,
+    };
+  }
+
+  private dessinerAlertesSaturationUsines(usines: readonly Usine[]): void {
+    this.calqueAlertesUsines.clear();
+
+    for (const usine of usines) {
+      const nbDemandes = usine.obtenirDemandesEnAttente();
+      if (nbDemandes < CONFIG_ALERTE_USINE.seuilAlerteDemandes) {
+        continue;
+      }
+
+      const niveau = nbDemandes - CONFIG_ALERTE_USINE.seuilAlerteDemandes;
+      const vitesse =
+        CONFIG_ALERTE_USINE.vitessePulsationBaseRadSec +
+        niveau * CONFIG_ALERTE_USINE.pasAccelerationPulsationParDemande;
+      const pulse =
+        CONFIG_ALERTE_USINE.facteurDemiOndeSinus +
+        CONFIG_ALERTE_USINE.facteurDemiOndeSinus *
+          Math.sin(this.tempsAnimationSec * vitesse);
+
+      let couleurAlerte: number = CONFIG_ALERTE_USINE.couleurAlerteOrange;
+      if (nbDemandes >= CONFIG_ALERTE_USINE.seuilCritiqueDemandes) {
+        couleurAlerte = CONFIG_ALERTE_USINE.couleurAlerteCritique;
+      }
+
+      const centre = this.obtenirCentreVisuelUsinePx(usine);
+      const badgeX = centre.x;
+      const badgeY =
+        centre.topY - CONFIG_ALERTE_USINE.decalageYBadgeAuDessusUsinePx;
+
+      const rayonHalo = Math.min(
+        CONFIG_ALERTE_USINE.rayonHaloMaxPx,
+        CONFIG_ALERTE_USINE.rayonHaloMinPx +
+          niveau * CONFIG_ALERTE_USINE.pasRayonHaloParDemandePx +
+          pulse * CONFIG_ALERTE_USINE.pasRayonHaloParDemandePx,
+      );
+      const alphaHalo = Math.min(
+        1,
+        CONFIG_ALERTE_USINE.alphaHaloBase +
+          niveau * CONFIG_ALERTE_USINE.pasAlphaHaloParDemande,
+      );
+
+      this.calqueAlertesUsines
+        .circle(badgeX, badgeY, rayonHalo)
+        .fill({ color: couleurAlerte, alpha: alphaHalo * pulse })
+        .stroke({
+          color: couleurAlerte,
+          width: CONFIG_ALERTE_USINE.epaisseurHaloPx,
+          alpha: alphaHalo,
+        });
+
+      const rayonBadge =
+        CONFIG_ALERTE_USINE.rayonBadgeAlertePx *
+        (1 + CONFIG_ALERTE_USINE.amplitudePulsationBadge * pulse);
+
+      this.calqueAlertesUsines
+        .circle(badgeX, badgeY, rayonBadge)
+        .fill({ color: couleurAlerte })
+        .stroke({
+          color: CONFIG_RENDU_ENTITES.couleurContourVectoriel,
+          width: CONFIG_RENDU_ENTITES.epaisseurContourVectorielPx,
+        });
+
+      this.calqueAlertesUsines
+        .roundRect(
+          badgeX - CONFIG_ALERTE_USINE.demiLargeurBarreExclamationPx,
+          badgeY + CONFIG_ALERTE_USINE.decalageYBarreExclamationPx,
+          CONFIG_ALERTE_USINE.demiLargeurBarreExclamationPx *
+            CONFIG_RENDU_ENTITES.diviseurMoitie,
+          CONFIG_ALERTE_USINE.hauteurBarreExclamationPx,
+          CONFIG_ALERTE_USINE.demiLargeurBarreExclamationPx,
+        )
+        .fill({ color: CONFIG_ALERTE_USINE.couleurPointExclamation });
+
+      this.calqueAlertesUsines
+        .circle(
+          badgeX,
+          badgeY + CONFIG_ALERTE_USINE.decalageYPointExclamationPx,
+          CONFIG_ALERTE_USINE.rayonPointExclamationPx,
+        )
+        .fill({ color: CONFIG_ALERTE_USINE.couleurPointExclamation });
+    }
+
+    if (this.animationDefaite !== null) {
+      const pulse =
+        CONFIG_ALERTE_USINE.facteurDemiOndeSinus +
+        CONFIG_ALERTE_USINE.facteurDemiOndeSinus *
+          Math.sin(
+            this.tempsAnimationSec *
+              CONFIG_ANIMATION_DEFAITE.vitessePulsationAnneauRadSec,
+          );
+      const rayonCases =
+        CONFIG_ANIMATION_DEFAITE.rayonAnneauMinCases +
+        (CONFIG_ANIMATION_DEFAITE.rayonAnneauMaxCases -
+          CONFIG_ANIMATION_DEFAITE.rayonAnneauMinCases) *
+          pulse;
+      this.calqueAlertesUsines
+        .circle(
+          this.animationDefaite.cibleMondeX,
+          this.animationDefaite.cibleMondeY,
+          rayonCases * TAILLE_CASE_PX,
+        )
+        .stroke({
+          color: CONFIG_ANIMATION_DEFAITE.couleurAnneau,
+          width: CONFIG_ANIMATION_DEFAITE.epaisseurAnneauPx,
+          alpha: CONFIG_ANIMATION_DEFAITE.alphaAnneauBase,
+        });
+    }
+  }
+
+  private mettreAJourAnimationDefaite(dtSecondes: number): void {
+    if (this.animationDefaite === null) {
+      return;
+    }
+
+    this.animationDefaite.tempsEcouleSec += dtSecondes;
+    const t = Math.min(
+      1,
+      this.animationDefaite.tempsEcouleSec / CONFIG_ANIMATION_DEFAITE.dureeSec,
+    );
+
+    let progression: number;
+    if (t < CONFIG_ANIMATION_DEFAITE.seuilMoitieCourbeEase) {
+      progression = CONFIG_ANIMATION_DEFAITE.facteurCubiqueEase * t * t * t;
+    } else {
+      const inv =
+        -CONFIG_ANIMATION_DEFAITE.facteurFinCubiqueEase * t +
+        CONFIG_ANIMATION_DEFAITE.facteurFinCubiqueEase;
+      progression =
+        1 -
+        Math.pow(inv, CONFIG_ANIMATION_DEFAITE.puissanceCubiqueEase) /
+          CONFIG_ANIMATION_DEFAITE.diviseurCubiqueEase;
+    }
+
+    const centreX =
+      this.animationDefaite.departCentreMondeX +
+      (this.animationDefaite.cibleMondeX -
+        this.animationDefaite.departCentreMondeX) *
+        progression;
+    const centreY =
+      this.animationDefaite.departCentreMondeY +
+      (this.animationDefaite.cibleMondeY -
+        this.animationDefaite.departCentreMondeY) *
+        progression;
+    this.zoomActuel =
+      this.animationDefaite.departZoom +
+      (this.animationDefaite.cibleZoom - this.animationDefaite.departZoom) *
+        progression;
+
+    const largeurEcran = this.application.screen.width;
+    const hauteurEcran = this.application.screen.height;
+    this.conteneurMonde.pivot.set(centreX, centreY);
+    this.conteneurMonde.scale.set(this.zoomActuel);
+    this.conteneurMonde.position.set(
+      largeurEcran / CONFIG_RENDU.diviseurDemiCase,
+      hauteurEcran / CONFIG_RENDU.diviseurDemiCase,
+    );
+    this.bornerPositionCamera();
+
+    if (t >= 1 && !this.animationDefaite.terminee) {
+      this.animationDefaite.terminee = true;
+      this.animationDefaite.surTerminee();
     }
   }
 
@@ -2295,6 +2564,9 @@ export class PixiRenderer {
       'wheel',
       (evenement: WheelEvent) => {
         evenement.preventDefault();
+        if (this.animationDefaite !== null) {
+          return;
+        }
         const delta = -evenement.deltaY * CONFIG_CAMERA.sensibiliteZoomMolette;
         const nouveauZoom = this.bornerZoom(this.zoomActuel * (1 + delta));
 
@@ -2321,6 +2593,9 @@ export class PixiRenderer {
     );
 
     canvas.addEventListener('pointerdown', (evenement: PointerEvent) => {
+      if (this.animationDefaite !== null) {
+        return;
+      }
       const autoriseGauche =
         !this.modeEdition &&
         evenement.button === CONFIG_CAMERA.boutonDeplacementPrincipal;
@@ -2335,7 +2610,7 @@ export class PixiRenderer {
     });
 
     window.addEventListener('pointermove', (evenement: PointerEvent) => {
-      if (!this.enCoursDeDeplacement) {
+      if (!this.enCoursDeDeplacement || this.animationDefaite !== null) {
         return;
       }
       const dx = evenement.clientX - this.dernierPointeurX;
