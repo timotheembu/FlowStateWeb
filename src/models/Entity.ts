@@ -9,7 +9,7 @@ import {
   NOMBRE_PLACES_PARKING_DOUBLE_USINE,
   NOMBRE_PLACES_PARKING_USINE,
 } from '../config';
-import { AxeFeu, CoordonneesGrille, Grille } from './Grid';
+import { AxeFeu, CapteurVehiculeFeu, CoordonneesGrille, Grille } from './Grid';
 import { trouverChemin } from './Pathfinding';
 
 export type EtatVoiture =
@@ -290,6 +290,16 @@ export class Voiture {
     return false;
   }
 
+  public obtenirEtatCapteurFeu(): CapteurVehiculeFeu {
+    return {
+      x: this.x,
+      y: this.y,
+      dirX: this.dirX,
+      dirY: this.dirY,
+      estSurVoieRoutiere: this.estSurVoieRoutiere(),
+    };
+  }
+
   public assignerTrajetVersUsine(
     usine: Usine,
     cheminAller: CoordonneesGrille[],
@@ -307,6 +317,16 @@ export class Voiture {
     }
     this.x = this.maisonOrigine.x;
     this.y = this.maisonOrigine.y;
+    if (this.indexEtape < this.itineraire.length) {
+      const premiereCible = this.itineraire[this.indexEtape];
+      const dx = premiereCible.x - this.x;
+      const dy = premiereCible.y - this.y;
+      const norme = Math.hypot(dx, dy);
+      if (norme > CONFIG_ENTITES.seuilDistanceNulle) {
+        this.dirX = dx / norme;
+        this.dirY = dy / norme;
+      }
+    }
     this.etat = 'ALLER_USINE';
     this.chronoArretUsine = 0;
   }
@@ -522,6 +542,14 @@ export class Voiture {
     }
     if (distance > CONFIG_INFRASTRUCTURES.distanceArretFeuCases) {
       return false;
+    }
+    if (distance > CONFIG_ENTITES.seuilDistanceNulle) {
+      const vx = cible.x - this.x;
+      const vy = cible.y - this.y;
+      const produitApproche = (vx * this.dirX + vy * this.dirY) / distance;
+      if (produitApproche < CONFIG_INFRASTRUCTURES.seuilApprocheCapteurFeu) {
+        return false;
+      }
     }
     let axeDeplacement: AxeFeu;
     if (Math.abs(this.dirX) >= Math.abs(this.dirY)) {

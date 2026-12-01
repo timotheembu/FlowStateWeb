@@ -78,6 +78,7 @@ export class UiManager {
   private readonly stockPonts: HTMLElement;
   private readonly stockTunnels: HTMLElement;
   private readonly btnModeEdition: HTMLElement;
+  private readonly dockOutils: HTMLElement | null;
   private readonly modaleLundi: HTMLElement;
   private readonly conteneurOffresLundi: HTMLElement;
   private readonly modaleGameOver: HTMLElement;
@@ -116,6 +117,15 @@ export class UiManager {
     this.stockPonts = this.obtenirElement('stock-ponts');
     this.stockTunnels = this.obtenirElement('stock-tunnels');
     this.btnModeEdition = this.obtenirElement('btn-mode-edition');
+    const premierBoutonDock = this.hudJeu.querySelector<HTMLElement>('.btn-dock');
+    let conteneurDock: HTMLElement | null = null;
+    if (premierBoutonDock !== null) {
+      conteneurDock =
+        premierBoutonDock.closest<HTMLElement>('.dock-outils') ??
+        premierBoutonDock.closest<HTMLElement>('nav') ??
+        premierBoutonDock.parentElement;
+    }
+    this.dockOutils = conteneurDock;
     this.modaleLundi = this.obtenirElement('modale-lundi');
     this.conteneurOffresLundi = this.obtenirElement('conteneur-offres-lundi');
     this.modaleGameOver = this.obtenirElement('modale-gameover');
@@ -154,6 +164,23 @@ export class UiManager {
     this.hudJeu.classList.remove('masque');
     this.modaleLundi.classList.add('masque');
     this.modaleGameOver.classList.add('masque');
+  }
+
+  public estPointSurDockOutils(clientX: number, clientY: number): boolean {
+    if (this.dockOutils === null || this.hudJeu.classList.contains('masque')) {
+      return false;
+    }
+    const rect = this.dockOutils.getBoundingClientRect();
+    const marge = CONFIG_CONTROLES.margeAnnulationDockPx;
+    if (
+      clientX >= rect.left - marge &&
+      clientX <= rect.right + marge &&
+      clientY >= rect.top - marge &&
+      clientY <= rect.bottom + marge
+    ) {
+      return true;
+    }
+    return false;
   }
 
   private mettreAJourStatistiquesAccueil(): void {
@@ -368,10 +395,18 @@ export class UiManager {
       '.btn-dock[data-outil]',
     );
     for (const bouton of boutonsOutils) {
-      bouton.addEventListener('click', () => {
-        const outil = bouton.dataset.outil as OutilEdition | undefined;
-        if (outil !== undefined) {
-          this.callbacks.surSelectionOutil(outil);
+      const outilBouton = bouton.dataset.outil as OutilEdition | undefined;
+      const estOutilGlissable =
+        outilBouton === 'ROND_POINT' ||
+        outilBouton === 'FEU_CIRCULATION' ||
+        outilBouton === 'AUTOROUTE';
+
+      bouton.addEventListener('click', (evenement: MouseEvent) => {
+        if (estOutilGlissable && evenement.detail > 0) {
+          return;
+        }
+        if (outilBouton !== undefined) {
+          this.callbacks.surSelectionOutil(outilBouton);
         }
       });
 

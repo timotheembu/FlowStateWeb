@@ -9,6 +9,7 @@ import {
   CASE_TUNNEL,
   CASE_USINE,
   CASE_VIDE,
+  CONFIG_ENTITES,
   CONFIG_INFRASTRUCTURES,
   CONFIG_PROGRESSION,
   CONFIG_RENDU,
@@ -42,6 +43,14 @@ export interface FeuCirculation {
   readonly y: number;
   axeVert: AxeFeu;
   chrono: number;
+}
+
+export interface CapteurVehiculeFeu {
+  readonly x: number;
+  readonly y: number;
+  readonly dirX: number;
+  readonly dirY: number;
+  readonly estSurVoieRoutiere: boolean;
 }
 
 export interface Autoroute {
@@ -328,15 +337,28 @@ export class Grille {
       { x: -1, y: 0 },
       { x: 0, y: 1 },
       { x: 0, y: -1 },
+      { x: 1, y: 1 },
+      { x: 1, y: -1 },
+      { x: -1, y: 1 },
+      { x: -1, y: -1 },
     ];
+    const candidats: CoordonneesGrille[] = [];
     for (const dir of directions) {
       const sx = x + dir.x;
       const sy = y + dir.y;
-      if (this.estDansGrille(sx, sy) && this.obtenirCase(sx, sy) === CASE_VIDE) {
-        return { x: sx, y: sy };
+      if (
+        this.estDansGrille(sx, sy) &&
+        this.obtenirCase(sx, sy) === CASE_VIDE &&
+        !this.aCroisementDiagonalInvalide(x, y, sx, sy)
+      ) {
+        candidats.push({ x: sx, y: sy });
       }
     }
-    return null;
+    if (candidats.length === 0) {
+      return null;
+    }
+    const indexChoisi = Math.floor(Math.random() * candidats.length);
+    return candidats[indexChoisi];
   }
 
   public estTraversableParRouteSimple(x: number, y: number): boolean {
@@ -812,6 +834,12 @@ export class Grille {
     if (!this.sontAdjacentes(ancrage.x, ancrage.y, sortie.x, sortie.y)) {
       return false;
     }
+    if (
+      typeBatiment === CASE_MAISON &&
+      this.aCroisementDiagonalInvalide(ancrage.x, ancrage.y, sortie.x, sortie.y)
+    ) {
+      return false;
+    }
 
     const typeCaseSortie = this.obtenirCase(sortie.x, sortie.y);
     if (
@@ -999,6 +1027,18 @@ export class Grille {
       return false;
     }
 
+    if (
+      this.obtenirCase(nouvelAncrage.x, nouvelAncrage.y) === CASE_MAISON &&
+      this.aCroisementDiagonalInvalide(
+        nouvelAncrage.x,
+        nouvelAncrage.y,
+        nouvelleSortieX,
+        nouvelleSortieY,
+      )
+    ) {
+      return false;
+    }
+
     const cleNouvelAncrage = this.cleCellule(nouvelAncrage.x, nouvelAncrage.y);
     const cleNouvelleSortie = this.cleCellule(nouvelleSortieX, nouvelleSortieY);
     const cleAncienAncrage = this.cleCellule(
@@ -1079,6 +1119,9 @@ export class Grille {
       return false;
     }
     if (!this.sontAdjacentes(ax, ay, bx, by)) {
+      return false;
+    }
+    if (this.aCroisementDiagonalAvecBatiment(ax, ay, bx, by)) {
       return false;
     }
 
@@ -1480,16 +1523,73 @@ export class Grille {
     return Array.from(this.feuxCirculation.values());
   }
 
-  public mettreAJourFeux(dtSecondes: number): void {
+  public mettreAJourFeux(
+    dtSecondes: number,
+    capteursVehicules?: readonly CapteurVehiculeFeu[],
+  ): void {
+    const rayonCapteur = CONFIG_INFRASTRUCTURES.rayonCapteurFeuCases;
+    const dureeMinVert = CONFIG_INFRASTRUCTURES.dureeMinVertFeuSec;
+    const dureeMaxVert = CONFIG_INFRASTRUCTURES.dureeMaxVertFeuSec;
+    const seuilApproche = CONFIG_INFRASTRUCTURES.seuilApprocheCapteurFeu;
+    const vehicules = capteursVehicules ?? [];
+
     for (const feu of this.feuxCirculation.values()) {
       feu.chrono += dtSecondes;
-      if (feu.chrono >= CONFIG_INFRASTRUCTURES.dureeCycleFeuSec) {
-        feu.chrono -= CONFIG_INFRASTRUCTURES.dureeCycleFeuSec;
+
+      let presenceHorizontal = false;
+      let presenceVertical = false;
+
+      for (const veh of vehicules) {
+        if (!veh.estSurVoieRoutiere) {
+          continue;
+        }
+        const vx = feu.x - veh.x;
+        const vy = feu.y - veh.y;
+        const distance = Math.hypot(vx, vy);
+        if (distance > rayonCapteur) {
+          continue;
+        }
+        if (distance > CONFIG_ENTITES.seuilDistanceNulle) {
+          const produitApproche = (vx * veh.dirX + vy * veh.dirY) / distance;
+          if (produitApproche < seuilApproche) {
+            continue;
+          }
+        }
+        if (Math.abs(veh.dirX) >= Math.abs(veh.dirY)) {
+          presenceHorizontal = true;
+        } else {
+          presenceVertical = true;
+        }
+      }
+
+      let presenceAxeActif = false;
+      let presenceAxePerpendiculaire = false;
+      if (feu.axeVert === 'HORIZONTAL') {
+        presenceAxeActif = presenceHorizontal;
+        presenceAxePerpendiculaire = presenceVertical;
+      } else {
+        presenceAxeActif = presenceVertical;
+        presenceAxePerpendiculaire = presenceHorizontal;
+      }
+
+      if (!presenceAxeActif && presenceAxePerpendiculaire) {
         if (feu.axeVert === 'HORIZONTAL') {
           feu.axeVert = 'VERTICAL';
         } else {
           feu.axeVert = 'HORIZONTAL';
         }
+        feu.chrono = 0;
+      } else if (presenceAxeActif && presenceAxePerpendiculaire) {
+        if (feu.chrono >= dureeMaxVert) {
+          if (feu.axeVert === 'HORIZONTAL') {
+            feu.axeVert = 'VERTICAL';
+          } else {
+            feu.axeVert = 'HORIZONTAL';
+          }
+          feu.chrono = 0;
+        }
+      } else if (feu.chrono > dureeMinVert) {
+        feu.chrono = dureeMinVert;
       }
     }
   }
@@ -1882,6 +1982,54 @@ export class Grille {
       return connexionsExistantes.has(cleAutre);
     }
     return true;
+  }
+
+  private aCroisementDiagonalInvalide(
+    ax: number,
+    ay: number,
+    bx: number,
+    by: number,
+  ): boolean {
+    const dx = bx - ax;
+    const dy = by - ay;
+    if (Math.abs(dx) !== 1 || Math.abs(dy) !== 1) {
+      return false;
+    }
+    const diag1X = ax + dx;
+    const diag1Y = ay;
+    const diag2X = ax;
+    const diag2Y = ay + dy;
+    if (
+      !this.estDansGrille(diag1X, diag1Y) ||
+      !this.estDansGrille(diag2X, diag2Y)
+    ) {
+      return false;
+    }
+    return this.sontConnectees(diag1X, diag1Y, diag2X, diag2Y);
+  }
+
+  private aCroisementDiagonalAvecBatiment(
+    ax: number,
+    ay: number,
+    bx: number,
+    by: number,
+  ): boolean {
+    if (!this.aCroisementDiagonalInvalide(ax, ay, bx, by)) {
+      return false;
+    }
+    const dx = bx - ax;
+    const dy = by - ay;
+    const typeDiag1 = this.obtenirCase(ax + dx, ay);
+    const typeDiag2 = this.obtenirCase(ax, ay + dy);
+    if (
+      typeDiag1 === CASE_MAISON ||
+      typeDiag1 === CASE_USINE ||
+      typeDiag2 === CASE_MAISON ||
+      typeDiag2 === CASE_USINE
+    ) {
+      return true;
+    }
+    return false;
   }
 
   private sontAdjacentes(ax: number, ay: number, bx: number, by: number): boolean {

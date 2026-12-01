@@ -369,7 +369,8 @@ export class GameEngine {
       }
     }
 
-    this.grille.mettreAJourFeux(dtEffectif);
+    const capteursFeux = this.voitures.map((v) => v.obtenirEtatCapteurFeu());
+    this.grille.mettreAJourFeux(dtEffectif, capteursFeux);
 
     let totalLivrees = 0;
     for (const usine of this.usines) {

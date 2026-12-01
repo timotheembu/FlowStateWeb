@@ -430,6 +430,8 @@ export const MODE_EDITION_INITIAL = false;
 export const RAYON_DETECTION_CASE = 0.62;
 export const RAYON_DETECTION_EXTREMITE_AUTOROUTE_PX = 20;
 export const RAYON_DETECTION_BADGE_AUTOROUTE_PX = 16;
+export const MARGE_ANNULATION_DOCK_PX = 8;
+export const SEUIL_GLISSEMENT_DOCK_PX = 6;
 export const OPACITE_AUTOROUTE = 0.72;
 export const OPACITE_OMBRE_AUTOROUTE = 0.22;
 
@@ -453,6 +455,8 @@ export const CONFIG_CONTROLES = {
   rayonDetectionCase: RAYON_DETECTION_CASE,
   rayonDetectionExtremiteAutoroutePx: RAYON_DETECTION_EXTREMITE_AUTOROUTE_PX,
   rayonDetectionBadgeAutoroutePx: RAYON_DETECTION_BADGE_AUTOROUTE_PX,
+  margeAnnulationDockPx: MARGE_ANNULATION_DOCK_PX,
+  seuilGlissementDockPx: SEUIL_GLISSEMENT_DOCK_PX,
   toucheOutilRoute: 'Digit1',
   toucheOutilFeu: 'Digit2',
   toucheOutilRondPoint: 'Digit3',
@@ -633,6 +637,10 @@ export const STOCK_FEUX_INITIAL = 0;
 export const STOCK_RONDS_POINTS_INITIAL = 0;
 export const STOCK_AUTOROUTES_INITIAL = 0;
 export const RAYON_EMPRISE_ROND_POINT_CASES = 1;
+export const RAYON_CAPTEUR_FEU = 1.5;
+export const DUREE_MIN_VERT_FEU = 1.2;
+export const DUREE_MAX_VERT_FEU = 4.0;
+export const SEUIL_APPROCHE_CAPTEUR_FEU = 0.15;
 
 export const CONFIG_INFRASTRUCTURES = {
   stockInitialPonts: STOCK_PONTS_INITIAL,
@@ -643,6 +651,10 @@ export const CONFIG_INFRASTRUCTURES = {
   rayonEmpriseRondPointCases: RAYON_EMPRISE_ROND_POINT_CASES,
   distanceMinEntreRondsPointsCases: 2,
   dureeCycleFeuSec: 5.0,
+  rayonCapteurFeuCases: RAYON_CAPTEUR_FEU,
+  dureeMinVertFeuSec: DUREE_MIN_VERT_FEU,
+  dureeMaxVertFeuSec: DUREE_MAX_VERT_FEU,
+  seuilApprocheCapteurFeu: SEUIL_APPROCHE_CAPTEUR_FEU,
   distanceArretFeuCases: 0.65,
   multiplicateurVitesseAutoroute: 2.0,
   coutAutorouteAStarParCase: 0.45,

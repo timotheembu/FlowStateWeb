@@ -169,6 +169,13 @@ async function demarrer(): Promise<void> {
     },
   });
 
+  if (entrees !== null && ui !== null) {
+    const uiRef = ui;
+    entrees.definirDetecteurDockOutils((clientX: number, clientY: number) => {
+      return uiRef.estPointSurDockOutils(clientX, clientY);
+    });
+  }
+
   ui.afficherPageAccueil();
 
   rendu.ajouterBoucle((dtSecondes: number) => {

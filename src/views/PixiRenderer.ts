@@ -1301,94 +1301,187 @@ export class PixiRenderer {
     }
   }
 
+  private projeterPointLocal(
+    cx: number,
+    cy: number,
+    cosAngle: number,
+    sinAngle: number,
+    lx: number,
+    ly: number,
+  ): { x: number; y: number } {
+    return {
+      x: cx + lx * cosAngle - ly * sinAngle,
+      y: cy + lx * sinAngle + ly * cosAngle,
+    };
+  }
+
+  private projeterPolygoneLocal(
+    cx: number,
+    cy: number,
+    cosAngle: number,
+    sinAngle: number,
+    sommets: readonly { readonly x: number; readonly y: number }[],
+  ): number[] {
+    const coordonnees: number[] = [];
+    for (const s of sommets) {
+      const p = this.projeterPointLocal(cx, cy, cosAngle, sinAngle, s.x, s.y);
+      coordonnees.push(p.x, p.y);
+    }
+    return coordonnees;
+  }
+
   private dessinerMaisonVectorielle(maison: Maison, demiCase: number): void {
     const cx = maison.x * TAILLE_CASE_PX + demiCase;
     const cy = maison.y * TAILLE_CASE_PX + demiCase;
 
     const taille = CONFIG_RENDU_ENTITES.tailleMaisonPx;
     const demiTaille = taille / CONFIG_RENDU_ENTITES.diviseurMoitie;
-    const rayon = CONFIG_RENDU_ENTITES.rayonMaisonPx;
     const palette = COULEURS_RESEAU[maison.couleur];
-    const x0 = cx - demiTaille;
-    const y0 = cy - demiTaille;
+    const angle = Math.atan2(
+      maison.caseSortie.y - maison.y,
+      maison.caseSortie.x - maison.x,
+    );
+    const cosAngle = Math.cos(angle);
+    const sinAngle = Math.sin(angle);
 
-    this.calqueBatiments
-      .roundRect(
-        x0 + CONFIG_RENDU_ENTITES.decalageOmbreEntiteX,
-        y0 + CONFIG_RENDU_ENTITES.decalageOmbreEntiteY,
-        taille,
-        taille,
-        rayon,
-      )
-      .fill({
-        color: this.theme.ombrePortee,
-        alpha: CONFIG_RENDU_ENTITES.alphaOmbreEntite,
-      });
+    const contourLocal = [
+      { x: -demiTaille, y: -demiTaille },
+      { x: demiTaille, y: -demiTaille },
+      { x: demiTaille, y: demiTaille },
+      { x: -demiTaille, y: demiTaille },
+    ];
 
+    const polyOmbre = this.projeterPolygoneLocal(
+      cx + CONFIG_RENDU_ENTITES.decalageOmbreEntiteX,
+      cy + CONFIG_RENDU_ENTITES.decalageOmbreEntiteY,
+      cosAngle,
+      sinAngle,
+      contourLocal,
+    );
+    this.calqueBatiments.poly(polyOmbre).fill({
+      color: this.theme.ombrePortee,
+      alpha: CONFIG_RENDU_ENTITES.alphaOmbreEntite,
+    });
+
+    const polyCorps = this.projeterPolygoneLocal(
+      cx,
+      cy,
+      cosAngle,
+      sinAngle,
+      contourLocal,
+    );
     this.calqueBatiments
-      .roundRect(x0, y0, taille, taille, rayon)
+      .poly(polyCorps)
       .fill({ color: palette.principal })
       .stroke({
         color: CONFIG_RENDU_ENTITES.couleurContourVectoriel,
         width: CONFIG_RENDU_ENTITES.epaisseurContourVectorielPx,
+        join: 'round',
       });
 
-    const estHorizontal =
-      Math.abs(maison.caseSortie.x - maison.x) >=
-      Math.abs(maison.caseSortie.y - maison.y);
+    const polyPanClair = this.projeterPolygoneLocal(
+      cx,
+      cy,
+      cosAngle,
+      sinAngle,
+      [
+        { x: -demiTaille, y: 0 },
+        { x: 0, y: -demiTaille },
+        { x: demiTaille, y: -demiTaille },
+        { x: demiTaille, y: 0 },
+      ],
+    );
+    this.calqueBatiments.poly(polyPanClair).fill({ color: palette.clair });
 
-    if (estHorizontal) {
-      this.calqueBatiments
-        .poly([x0, cy, cx, y0, x0 + taille, y0, x0 + taille, cy])
-        .fill({ color: palette.clair });
-      this.calqueBatiments
-        .poly([x0, cy, x0 + taille, cy, x0 + taille, y0 + taille, cx, y0 + taille])
-        .fill({ color: palette.fonce });
-      this.calqueBatiments
-        .moveTo(x0, cy)
-        .lineTo(x0 + taille, cy)
-        .moveTo(x0, y0)
-        .lineTo(cx, cy)
-        .lineTo(x0, y0 + taille)
-        .stroke({
-          color: CONFIG_RENDU_ENTITES.couleurContourVectoriel,
-          width: CONFIG_RENDU_ENTITES.epaisseurContourVoiturePx,
-        });
-    } else {
-      this.calqueBatiments
-        .poly([cx, y0, x0 + taille, y0 + taille, cx, y0 + taille])
-        .fill({ color: palette.fonce });
-      this.calqueBatiments
-        .poly([x0, y0, cx, y0, cx, y0 + taille, x0, y0 + taille])
-        .fill({ color: palette.clair });
-      this.calqueBatiments
-        .moveTo(cx, y0)
-        .lineTo(cx, y0 + taille)
-        .moveTo(x0, y0)
-        .lineTo(cx, cy)
-        .lineTo(x0 + taille, y0)
-        .stroke({
-          color: CONFIG_RENDU_ENTITES.couleurContourVectoriel,
-          width: CONFIG_RENDU_ENTITES.epaisseurContourVoiturePx,
-        });
-    }
+    const polyPanFonce = this.projeterPolygoneLocal(
+      cx,
+      cy,
+      cosAngle,
+      sinAngle,
+      [
+        { x: -demiTaille, y: 0 },
+        { x: demiTaille, y: 0 },
+        { x: demiTaille, y: demiTaille },
+        { x: 0, y: demiTaille },
+      ],
+    );
+    this.calqueBatiments.poly(polyPanFonce).fill({ color: palette.fonce });
+
+    const pArriereCentre = this.projeterPointLocal(
+      cx,
+      cy,
+      cosAngle,
+      sinAngle,
+      -demiTaille,
+      0,
+    );
+    const pAvantCentre = this.projeterPointLocal(
+      cx,
+      cy,
+      cosAngle,
+      sinAngle,
+      demiTaille,
+      0,
+    );
+    const pArriereHaut = this.projeterPointLocal(
+      cx,
+      cy,
+      cosAngle,
+      sinAngle,
+      -demiTaille,
+      -demiTaille,
+    );
+    const pArriereBas = this.projeterPointLocal(
+      cx,
+      cy,
+      cosAngle,
+      sinAngle,
+      -demiTaille,
+      demiTaille,
+    );
+
+    this.calqueBatiments
+      .moveTo(pArriereCentre.x, pArriereCentre.y)
+      .lineTo(pAvantCentre.x, pAvantCentre.y)
+      .moveTo(pArriereHaut.x, pArriereHaut.y)
+      .lineTo(cx, cy)
+      .lineTo(pArriereBas.x, pArriereBas.y)
+      .stroke({
+        color: CONFIG_RENDU_ENTITES.couleurContourVectoriel,
+        width: CONFIG_RENDU_ENTITES.epaisseurContourVoiturePx,
+        join: 'round',
+      });
 
     const tailleLucarne = CONFIG_RENDU_ENTITES.tailleLucarneMaisonPx;
     const decLucarne = CONFIG_RENDU_ENTITES.decalageLucarneMaisonPx;
+    const lx0 = decLucarne - tailleLucarne;
+    const ly0 = -decLucarne;
+    const polyLucarne = this.projeterPolygoneLocal(
+      cx,
+      cy,
+      cosAngle,
+      sinAngle,
+      [
+        { x: lx0, y: ly0 },
+        { x: lx0 + tailleLucarne, y: ly0 },
+        { x: lx0 + tailleLucarne, y: ly0 + tailleLucarne },
+        { x: lx0, y: ly0 + tailleLucarne },
+      ],
+    );
     this.calqueBatiments
-      .rect(cx + decLucarne - tailleLucarne, cy - decLucarne, tailleLucarne, tailleLucarne)
+      .poly(polyLucarne)
       .fill({ color: palette.principal })
       .stroke({
         color: CONFIG_RENDU_ENTITES.couleurContourVectoriel,
         width: CONFIG_RENDU_ENTITES.epaisseurContourVoiturePx,
+        join: 'round',
       });
 
-    this.calqueBatiments
-      .roundRect(x0, y0, taille, taille, rayon)
-      .stroke({
-        color: CONFIG_RENDU_ENTITES.couleurContourVectoriel,
-        width: CONFIG_RENDU_ENTITES.epaisseurContourVectorielPx,
-      });
+    this.calqueBatiments.poly(polyCorps).stroke({
+      color: CONFIG_RENDU_ENTITES.couleurContourVectoriel,
+      width: CONFIG_RENDU_ENTITES.epaisseurContourVectorielPx,
+      join: 'round',
+    });
   }
 
   private dessinerUsineVectorielle(usine: Usine, demiCase: number): void {
