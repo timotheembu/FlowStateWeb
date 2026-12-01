@@ -219,7 +219,9 @@
         title="Retour à l'accueil"
         aria-label="Retour à l'accueil"
       >
-        &#8592;
+        <svg viewBox="0 0 24 24" class="icone-svg-hud" aria-hidden="true">
+          <path d="M19 12H6M11 6L5 12L11 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
       </button>
 
       <header class="entete-menu">
@@ -229,24 +231,33 @@
 
       <div class="zone-carrousel">
         <button id="btn-carrousel-prec" class="btn-nav-carrousel" type="button" aria-label="Carte précédente">
-          &#8249;
+          <svg viewBox="0 0 24 24" class="icone-svg-hud" aria-hidden="true">
+            <path d="M15 6L9 12L15 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
         </button>
         <div id="piste-carrousel" class="piste-carrousel"></div>
         <button id="btn-carrousel-suiv" class="btn-nav-carrousel" type="button" aria-label="Carte suivante">
-          &#8250;
+          <svg viewBox="0 0 24 24" class="icone-svg-hud" aria-hidden="true">
+            <path d="M9 6L15 12L9 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
         </button>
       </div>
     </section>
 
     <!-- HUD minimaliste en jeu -->
     <section id="hud-jeu" class="hud-jeu masque" aria-label="Interface de jeu">
-      <button id="btn-retour-menu" class="btn-hud-rond btn-haut-gauche" type="button" title="Retour au menu">
-        &#8592;
+      <button id="btn-retour-menu" class="btn-hud-rond btn-haut-gauche" type="button" title="Retour au menu" aria-label="Retour au menu">
+        <svg viewBox="0 0 24 24" class="icone-svg-hud" aria-hidden="true">
+          <path d="M19 12H6M11 6L5 12L11 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
       </button>
 
       <div class="hud-haut-droite">
         <div class="epingle-score" title="Trajets effectués">
-          <span class="icone-epingle">&#9679;</span>
+          <svg viewBox="0 0 20 20" class="icone-svg-epingle" aria-hidden="true">
+            <circle cx="10" cy="10" r="6.5" fill="#ff1493" stroke="#1e222b" stroke-width="2" />
+            <circle cx="10" cy="10" r="2.2" fill="#ffffff" />
+          </svg>
           <span id="valeur-score">0</span>
         </div>
         <div class="bloc-horloge">
@@ -257,7 +268,13 @@
             title="Pause / Lecture [Espace]"
             aria-label="Mettre en pause ou reprendre"
           >
-            &#9208;
+            <svg viewBox="0 0 20 20" class="icone-svg-pause icone-pause" aria-hidden="true">
+              <rect x="4.5" y="3.5" width="3.8" height="13" rx="1.4" fill="currentColor" />
+              <rect x="11.7" y="3.5" width="3.8" height="13" rx="1.4" fill="currentColor" />
+            </svg>
+            <svg viewBox="0 0 20 20" class="icone-svg-pause icone-lecture" aria-hidden="true">
+              <path d="M6.2 4.2L15.8 10L6.2 15.8Z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
+            </svg>
           </button>
           <span id="texte-jour" class="texte-jour">LUN</span>
           <div class="cadran-horloge">
@@ -267,37 +284,81 @@
       </div>
 
       <nav class="dock-outils" aria-label="Outils de construction">
-        <button id="btn-outil-route" class="btn-dock actif" data-outil="ROUTE" type="button" title="Route [1]">
-          <span class="losange-route"><span id="stock-routes">30</span></span>
-          <span class="libelle-dock">Route</span>
+        <button id="btn-outil-route" class="btn-dock actif" data-outil="ROUTE" type="button" title="Route [1]" aria-label="Outil Route">
+          <svg viewBox="0 0 32 32" class="icone-svg-dock" aria-hidden="true">
+            <rect x="3" y="9" width="26" height="14" rx="2.5" fill="#1e222b" />
+            <rect x="4" y="10.5" width="24" height="11" rx="1.5" fill="#8d95a5" />
+            <rect x="4" y="12" width="24" height="8" rx="1" fill="#2b2e36" />
+          </svg>
+          <span id="stock-routes" class="badge-stock badge-stock-routes">30</span>
         </button>
 
-        <button id="btn-outil-feu" class="btn-dock" data-outil="FEU_CIRCULATION" type="button" title="Feu tricolore [2]">
-          <span class="icone-dock">🚦</span>
+        <button id="btn-outil-feu" class="btn-dock" data-outil="FEU_CIRCULATION" type="button" title="Feu de circulation [2]" aria-label="Outil Feu de circulation">
+          <svg viewBox="0 0 32 32" class="icone-svg-dock" aria-hidden="true">
+            <rect x="10" y="3" width="12" height="26" rx="4" fill="#2b2e36" stroke="#1e222b" stroke-width="2" />
+            <circle cx="16" cy="9.2" r="2.7" fill="#ff3b5c" />
+            <circle cx="16" cy="16" r="2.7" fill="#ff6b00" />
+            <circle cx="16" cy="22.8" r="2.7" fill="#39ff14" />
+          </svg>
           <span id="stock-feux" class="badge-stock">0</span>
         </button>
 
-        <button id="btn-outil-rond-point" class="btn-dock" data-outil="ROND_POINT" type="button" title="Rond-point [3]">
-          <span class="icone-dock">🔄</span>
+        <button id="btn-outil-rond-point" class="btn-dock" data-outil="ROND_POINT" type="button" title="Rond-point [3]" aria-label="Outil Rond-point">
+          <svg viewBox="0 0 32 32" class="icone-svg-dock" aria-hidden="true">
+            <line x1="16" y1="2" x2="16" y2="30" stroke="#1e222b" stroke-width="7.5" stroke-linecap="round" />
+            <line x1="2" y1="16" x2="30" y2="16" stroke="#1e222b" stroke-width="7.5" stroke-linecap="round" />
+            <circle cx="16" cy="16" r="10.5" fill="#1e222b" />
+            <line x1="16" y1="3" x2="16" y2="29" stroke="#2b2e36" stroke-width="4.5" stroke-linecap="round" />
+            <line x1="3" y1="16" x2="29" y2="16" stroke="#2b2e36" stroke-width="4.5" stroke-linecap="round" />
+            <circle cx="16" cy="16" r="8.8" fill="#2b2e36" />
+            <circle cx="16" cy="16" r="4.2" fill="#faf8f5" stroke="#1e222b" stroke-width="1.8" />
+          </svg>
           <span id="stock-ronds-points" class="badge-stock">0</span>
         </button>
 
-        <button id="btn-outil-autoroute" class="btn-dock" data-outil="AUTOROUTE" type="button" title="Autoroute [4]">
-          <span class="icone-dock">🛣️</span>
+        <button id="btn-outil-autoroute" class="btn-dock" data-outil="AUTOROUTE" type="button" title="Autoroute [4]" aria-label="Outil Autoroute">
+          <svg viewBox="0 0 32 32" class="icone-svg-dock" aria-hidden="true">
+            <rect x="8" y="6" width="4" height="20" rx="1" fill="#8d95a5" stroke="#1e222b" stroke-width="1.6" />
+            <rect x="20" y="6" width="4" height="20" rx="1" fill="#8d95a5" stroke="#1e222b" stroke-width="1.6" />
+            <rect x="2" y="10" width="28" height="12" rx="2.5" fill="#1e222b" />
+            <rect x="3" y="11.5" width="26" height="9" rx="1.5" fill="#8d95a5" />
+            <rect x="3" y="13" width="26" height="6" rx="1" fill="#2b2e36" />
+          </svg>
           <span id="stock-autoroutes" class="badge-stock">0</span>
         </button>
 
         <div class="info-passifs-dock" title="Ponts et Tunnels automatiques">
-          <span class="pastille-passif">🌉 <strong id="stock-ponts">0</strong></span>
-          <span class="pastille-passif">⛰️ <strong id="stock-tunnels">0</strong></span>
+          <span class="pastille-passif">
+            <svg viewBox="0 0 28 24" class="icone-svg-passif" aria-hidden="true">
+              <rect x="2" y="13" width="24" height="8" rx="3" fill="#9fa8da" />
+              <path d="M 2 15 Q 14 5 26 15 L 26 20 Q 14 11 2 20 Z" fill="#8d95a5" stroke="#1e222b" stroke-width="1.6" stroke-linejoin="round" />
+              <path d="M 2 12 Q 14 4 26 12" fill="none" stroke="#2b2e36" stroke-width="4" stroke-linecap="round" />
+            </svg>
+            <strong id="stock-ponts">0</strong>
+          </span>
+          <span class="pastille-passif">
+            <svg viewBox="0 0 28 24" class="icone-svg-passif" aria-hidden="true">
+              <path d="M 4 21 L 4 11 A 10 10 0 0 1 24 11 L 24 21 Z" fill="#c5cbd8" stroke="#1e222b" stroke-width="1.8" stroke-linejoin="round" />
+              <path d="M 8.5 21 L 8.5 13 A 5.5 5.5 0 0 1 19.5 13 L 19.5 21 Z" fill="#1e222b" />
+              <path d="M 10.5 21 L 12 14 L 16 14 L 17.5 21 Z" fill="#2b2e36" />
+            </svg>
+            <strong id="stock-tunnels">0</strong>
+          </span>
         </div>
 
-        <button id="btn-outil-gomme" class="btn-dock" data-outil="GOMME" type="button" title="Gomme [5 / Clic droit]">
-          <span class="icone-dock">✕</span>
+        <button id="btn-outil-gomme" class="btn-dock" data-outil="GOMME" type="button" title="Gomme [5 / Clic droit]" aria-label="Outil Gomme">
+          <svg viewBox="0 0 28 28" class="icone-svg-dock" aria-hidden="true">
+            <path d="M 5 18 L 15 8 A 2.5 2.5 0 0 1 18.5 8 L 22.5 12 A 2.5 2.5 0 0 1 22.5 15.5 L 16 22 L 9 22 L 5 18 Z" fill="#faf8f5" stroke="#1e222b" stroke-width="2" stroke-linejoin="round" />
+            <path d="M 12.5 10.5 L 18.5 16.5 L 22.5 12.5 A 2 2 0 0 0 22.5 9.7 L 19.3 6.5 A 2 2 0 0 0 16.5 6.5 Z" fill="#ff1493" stroke="#1e222b" stroke-width="2" stroke-linejoin="round" />
+            <line x1="4" y1="22.5" x2="23" y2="22.5" stroke="#1e222b" stroke-width="2" stroke-linecap="round" />
+          </svg>
         </button>
 
-        <button id="btn-mode-edition" class="btn-dock btn-edition" type="button" title="Basculer Mode Édition [E]">
-          <span class="icone-dock">✎</span>
+        <button id="btn-mode-edition" class="btn-dock btn-edition" type="button" title="Basculer Mode Édition [E]" aria-label="Basculer Mode Édition">
+          <svg viewBox="0 0 28 28" class="icone-svg-dock-edition" aria-hidden="true">
+            <path d="M 6 22 L 7.8 15.8 L 18.2 5.4 A 2 2 0 0 1 21 5.4 L 22.6 7 A 2 2 0 0 1 22.6 9.8 L 12.2 20.2 Z" fill="#2b2e36" stroke="#1e222b" stroke-width="1.8" stroke-linejoin="round" />
+            <path d="M 6 22 L 7.8 15.8 L 12.2 20.2 Z" fill="#faf8f5" stroke="#1e222b" stroke-width="1.8" stroke-linejoin="round" />
+          </svg>
           <span class="libelle-dock">[E]</span>
         </button>
       </nav>

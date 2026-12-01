@@ -174,10 +174,8 @@ export class UiManager {
     this.aiguilleHorloge.style.transform = `translateX(-50%) rotate(${angle}deg)`;
 
     if (enPause) {
-      this.btnPauseJeu.textContent = '▶';
       this.btnPauseJeu.classList.add('en-pause');
     } else {
-      this.btnPauseJeu.textContent = '⏸';
       this.btnPauseJeu.classList.remove('en-pause');
     }
 

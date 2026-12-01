@@ -9,16 +9,10 @@ import { Maison, Usine } from '../models/Entity';
 import { CoordonneesGrille, Grille } from '../models/Grid';
 import { PixiRenderer } from '../views/PixiRenderer';
 
-interface EtapeTrace {
-  readonly x: number;
-  readonly y: number;
-  readonly nouvellementPosee: boolean;
-}
-
 /**
  * Contrôleur des entrées clavier et souris :
  * basculement Mode Édition [E], Pause [Espace], sélection d'outils [1-5],
- * tracé fluide avec lissage diagonal, réorientation des sorties et gomme.
+ * tracé fluide (angles droits et diagonales par rayon centré), réorientation et gomme.
  */
 export class InputHandler {
   private grille: Grille;
@@ -36,7 +30,7 @@ export class InputHandler {
   private enTrainDeGlisserRondPoint: boolean;
   private batimentEnReorientation: CoordonneesGrille | null;
   private departAutoroute: CoordonneesGrille | null;
-  private historiqueTrace: EtapeTrace[];
+  private historiqueTrace: CoordonneesGrille[];
 
   constructor(
     grille: Grille,
@@ -311,15 +305,8 @@ export class InputHandler {
         return;
       }
 
-      const etaitDejaRoute = this.grille.estCaseRoutiere(cellule.x, cellule.y);
       this.enTrainDeTracer = true;
-      this.historiqueTrace = [
-        {
-          x: cellule.x,
-          y: cellule.y,
-          nouvellementPosee: !etaitDejaRoute,
-        },
-      ];
+      this.historiqueTrace = [cellule];
       if (this.grille.placerRoute(cellule.x, cellule.y)) {
         this.surChangementReseau();
       }
@@ -391,13 +378,7 @@ export class InputHandler {
       }
       this.batimentEnReorientation = null;
       this.enTrainDeTracer = true;
-      this.historiqueTrace = [
-        {
-          x: cellule.x,
-          y: cellule.y,
-          nouvellementPosee: false,
-        },
-      ];
+      this.historiqueTrace = [cellule];
       this.surChangementReseau();
     }
   }
@@ -468,63 +449,16 @@ export class InputHandler {
       }
     }
 
-    if (
-      this.historiqueTrace.length >= 2 &&
-      !this.grille.aOuvrageProvisoireEnCours()
-    ) {
-      const a = this.historiqueTrace[this.historiqueTrace.length - 2];
-      const b = dernier;
-      const c = cellule;
-
-      const cEstDiagonaleDeA =
-        Math.abs(c.x - a.x) === 1 && Math.abs(c.y - a.y) === 1;
-      const bEstOrthogonaleDeA =
-        Math.abs(b.x - a.x) + Math.abs(b.y - a.y) === 1;
-      const cEstOrthogonaleDeB =
-        Math.abs(c.x - b.x) + Math.abs(c.y - b.y) === 1;
-
-      if (
-        cEstDiagonaleDeA &&
-        bEstOrthogonaleDeA &&
-        cEstOrthogonaleDeB &&
-        b.nouvellementPosee &&
-        !this.grille.estCaseSortieObligatoire(b.x, b.y) &&
-        this.grille.obtenirVoisinsConnectes(b.x, b.y).length === 1
-      ) {
-        const cEtaitDejaRoute = this.grille.estCaseRoutiere(c.x, c.y);
-        this.grille.deconnecterCases(a.x, a.y, b.x, b.y);
-        this.grille.supprimerRouteOuInfrastructure(b.x, b.y);
-
-        if (this.grille.connecterCases(a.x, a.y, c.x, c.y)) {
-          this.historiqueTrace.pop();
-          this.historiqueTrace.push({
-            x: c.x,
-            y: c.y,
-            nouvellementPosee: !cEtaitDejaRoute,
-          });
-          this.surChangementReseau();
-          return;
-        }
-
-        this.grille.connecterCases(a.x, a.y, b.x, b.y);
-      }
-    }
-
     const dx = Math.abs(cellule.x - dernier.x);
     const dy = Math.abs(cellule.y - dernier.y);
     if (dx > 1 || dy > 1) {
       return;
     }
 
-    const etaitDejaRoute = this.grille.estCaseRoutiere(cellule.x, cellule.y);
     if (
       this.grille.connecterCases(dernier.x, dernier.y, cellule.x, cellule.y)
     ) {
-      this.historiqueTrace.push({
-        x: cellule.x,
-        y: cellule.y,
-        nouvellementPosee: !etaitDejaRoute,
-      });
+      this.historiqueTrace.push(cellule);
       this.surChangementReseau();
     }
   }
