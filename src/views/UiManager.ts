@@ -35,6 +35,11 @@ export interface CallbacksUiManager {
     clientX: number,
     clientY: number,
   ) => void;
+  readonly surDebutGlisserFeu?: (clientX: number, clientY: number) => void;
+  readonly surDebutGlisserAutoroute?: (
+    clientX: number,
+    clientY: number,
+  ) => void;
 }
 
 function nombreVersHexCss(couleur: number): string {
@@ -379,6 +384,34 @@ export class UiManager {
           this.callbacks.surSelectionOutil('ROND_POINT');
           if (this.callbacks.surDebutGlisserRondPoint !== undefined) {
             this.callbacks.surDebutGlisserRondPoint(
+              evenement.clientX,
+              evenement.clientY,
+            );
+          }
+        });
+      } else if (bouton.dataset.outil === 'FEU_CIRCULATION') {
+        bouton.addEventListener('pointerdown', (evenement: PointerEvent) => {
+          if (evenement.button !== CONFIG_CONTROLES.boutonSourisGauche) {
+            return;
+          }
+          evenement.preventDefault();
+          this.callbacks.surSelectionOutil('FEU_CIRCULATION');
+          if (this.callbacks.surDebutGlisserFeu !== undefined) {
+            this.callbacks.surDebutGlisserFeu(
+              evenement.clientX,
+              evenement.clientY,
+            );
+          }
+        });
+      } else if (bouton.dataset.outil === 'AUTOROUTE') {
+        bouton.addEventListener('pointerdown', (evenement: PointerEvent) => {
+          if (evenement.button !== CONFIG_CONTROLES.boutonSourisGauche) {
+            return;
+          }
+          evenement.preventDefault();
+          this.callbacks.surSelectionOutil('AUTOROUTE');
+          if (this.callbacks.surDebutGlisserAutoroute !== undefined) {
+            this.callbacks.surDebutGlisserAutoroute(
               evenement.clientX,
               evenement.clientY,
             );

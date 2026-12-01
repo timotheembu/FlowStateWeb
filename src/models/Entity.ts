@@ -469,7 +469,10 @@ export class Voiture {
 
       if (this.indexEtape >= this.itineraire.length) {
         this.finaliserTrajetRoute();
+        return;
       }
+
+      this.verifierEtRecalculerSiLienRompu(cible.caseGrille, grille);
       return;
     }
 
@@ -537,12 +540,82 @@ export class Voiture {
       return false;
     }
     const precedente = this.itineraire[this.indexEtape - 1].caseGrille;
-    return grille.sontRelieesParAutoroute(
-      precedente.x,
-      precedente.y,
-      cible.x,
-      cible.y,
+    if (
+      grille.sontRelieesParAutoroute(
+        precedente.x,
+        precedente.y,
+        cible.x,
+        cible.y,
+      )
+    ) {
+      return true;
+    }
+    const distanceChebyshev = Math.max(
+      Math.abs(precedente.x - cible.x),
+      Math.abs(precedente.y - cible.y),
     );
+    return distanceChebyshev > 1;
+  }
+
+  private verifierEtRecalculerSiLienRompu(
+    caseAtteinte: CoordonneesGrille,
+    grille: Grille,
+  ): void {
+    if (this.indexEtape >= this.itineraire.length) {
+      return;
+    }
+
+    const prochaineCase = this.itineraire[this.indexEtape].caseGrille;
+    if (
+      prochaineCase.x === caseAtteinte.x &&
+      prochaineCase.y === caseAtteinte.y
+    ) {
+      return;
+    }
+    if (
+      grille.sontConnectees(
+        caseAtteinte.x,
+        caseAtteinte.y,
+        prochaineCase.x,
+        prochaineCase.y,
+      )
+    ) {
+      return;
+    }
+    if (
+      grille.sontRelieesParAutoroute(
+        caseAtteinte.x,
+        caseAtteinte.y,
+        prochaineCase.x,
+        prochaineCase.y,
+      )
+    ) {
+      return;
+    }
+
+    let destination: CoordonneesGrille | null = null;
+    if (this.etat === 'ALLER_USINE' && this.usineCible !== null) {
+      destination = this.usineCible.caseAncrageSortie;
+    } else if (this.etat === 'RETOUR_MAISON') {
+      destination = { x: this.maisonOrigine.x, y: this.maisonOrigine.y };
+    }
+    if (destination === null) {
+      return;
+    }
+
+    const nouveauChemin = trouverChemin(grille, caseAtteinte, destination);
+    if (nouveauChemin !== null && nouveauChemin.length > 0) {
+      this.itineraireBrut = nouveauChemin;
+      this.itineraire = this.construireItineraireDetaille(
+        nouveauChemin,
+        grille,
+      );
+      if (this.itineraire.length > 1) {
+        this.indexEtape = 1;
+      } else {
+        this.indexEtape = 0;
+      }
+    }
   }
 
   private estArriveeASortieUsine(): boolean {

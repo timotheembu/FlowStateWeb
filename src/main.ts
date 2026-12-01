@@ -157,6 +157,16 @@ async function demarrer(): Promise<void> {
         entrees.demarrerGlisserDeposerRondPoint(clientX, clientY);
       }
     },
+    surDebutGlisserFeu: (clientX: number, clientY: number) => {
+      if (entrees !== null) {
+        entrees.demarrerGlisserDeposerFeu(clientX, clientY);
+      }
+    },
+    surDebutGlisserAutoroute: (clientX: number, clientY: number) => {
+      if (entrees !== null) {
+        entrees.demarrerGlisserDeposerAutoroute(clientX, clientY);
+      }
+    },
   });
 
   ui.afficherPageAccueil();

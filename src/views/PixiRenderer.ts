@@ -25,6 +25,37 @@ export interface ApercuRondPoint {
   readonly valide: boolean;
 }
 
+export interface ApercuFeu {
+  readonly x: number;
+  readonly y: number;
+  readonly valide: boolean;
+}
+
+export interface ApercuAutoroute {
+  readonly depart: CoordonneesGrille;
+  readonly arrivee: CoordonneesGrille | null;
+  readonly valide: boolean;
+}
+
+export type ExtremitePoigneeAutoroute = 'DEPART' | 'ARRIVEE' | 'BADGE';
+
+export interface PoigneeAutorouteDetectee {
+  readonly idAutoroute: string;
+  readonly extremite: ExtremitePoigneeAutoroute;
+}
+
+interface GeometrieBezierAutoroute {
+  readonly ax: number;
+  readonly ay: number;
+  readonly cx: number;
+  readonly cy: number;
+  readonly bx: number;
+  readonly by: number;
+  readonly distance: number;
+  readonly milieuX: number;
+  readonly milieuY: number;
+}
+
 interface VecteurDirection {
   readonly dx: number;
   readonly dy: number;
@@ -61,6 +92,9 @@ export class PixiRenderer {
   private grille: Grille;
   private modeEdition: boolean;
   private apercuRondPoint: ApercuRondPoint | null;
+  private apercuFeu: ApercuFeu | null;
+  private apercuAutoroute: ApercuAutoroute | null;
+  private idAutorouteEnDeplacement: string | null;
   private zoomActuel: number;
   private zoomMinAutorise: number;
   private facteurZoomExpansion: number;
@@ -90,6 +124,9 @@ export class PixiRenderer {
     this.theme = THEMES_VISUELS[themeId];
     this.modeEdition = CONFIG_CONTROLES.modeEditionInitial;
     this.apercuRondPoint = null;
+    this.apercuFeu = null;
+    this.apercuAutoroute = null;
+    this.idAutorouteEnDeplacement = null;
     this.zoomActuel = CONFIG_CAMERA.zoomInitial;
     this.zoomMinAutorise = CONFIG_CAMERA.zoomMin;
     this.facteurZoomExpansion = 1;
@@ -127,14 +164,42 @@ export class PixiRenderer {
     this.modeEdition = actif;
     this.calqueGrille.visible = actif;
     if (!actif) {
-      this.apercuRondPoint = null;
-      this.calqueApercuEdition.clear();
+      this.effacerTousLesApercus();
     }
   }
 
   public definirApercuRondPoint(apercu: ApercuRondPoint | null): void {
     this.apercuRondPoint = apercu;
-    this.dessinerApercuRondPoint();
+    this.dessinerApercusEdition();
+  }
+
+  public definirApercuFeu(apercu: ApercuFeu | null): void {
+    this.apercuFeu = apercu;
+    this.dessinerApercusEdition();
+  }
+
+  public definirApercuAutoroute(apercu: ApercuAutoroute | null): void {
+    this.apercuAutoroute = apercu;
+    this.dessinerApercusEdition();
+  }
+
+  public definirAutorouteEnDeplacement(idAutoroute: string | null): void {
+    if (this.idAutorouteEnDeplacement === idAutoroute) {
+      return;
+    }
+    this.idAutorouteEnDeplacement = idAutoroute;
+    this.dessinerAutoroutes();
+  }
+
+  public effacerTousLesApercus(): void {
+    this.apercuRondPoint = null;
+    this.apercuFeu = null;
+    this.apercuAutoroute = null;
+    if (this.idAutorouteEnDeplacement !== null) {
+      this.idAutorouteEnDeplacement = null;
+      this.dessinerAutoroutes();
+    }
+    this.calqueApercuEdition.clear();
   }
 
   public changerCarteEtTheme(
@@ -166,10 +231,10 @@ export class PixiRenderer {
     this.centrerCamera();
   }
 
-  public convertirEcranVersGrille(
+  private convertirEcranVersMondePx(
     clientX: number,
     clientY: number,
-  ): CoordonneesGrille | null {
+  ): { x: number; y: number } {
     const rect = this.application.canvas.getBoundingClientRect();
     const ecranX = clientX - rect.left;
     const ecranY = clientY - rect.top;
@@ -181,8 +246,51 @@ export class PixiRenderer {
       (ecranY - this.conteneurMonde.position.y) / this.zoomActuel +
       this.conteneurMonde.pivot.y;
 
-    const col = Math.floor(mondeX / TAILLE_CASE_PX);
-    const lig = Math.floor(mondeY / TAILLE_CASE_PX);
+    return { x: mondeX, y: mondeY };
+  }
+
+  public detecterPoigneeAutoroute(
+    clientX: number,
+    clientY: number,
+  ): PoigneeAutorouteDetectee | null {
+    const autoroutes = this.grille.obtenirToutesLesAutoroutes();
+    if (autoroutes.length === 0) {
+      return null;
+    }
+
+    const monde = this.convertirEcranVersMondePx(clientX, clientY);
+    const rayonExtremite = CONFIG_CONTROLES.rayonDetectionExtremiteAutoroutePx;
+    const rayonBadge = CONFIG_CONTROLES.rayonDetectionBadgeAutoroutePx;
+
+    for (let i = autoroutes.length - 1; i >= 0; i -= 1) {
+      const auto = autoroutes[i];
+      const geom = this.calculerGeometrieBezierAutoroute(
+        auto.depart,
+        auto.arrivee,
+      );
+
+      if (Math.hypot(monde.x - geom.milieuX, monde.y - geom.milieuY) <= rayonBadge) {
+        return { idAutoroute: auto.id, extremite: 'BADGE' };
+      }
+      if (Math.hypot(monde.x - geom.ax, monde.y - geom.ay) <= rayonExtremite) {
+        return { idAutoroute: auto.id, extremite: 'DEPART' };
+      }
+      if (Math.hypot(monde.x - geom.bx, monde.y - geom.by) <= rayonExtremite) {
+        return { idAutoroute: auto.id, extremite: 'ARRIVEE' };
+      }
+    }
+
+    return null;
+  }
+
+  public convertirEcranVersGrille(
+    clientX: number,
+    clientY: number,
+  ): CoordonneesGrille | null {
+    const monde = this.convertirEcranVersMondePx(clientX, clientY);
+
+    const col = Math.floor(monde.x / TAILLE_CASE_PX);
+    const lig = Math.floor(monde.y / TAILLE_CASE_PX);
 
     if (!this.grille.estDansGrille(col, lig)) {
       return null;
@@ -242,7 +350,7 @@ export class PixiRenderer {
     this.dessinerFeux();
     this.dessinerAutoroutes();
     this.dessinerDemandes(usines);
-    this.dessinerApercuRondPoint();
+    this.dessinerApercusEdition();
   }
 
   public mettreAJourEntites(
@@ -543,13 +651,25 @@ export class PixiRenderer {
     }
   }
 
-  private dessinerApercuRondPoint(): void {
+  private dessinerApercusEdition(): void {
     this.calqueApercuEdition.clear();
-    if (this.apercuRondPoint === null || !this.modeEdition) {
+    if (!this.modeEdition) {
       return;
     }
 
-    const { x, y, valide } = this.apercuRondPoint;
+    if (this.apercuRondPoint !== null) {
+      this.dessinerApercuRondPoint(this.apercuRondPoint);
+    }
+    if (this.apercuFeu !== null) {
+      this.dessinerApercuFeu(this.apercuFeu);
+    }
+    if (this.apercuAutoroute !== null) {
+      this.dessinerApercuAutoroute(this.apercuAutoroute);
+    }
+  }
+
+  private dessinerApercuRondPoint(apercu: ApercuRondPoint): void {
+    const { x, y, valide } = apercu;
     const demiCase = TAILLE_CASE_PX / CONFIG_RENDU.diviseurDemiCase;
     const cx = x * TAILLE_CASE_PX + demiCase;
     const cy = y * TAILLE_CASE_PX + demiCase;
@@ -631,6 +751,164 @@ export class PixiRenderer {
         color: CONFIG_ROUTES.couleurContourVectoriel,
         width: CONFIG_RENDU_INFRASTRUCTURES.epaisseurRambardePx,
       });
+  }
+
+  private dessinerApercuFeu(apercu: ApercuFeu): void {
+    const demiCase = TAILLE_CASE_PX / CONFIG_RENDU.diviseurDemiCase;
+    const cx = apercu.x * TAILLE_CASE_PX + demiCase;
+    const cy = apercu.y * TAILLE_CASE_PX + demiCase;
+
+    let couleurApercu: number =
+      CONFIG_RENDU_INFRASTRUCTURES.couleurApercuInvalide;
+    if (apercu.valide) {
+      couleurApercu = CONFIG_RENDU_INFRASTRUCTURES.couleurApercuValide;
+    }
+
+    this.calqueApercuEdition
+      .circle(cx, cy, CONFIG_RENDU_INFRASTRUCTURES.rayonHaloApercuFeuPx)
+      .fill({
+        color: couleurApercu,
+        alpha: CONFIG_RENDU_INFRASTRUCTURES.alphaFondApercuFeu,
+      })
+      .stroke({
+        color: couleurApercu,
+        width: CONFIG_RENDU_INFRASTRUCTURES.epaisseurBordureApercuPx,
+      });
+
+    this.calqueApercuEdition
+      .circle(cx, cy, CONFIG_RENDU_INFRASTRUCTURES.rayonBoitierFeuPx)
+      .fill({
+        color: CONFIG_RENDU_INFRASTRUCTURES.couleurBoitierFeu,
+        alpha: CONFIG_RENDU_INFRASTRUCTURES.alphaApercuFeu,
+      })
+      .stroke({
+        color: couleurApercu,
+        width: CONFIG_RENDU_ENTITES.epaisseurContourVoiturePx,
+      });
+
+    const d = CONFIG_RENDU_INFRASTRUCTURES.decalagePastilleFeuPx;
+    const r = CONFIG_RENDU_INFRASTRUCTURES.rayonPastilleFeuPx;
+    let couleurH: number = CONFIG_RENDU_INFRASTRUCTURES.couleurApercuInvalide;
+    let couleurV: number = CONFIG_RENDU_INFRASTRUCTURES.couleurApercuInvalide;
+    if (apercu.valide) {
+      couleurH = CONFIG_RENDU_INFRASTRUCTURES.couleurFeuVert;
+      couleurV = CONFIG_RENDU_INFRASTRUCTURES.couleurFeuRouge;
+    }
+
+    this.calqueApercuEdition
+      .circle(cx - d, cy, r)
+      .fill({ color: couleurH, alpha: CONFIG_RENDU_INFRASTRUCTURES.alphaApercuFeu });
+    this.calqueApercuEdition
+      .circle(cx + d, cy, r)
+      .fill({ color: couleurH, alpha: CONFIG_RENDU_INFRASTRUCTURES.alphaApercuFeu });
+    this.calqueApercuEdition
+      .circle(cx, cy - d, r)
+      .fill({ color: couleurV, alpha: CONFIG_RENDU_INFRASTRUCTURES.alphaApercuFeu });
+    this.calqueApercuEdition
+      .circle(cx, cy + d, r)
+      .fill({ color: couleurV, alpha: CONFIG_RENDU_INFRASTRUCTURES.alphaApercuFeu });
+  }
+
+  private dessinerApercuAutoroute(apercu: ApercuAutoroute): void {
+    const demiCase = TAILLE_CASE_PX / CONFIG_RENDU.diviseurDemiCase;
+    const ax = apercu.depart.x * TAILLE_CASE_PX + demiCase;
+    const ay = apercu.depart.y * TAILLE_CASE_PX + demiCase;
+
+    let couleurApercu: number =
+      CONFIG_RENDU_INFRASTRUCTURES.couleurApercuInvalide;
+    if (apercu.valide) {
+      couleurApercu = CONFIG_RENDU_INFRASTRUCTURES.couleurApercuValide;
+    }
+
+    if (apercu.arrivee !== null) {
+      const geom = this.calculerGeometrieBezierAutoroute(
+        apercu.depart,
+        apercu.arrivee,
+      );
+
+      this.calqueApercuEdition
+        .moveTo(geom.ax, geom.ay)
+        .quadraticCurveTo(geom.cx, geom.cy, geom.bx, geom.by)
+        .stroke({
+          color: CONFIG_RENDU_INFRASTRUCTURES.couleurContourAutoroute,
+          width: CONFIG_RENDU_INFRASTRUCTURES.largeurContourAutoroutePx,
+          alpha: CONFIG_RENDU_INFRASTRUCTURES.alphaApercuAutoroute,
+          cap: 'round',
+        });
+
+      this.calqueApercuEdition
+        .moveTo(geom.ax, geom.ay)
+        .quadraticCurveTo(geom.cx, geom.cy, geom.bx, geom.by)
+        .stroke({
+          color: couleurApercu,
+          width: CONFIG_RENDU_INFRASTRUCTURES.epaisseurArcheApercuAutoroutePx,
+          alpha: CONFIG_RENDU_INFRASTRUCTURES.alphaApercuAutoroute,
+          cap: 'round',
+        });
+
+      this.calqueApercuEdition
+        .circle(
+          geom.bx,
+          geom.by,
+          CONFIG_RENDU_INFRASTRUCTURES.rayonAncreApercuAutoroutePx,
+        )
+        .fill({
+          color: couleurApercu,
+          alpha: CONFIG_RENDU_INFRASTRUCTURES.alphaFondApercuFeu,
+        })
+        .stroke({
+          color: couleurApercu,
+          width: CONFIG_RENDU_INFRASTRUCTURES.epaisseurBordureApercuPx,
+        });
+    }
+
+    this.calqueApercuEdition
+      .circle(
+        ax,
+        ay,
+        CONFIG_RENDU_INFRASTRUCTURES.rayonAncreApercuAutoroutePx,
+      )
+      .fill({
+        color: couleurApercu,
+        alpha: CONFIG_RENDU_INFRASTRUCTURES.alphaFondApercuFeu,
+      })
+      .stroke({
+        color: couleurApercu,
+        width: CONFIG_RENDU_INFRASTRUCTURES.epaisseurBordureApercuPx,
+      });
+  }
+
+  private calculerGeometrieBezierAutoroute(
+    depart: CoordonneesGrille,
+    arrivee: CoordonneesGrille,
+  ): GeometrieBezierAutoroute {
+    const demiCase = TAILLE_CASE_PX / CONFIG_RENDU.diviseurDemiCase;
+    const ax = depart.x * TAILLE_CASE_PX + demiCase;
+    const ay = depart.y * TAILLE_CASE_PX + demiCase;
+    const bx = arrivee.x * TAILLE_CASE_PX + demiCase;
+    const by = arrivee.y * TAILLE_CASE_PX + demiCase;
+
+    const distance = Math.hypot(bx - ax, by - ay);
+    const hauteurArche = Math.min(
+      CONFIG_RENDU_INFRASTRUCTURES.hauteurArcheAutoroutePx,
+      distance * CONFIG_RENDU_INFRASTRUCTURES.facteurHauteurArcheDistance,
+    );
+    const cx =
+      (ax + bx) * CONFIG_RENDU_INFRASTRUCTURES.facteurPointMilieuBezier;
+    const cy =
+      (ay + by) * CONFIG_RENDU_INFRASTRUCTURES.facteurPointMilieuBezier -
+      hauteurArche;
+
+    const milieuX =
+      CONFIG_RENDU_INFRASTRUCTURES.facteurSommetArcheBezier * ax +
+      CONFIG_RENDU_INFRASTRUCTURES.facteurPointMilieuBezier * cx +
+      CONFIG_RENDU_INFRASTRUCTURES.facteurSommetArcheBezier * bx;
+    const milieuY =
+      CONFIG_RENDU_INFRASTRUCTURES.facteurSommetArcheBezier * ay +
+      CONFIG_RENDU_INFRASTRUCTURES.facteurPointMilieuBezier * cy +
+      CONFIG_RENDU_INFRASTRUCTURES.facteurSommetArcheBezier * by;
+
+    return { ax, ay, cx, cy, bx, by, distance, milieuX, milieuY };
   }
 
   private dessinerPontsEtTunnels(): void {
@@ -748,84 +1026,96 @@ export class PixiRenderer {
       return;
     }
 
-    const demiCase = TAILLE_CASE_PX / CONFIG_RENDU.diviseurDemiCase;
-    const gfx = new Graphics();
-    this.calqueAutoroutes.addChild(gfx);
+    const gfxOmbres = new Graphics();
+    gfxOmbres.alpha = CONFIG_RENDU_INFRASTRUCTURES.opaciteOmbreAutoroute;
+    this.calqueAutoroutes.addChild(gfxOmbres);
+
+    const gfxCorps = new Graphics();
+    gfxCorps.alpha = CONFIG_RENDU_INFRASTRUCTURES.opaciteAutoroute;
+    this.calqueAutoroutes.addChild(gfxCorps);
+
+    const gfxBadges = new Graphics();
+    this.calqueAutoroutes.addChild(gfxBadges);
+
+    const ox = CONFIG_RENDU_INFRASTRUCTURES.decalageOmbreAutorouteX;
+    const oy = CONFIG_RENDU_INFRASTRUCTURES.decalageOmbreAutorouteY;
 
     for (const auto of autoroutes) {
-      const ax = auto.depart.x * TAILLE_CASE_PX + demiCase;
-      const ay = auto.depart.y * TAILLE_CASE_PX + demiCase;
-      const bx = auto.arrivee.x * TAILLE_CASE_PX + demiCase;
-      const by = auto.arrivee.y * TAILLE_CASE_PX + demiCase;
+      if (auto.id === this.idAutorouteEnDeplacement) {
+        continue;
+      }
 
-      const distance = Math.hypot(bx - ax, by - ay);
-      const hauteurArche = Math.min(
-        CONFIG_RENDU_INFRASTRUCTURES.hauteurArcheAutoroutePx,
-        distance * CONFIG_RENDU_INFRASTRUCTURES.facteurHauteurArcheDistance,
+      const geom = this.calculerGeometrieBezierAutoroute(
+        auto.depart,
+        auto.arrivee,
       );
-      const cx =
-        (ax + bx) * CONFIG_RENDU_INFRASTRUCTURES.facteurPointMilieuBezier;
-      const cy =
-        (ay + by) * CONFIG_RENDU_INFRASTRUCTURES.facteurPointMilieuBezier -
-        hauteurArche;
 
-      const ox = CONFIG_RENDU_INFRASTRUCTURES.decalageOmbreAutorouteX;
-      const oy = CONFIG_RENDU_INFRASTRUCTURES.decalageOmbreAutorouteY;
-
-      gfx
-        .moveTo(ax + ox, ay + oy)
-        .quadraticCurveTo(cx + ox, cy + oy, bx + ox, by + oy)
+      gfxOmbres
+        .moveTo(geom.ax + ox, geom.ay + oy)
+        .quadraticCurveTo(
+          geom.cx + ox,
+          geom.cy + oy,
+          geom.bx + ox,
+          geom.by + oy,
+        )
         .stroke({
           color: this.theme.ombrePortee,
           width: CONFIG_RENDU_INFRASTRUCTURES.largeurContourAutoroutePx,
-          alpha: CONFIG_RENDU_INFRASTRUCTURES.alphaOmbreAutoroute,
           cap: 'round',
         });
 
-      this.dessinerPilesAutoroute(gfx, ax, ay, cx, cy, bx, by, distance);
+      this.dessinerPilesAutoroute(
+        gfxCorps,
+        geom.ax,
+        geom.ay,
+        geom.cx,
+        geom.cy,
+        geom.bx,
+        geom.by,
+        geom.distance,
+      );
 
-      gfx
-        .moveTo(ax, ay)
-        .quadraticCurveTo(cx, cy, bx, by)
+      gfxCorps
+        .moveTo(geom.ax, geom.ay)
+        .quadraticCurveTo(geom.cx, geom.cy, geom.bx, geom.by)
         .stroke({
           color: CONFIG_RENDU_INFRASTRUCTURES.couleurContourAutoroute,
           width: CONFIG_RENDU_INFRASTRUCTURES.largeurContourAutoroutePx,
           cap: 'round',
         });
 
-      gfx
-        .moveTo(ax, ay)
-        .quadraticCurveTo(cx, cy, bx, by)
+      gfxCorps
+        .moveTo(geom.ax, geom.ay)
+        .quadraticCurveTo(geom.cx, geom.cy, geom.bx, geom.by)
         .stroke({
           color: CONFIG_RENDU_INFRASTRUCTURES.couleurBordureClaireAutoroute,
           width: CONFIG_RENDU_INFRASTRUCTURES.largeurBordureClaireAutoroutePx,
           cap: 'round',
         });
 
-      gfx
-        .moveTo(ax, ay)
-        .quadraticCurveTo(cx, cy, bx, by)
+      gfxCorps
+        .moveTo(geom.ax, geom.ay)
+        .quadraticCurveTo(geom.cx, geom.cy, geom.bx, geom.by)
         .stroke({
           color: CONFIG_RENDU_INFRASTRUCTURES.couleurAutoroute,
           width: CONFIG_RENDU_INFRASTRUCTURES.largeurAutoroutePx,
           cap: 'round',
         });
 
-      this.dessinerPointillesAutoroute(gfx, ax, ay, cx, cy, bx, by);
+      this.dessinerPointillesAutoroute(
+        gfxCorps,
+        geom.ax,
+        geom.ay,
+        geom.cx,
+        geom.cy,
+        geom.bx,
+        geom.by,
+      );
 
-      const milieuX =
-        CONFIG_RENDU_INFRASTRUCTURES.facteurSommetArcheBezier * ax +
-        CONFIG_RENDU_INFRASTRUCTURES.facteurPointMilieuBezier * cx +
-        CONFIG_RENDU_INFRASTRUCTURES.facteurSommetArcheBezier * bx;
-      const milieuY =
-        CONFIG_RENDU_INFRASTRUCTURES.facteurSommetArcheBezier * ay +
-        CONFIG_RENDU_INFRASTRUCTURES.facteurPointMilieuBezier * cy +
-        CONFIG_RENDU_INFRASTRUCTURES.facteurSommetArcheBezier * by;
-
-      gfx
+      gfxBadges
         .circle(
-          milieuX,
-          milieuY,
+          geom.milieuX,
+          geom.milieuY,
           CONFIG_RENDU_INFRASTRUCTURES.rayonBadgeAutoroutePx,
         )
         .fill({ color: CONFIG_RENDU_INFRASTRUCTURES.couleurBadgeAutoroute })
@@ -846,7 +1136,7 @@ export class PixiRenderer {
       etiquette.anchor.set(
         CONFIG_RENDU_INFRASTRUCTURES.facteurPointMilieuBezier,
       );
-      etiquette.position.set(milieuX, milieuY);
+      etiquette.position.set(geom.milieuX, geom.milieuY);
       this.calqueAutoroutes.addChild(etiquette);
     }
   }

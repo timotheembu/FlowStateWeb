@@ -428,6 +428,10 @@ export const TOUCHE_VITESSE_2X = 'Digit2';
 export const TOUCHE_VITESSE_2X_PAVE = 'Numpad2';
 export const MODE_EDITION_INITIAL = false;
 export const RAYON_DETECTION_CASE = 0.62;
+export const RAYON_DETECTION_EXTREMITE_AUTOROUTE_PX = 20;
+export const RAYON_DETECTION_BADGE_AUTOROUTE_PX = 16;
+export const OPACITE_AUTOROUTE = 0.72;
+export const OPACITE_OMBRE_AUTOROUTE = 0.22;
 
 export const VITESSE_SIMULATION_PAUSE = 0;
 export const VITESSE_SIMULATION_NORMALE = 1;
@@ -447,6 +451,8 @@ export const CONFIG_CONTROLES = {
   toucheVitesseRapidePave: TOUCHE_VITESSE_2X_PAVE,
   modeEditionInitial: MODE_EDITION_INITIAL,
   rayonDetectionCase: RAYON_DETECTION_CASE,
+  rayonDetectionExtremiteAutoroutePx: RAYON_DETECTION_EXTREMITE_AUTOROUTE_PX,
+  rayonDetectionBadgeAutoroutePx: RAYON_DETECTION_BADGE_AUTOROUTE_PX,
   toucheOutilRoute: 'Digit1',
   toucheOutilFeu: 'Digit2',
   toucheOutilRondPoint: 'Digit3',
@@ -680,7 +686,15 @@ export const CONFIG_RENDU_INFRASTRUCTURES = {
   couleurApercuInvalide: 0xff1493,
   alphaFondApercuRondPoint: 0.18,
   alphaAnneauApercuRondPoint: 0.68,
+  alphaFondApercuFeu: 0.2,
+  alphaApercuFeu: 0.85,
+  alphaApercuAutoroute: 0.78,
+  rayonHaloApercuFeuPx: 14,
+  rayonAncreApercuAutoroutePx: 12,
+  epaisseurArcheApercuAutoroutePx: 15,
   epaisseurBordureApercuPx: 2.2,
+  opaciteAutoroute: OPACITE_AUTOROUTE,
+  opaciteOmbreAutoroute: OPACITE_OMBRE_AUTOROUTE,
   couleurAutoroute: COULEUR_ASPHALTE_ARDOISE,
   couleurBordureClaireAutoroute: 0xd8dde6,
   couleurContourAutoroute: COULEUR_CONTOUR_VECTORIEL,
@@ -689,7 +703,7 @@ export const CONFIG_RENDU_INFRASTRUCTURES = {
   largeurContourAutoroutePx: 21.5,
   decalageOmbreAutorouteX: 6,
   decalageOmbreAutorouteY: 11,
-  alphaOmbreAutoroute: 0.24,
+  alphaOmbreAutoroute: OPACITE_OMBRE_AUTOROUTE,
   hauteurArcheAutoroutePx: 72,
   facteurHauteurArcheDistance: 0.22,
   espacementPilesAutoroutePx: 44,

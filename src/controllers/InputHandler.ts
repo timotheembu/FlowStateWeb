@@ -7,12 +7,26 @@ import {
 } from '../config';
 import { Maison, Usine } from '../models/Entity';
 import { CoordonneesGrille, Grille } from '../models/Grid';
-import { PixiRenderer } from '../views/PixiRenderer';
+import {
+  ExtremitePoigneeAutoroute,
+  PixiRenderer,
+} from '../views/PixiRenderer';
+
+interface EtatDeplacementAutoroute {
+  readonly idAutoroute: string;
+  readonly extremite: ExtremitePoigneeAutoroute;
+  readonly departInitial: CoordonneesGrille;
+  readonly arriveeInitiale: CoordonneesGrille;
+  readonly caseSaisieInitiale: CoordonneesGrille;
+  nouveauDepart: CoordonneesGrille;
+  nouvelleArrivee: CoordonneesGrille;
+}
 
 /**
  * Contrôleur des entrées clavier et souris :
  * basculement Mode Édition [E], Pause [Espace], sélection d'outils [1-5],
- * tracé fluide (angles droits et diagonales par rayon centré), réorientation et gomme.
+ * tracé fluide (angles droits et diagonales par rayon centré), réorientation,
+ * glisser-déposer avec aperçu en direct et déplacement des autoroutes.
  */
 export class InputHandler {
   private grille: Grille;
@@ -30,6 +44,10 @@ export class InputHandler {
   private enTrainDeTracer: boolean;
   private enTrainDeGommer: boolean;
   private enTrainDeGlisserRondPoint: boolean;
+  private enTrainDeGlisserFeu: boolean;
+  private enTrainDeGlisserAutorouteDepuisDock: boolean;
+  private enTrainDeTracerAutoroute: boolean;
+  private autorouteEnDeplacement: EtatDeplacementAutoroute | null;
   private batimentEnReorientation: CoordonneesGrille | null;
   private departAutoroute: CoordonneesGrille | null;
   private historiqueTrace: CoordonneesGrille[];
@@ -59,6 +77,10 @@ export class InputHandler {
     this.enTrainDeTracer = false;
     this.enTrainDeGommer = false;
     this.enTrainDeGlisserRondPoint = false;
+    this.enTrainDeGlisserFeu = false;
+    this.enTrainDeGlisserAutorouteDepuisDock = false;
+    this.enTrainDeTracerAutoroute = false;
+    this.autorouteEnDeplacement = null;
     this.batimentEnReorientation = null;
     this.departAutoroute = null;
     this.historiqueTrace = [];
@@ -114,6 +136,15 @@ export class InputHandler {
     if (outil !== 'ROND_POINT') {
       this.rendu.definirApercuRondPoint(null);
     }
+    if (outil !== 'FEU_CIRCULATION') {
+      this.rendu.definirApercuFeu(null);
+    }
+    if (outil !== 'AUTOROUTE') {
+      this.departAutoroute = null;
+      this.enTrainDeGlisserAutorouteDepuisDock = false;
+      this.enTrainDeTracerAutoroute = false;
+      this.rendu.definirApercuAutoroute(null);
+    }
   }
 
   public demarrerGlisserDeposerRondPoint(
@@ -126,6 +157,28 @@ export class InputHandler {
     this.definirOutilActif('ROND_POINT');
     this.enTrainDeGlisserRondPoint = true;
     this.mettreAJourApercuRondPointDepuisEcran(clientX, clientY);
+  }
+
+  public demarrerGlisserDeposerFeu(clientX: number, clientY: number): void {
+    if (!this.actifEnPartie) {
+      return;
+    }
+    this.definirOutilActif('FEU_CIRCULATION');
+    this.enTrainDeGlisserFeu = true;
+    this.mettreAJourApercuFeuDepuisEcran(clientX, clientY);
+  }
+
+  public demarrerGlisserDeposerAutoroute(
+    clientX: number,
+    clientY: number,
+  ): void {
+    if (!this.actifEnPartie) {
+      return;
+    }
+    this.definirOutilActif('AUTOROUTE');
+    this.departAutoroute = null;
+    this.enTrainDeGlisserAutorouteDepuisDock = true;
+    this.mettreAJourApercuAutorouteDepuisEcran(clientX, clientY);
   }
 
   private mettreAJourApercuRondPointDepuisEcran(
@@ -141,6 +194,124 @@ export class InputHandler {
     this.rendu.definirApercuRondPoint({
       x: cellule.x,
       y: cellule.y,
+      valide,
+    });
+  }
+
+  private mettreAJourApercuFeuDepuisEcran(
+    clientX: number,
+    clientY: number,
+  ): void {
+    const cellule = this.rendu.convertirEcranVersGrille(clientX, clientY);
+    if (cellule === null) {
+      this.rendu.definirApercuFeu(null);
+      return;
+    }
+    const valide = this.grille.peutPlacerFeuCirculation(cellule.x, cellule.y);
+    this.rendu.definirApercuFeu({
+      x: cellule.x,
+      y: cellule.y,
+      valide,
+    });
+  }
+
+  private mettreAJourApercuAutorouteDepuisEcran(
+    clientX: number,
+    clientY: number,
+  ): void {
+    const cellule = this.rendu.convertirEcranVersGrille(clientX, clientY);
+    if (cellule === null) {
+      if (this.departAutoroute !== null) {
+        this.rendu.definirApercuAutoroute({
+          depart: this.departAutoroute,
+          arrivee: null,
+          valide: true,
+        });
+      } else {
+        this.rendu.definirApercuAutoroute(null);
+      }
+      return;
+    }
+
+    if (this.departAutoroute !== null) {
+      const memeCase =
+        cellule.x === this.departAutoroute.x &&
+        cellule.y === this.departAutoroute.y;
+      if (memeCase) {
+        this.rendu.definirApercuAutoroute({
+          depart: this.departAutoroute,
+          arrivee: null,
+          valide: true,
+        });
+        return;
+      }
+      const valide = this.grille.peutPlacerAutoroute(
+        this.departAutoroute,
+        cellule,
+      );
+      this.rendu.definirApercuAutoroute({
+        depart: this.departAutoroute,
+        arrivee: cellule,
+        valide,
+      });
+      return;
+    }
+
+    const valideDepart =
+      this.grille.obtenirStockAutoroutes() > 0 &&
+      this.grille.obtenirCase(cellule.x, cellule.y) === CASE_ROUTE;
+    this.rendu.definirApercuAutoroute({
+      depart: cellule,
+      arrivee: null,
+      valide: valideDepart,
+    });
+  }
+
+  private mettreAJourDeplacementAutorouteDepuisEcran(
+    clientX: number,
+    clientY: number,
+  ): void {
+    if (this.autorouteEnDeplacement === null) {
+      return;
+    }
+    const cellule = this.rendu.convertirEcranVersGrille(clientX, clientY);
+    if (cellule === null) {
+      return;
+    }
+
+    let nouveauDepart: CoordonneesGrille;
+    let nouvelleArrivee: CoordonneesGrille;
+
+    if (this.autorouteEnDeplacement.extremite === 'DEPART') {
+      nouveauDepart = cellule;
+      nouvelleArrivee = this.autorouteEnDeplacement.arriveeInitiale;
+    } else if (this.autorouteEnDeplacement.extremite === 'ARRIVEE') {
+      nouveauDepart = this.autorouteEnDeplacement.departInitial;
+      nouvelleArrivee = cellule;
+    } else {
+      const dx = cellule.x - this.autorouteEnDeplacement.caseSaisieInitiale.x;
+      const dy = cellule.y - this.autorouteEnDeplacement.caseSaisieInitiale.y;
+      nouveauDepart = {
+        x: this.autorouteEnDeplacement.departInitial.x + dx,
+        y: this.autorouteEnDeplacement.departInitial.y + dy,
+      };
+      nouvelleArrivee = {
+        x: this.autorouteEnDeplacement.arriveeInitiale.x + dx,
+        y: this.autorouteEnDeplacement.arriveeInitiale.y + dy,
+      };
+    }
+
+    this.autorouteEnDeplacement.nouveauDepart = nouveauDepart;
+    this.autorouteEnDeplacement.nouvelleArrivee = nouvelleArrivee;
+
+    const valide = this.grille.peutPlacerAutoroute(
+      nouveauDepart,
+      nouvelleArrivee,
+      this.autorouteEnDeplacement.idAutoroute,
+    );
+    this.rendu.definirApercuAutoroute({
+      depart: nouveauDepart,
+      arrivee: nouvelleArrivee,
       valide,
     });
   }
@@ -204,15 +375,35 @@ export class InputHandler {
         evenement.clientX,
         evenement.clientY,
       );
-      if (cellule === null) {
-        return;
-      }
 
       if (
         evenement.button === CONFIG_CONTROLES.boutonSourisDroit ||
         (evenement.button === CONFIG_CONTROLES.boutonSourisGauche &&
           this.outilActif === 'GOMME')
       ) {
+        if (this.departAutoroute !== null) {
+          this.departAutoroute = null;
+          this.rendu.definirApercuAutoroute(null);
+          return;
+        }
+        const poigneeSuppression = this.rendu.detecterPoigneeAutoroute(
+          evenement.clientX,
+          evenement.clientY,
+        );
+        if (
+          poigneeSuppression !== null &&
+          poigneeSuppression.extremite === 'BADGE'
+        ) {
+          if (
+            this.grille.supprimerAutorouteParId(poigneeSuppression.idAutoroute)
+          ) {
+            this.surChangementReseau();
+          }
+          return;
+        }
+        if (cellule === null) {
+          return;
+        }
         this.enTrainDeGommer = true;
         if (this.grille.supprimerRouteOuInfrastructure(cellule.x, cellule.y)) {
           this.surChangementReseau();
@@ -224,11 +415,57 @@ export class InputHandler {
         return;
       }
 
+      if (this.departAutoroute === null) {
+        const poignee = this.rendu.detecterPoigneeAutoroute(
+          evenement.clientX,
+          evenement.clientY,
+        );
+        if (poignee !== null) {
+          const autoroute = this.grille.obtenirAutorouteParId(
+            poignee.idAutoroute,
+          );
+          if (autoroute !== null) {
+            let caseSaisie = autoroute.depart;
+            if (cellule !== null) {
+              caseSaisie = cellule;
+            }
+            this.autorouteEnDeplacement = {
+              idAutoroute: autoroute.id,
+              extremite: poignee.extremite,
+              departInitial: autoroute.depart,
+              arriveeInitiale: autoroute.arrivee,
+              caseSaisieInitiale: caseSaisie,
+              nouveauDepart: autoroute.depart,
+              nouvelleArrivee: autoroute.arrivee,
+            };
+            this.rendu.definirAutorouteEnDeplacement(autoroute.id);
+            this.rendu.definirApercuAutoroute({
+              depart: autoroute.depart,
+              arrivee: autoroute.arrivee,
+              valide: true,
+            });
+            return;
+          }
+        }
+      }
+
+      if (cellule === null) {
+        return;
+      }
+
       this.gererClicGaucheDebut(cellule);
     });
 
     window.addEventListener('pointermove', (evenement: PointerEvent) => {
       if (!this.modeEdition) {
+        return;
+      }
+
+      if (this.autorouteEnDeplacement !== null) {
+        this.mettreAJourDeplacementAutorouteDepuisEcran(
+          evenement.clientX,
+          evenement.clientY,
+        );
         return;
       }
 
@@ -238,6 +475,34 @@ export class InputHandler {
           evenement.clientY,
         );
         if (this.enTrainDeGlisserRondPoint) {
+          return;
+        }
+      }
+
+      if (this.enTrainDeGlisserFeu || this.outilActif === 'FEU_CIRCULATION') {
+        this.mettreAJourApercuFeuDepuisEcran(
+          evenement.clientX,
+          evenement.clientY,
+        );
+        if (this.enTrainDeGlisserFeu) {
+          return;
+        }
+      }
+
+      if (
+        this.enTrainDeGlisserAutorouteDepuisDock ||
+        this.enTrainDeTracerAutoroute ||
+        this.departAutoroute !== null ||
+        this.outilActif === 'AUTOROUTE'
+      ) {
+        this.mettreAJourApercuAutorouteDepuisEcran(
+          evenement.clientX,
+          evenement.clientY,
+        );
+        if (
+          this.enTrainDeGlisserAutorouteDepuisDock ||
+          this.enTrainDeTracerAutoroute
+        ) {
           return;
         }
       }
@@ -275,18 +540,43 @@ export class InputHandler {
     });
 
     window.addEventListener('pointerup', (evenement: PointerEvent) => {
+      const surCanvas = evenement.target === canvas;
+
+      if (
+        this.modeEdition &&
+        this.autorouteEnDeplacement !== null &&
+        evenement.button === CONFIG_CONTROLES.boutonSourisGauche
+      ) {
+        const deplacement = this.autorouteEnDeplacement;
+        this.autorouteEnDeplacement = null;
+        const aDeplace = this.grille.deplacerAutoroute(
+          deplacement.idAutoroute,
+          deplacement.nouveauDepart,
+          deplacement.nouvelleArrivee,
+        );
+        this.rendu.definirAutorouteEnDeplacement(null);
+        this.rendu.definirApercuAutoroute(null);
+        if (aDeplace) {
+          this.surChangementReseau();
+        }
+        this.reinitialiserGestes();
+        return;
+      }
+
       if (
         this.modeEdition &&
         this.enTrainDeGlisserRondPoint &&
         evenement.button === CONFIG_CONTROLES.boutonSourisGauche
       ) {
-        const cibleRp = this.rendu.convertirEcranVersGrille(
-          evenement.clientX,
-          evenement.clientY,
-        );
-        if (cibleRp !== null) {
-          if (this.grille.placerRondPoint(cibleRp.x, cibleRp.y)) {
-            this.surChangementReseau();
+        if (surCanvas) {
+          const cibleRp = this.rendu.convertirEcranVersGrille(
+            evenement.clientX,
+            evenement.clientY,
+          );
+          if (cibleRp !== null) {
+            if (this.grille.placerRondPoint(cibleRp.x, cibleRp.y)) {
+              this.surChangementReseau();
+            }
           }
         }
         this.rendu.definirApercuRondPoint(null);
@@ -294,19 +584,86 @@ export class InputHandler {
 
       if (
         this.modeEdition &&
+        this.enTrainDeGlisserFeu &&
+        evenement.button === CONFIG_CONTROLES.boutonSourisGauche
+      ) {
+        if (surCanvas) {
+          const cibleFeu = this.rendu.convertirEcranVersGrille(
+            evenement.clientX,
+            evenement.clientY,
+          );
+          if (cibleFeu !== null) {
+            if (this.grille.placerFeuCirculation(cibleFeu.x, cibleFeu.y)) {
+              this.surChangementReseau();
+            }
+          }
+        }
+        this.rendu.definirApercuFeu(null);
+      }
+
+      if (
+        this.modeEdition &&
+        this.enTrainDeGlisserAutorouteDepuisDock &&
+        evenement.button === CONFIG_CONTROLES.boutonSourisGauche
+      ) {
+        this.enTrainDeGlisserAutorouteDepuisDock = false;
+        if (surCanvas) {
+          const celluleDepart = this.rendu.convertirEcranVersGrille(
+            evenement.clientX,
+            evenement.clientY,
+          );
+          if (
+            celluleDepart !== null &&
+            this.grille.obtenirStockAutoroutes() > 0 &&
+            this.grille.obtenirCase(celluleDepart.x, celluleDepart.y) ===
+              CASE_ROUTE
+          ) {
+            this.departAutoroute = celluleDepart;
+            this.rendu.definirApercuAutoroute({
+              depart: celluleDepart,
+              arrivee: null,
+              valide: true,
+            });
+            return;
+          }
+        }
+        this.rendu.definirApercuAutoroute(null);
+        this.reinitialiserGestes();
+        return;
+      }
+
+      if (
+        this.modeEdition &&
         this.outilActif === 'AUTOROUTE' &&
+        this.enTrainDeTracerAutoroute &&
         this.departAutoroute !== null &&
         evenement.button === CONFIG_CONTROLES.boutonSourisGauche
       ) {
-        const arrivee = this.rendu.convertirEcranVersGrille(
-          evenement.clientX,
-          evenement.clientY,
-        );
-        if (arrivee !== null) {
-          if (this.grille.placerAutoroute(this.departAutoroute, arrivee)) {
-            this.surChangementReseau();
+        this.enTrainDeTracerAutoroute = false;
+        if (surCanvas) {
+          const arrivee = this.rendu.convertirEcranVersGrille(
+            evenement.clientX,
+            evenement.clientY,
+          );
+          if (arrivee !== null) {
+            const memeCase =
+              arrivee.x === this.departAutoroute.x &&
+              arrivee.y === this.departAutoroute.y;
+            if (memeCase) {
+              this.rendu.definirApercuAutoroute({
+                depart: this.departAutoroute,
+                arrivee: null,
+                valide: true,
+              });
+              return;
+            }
+            if (this.grille.placerAutoroute(this.departAutoroute, arrivee)) {
+              this.surChangementReseau();
+            }
           }
         }
+        this.departAutoroute = null;
+        this.rendu.definirApercuAutoroute(null);
       }
 
       this.reinitialiserGestes();
@@ -334,9 +691,13 @@ export class InputHandler {
     }
 
     if (this.outilActif === 'FEU_CIRCULATION') {
-      if (this.grille.placerFeuCirculation(cellule.x, cellule.y)) {
-        this.surChangementReseau();
-      }
+      this.enTrainDeGlisserFeu = true;
+      const valide = this.grille.peutPlacerFeuCirculation(cellule.x, cellule.y);
+      this.rendu.definirApercuFeu({
+        x: cellule.x,
+        y: cellule.y,
+        valide,
+      });
       return;
     }
 
@@ -352,8 +713,30 @@ export class InputHandler {
     }
 
     if (this.outilActif === 'AUTOROUTE') {
-      if (this.grille.obtenirCase(cellule.x, cellule.y) === CASE_ROUTE) {
+      if (this.departAutoroute !== null) {
+        this.enTrainDeTracerAutoroute = true;
+        const valide = this.grille.peutPlacerAutoroute(
+          this.departAutoroute,
+          cellule,
+        );
+        this.rendu.definirApercuAutoroute({
+          depart: this.departAutoroute,
+          arrivee: cellule,
+          valide,
+        });
+        return;
+      }
+      if (
+        this.grille.obtenirStockAutoroutes() > 0 &&
+        this.grille.obtenirCase(cellule.x, cellule.y) === CASE_ROUTE
+      ) {
         this.departAutoroute = cellule;
+        this.enTrainDeTracerAutoroute = true;
+        this.rendu.definirApercuAutoroute({
+          depart: cellule,
+          arrivee: null,
+          valide: true,
+        });
       }
     }
   }
@@ -490,6 +873,14 @@ export class InputHandler {
     this.enTrainDeTracer = false;
     this.enTrainDeGommer = false;
     this.enTrainDeGlisserRondPoint = false;
+    this.enTrainDeGlisserFeu = false;
+    this.enTrainDeGlisserAutorouteDepuisDock = false;
+    this.enTrainDeTracerAutoroute = false;
+    if (this.autorouteEnDeplacement !== null) {
+      this.autorouteEnDeplacement = null;
+      this.rendu.definirAutorouteEnDeplacement(null);
+      this.rendu.definirApercuAutoroute(null);
+    }
     this.batimentEnReorientation = null;
     this.departAutoroute = null;
     this.historiqueTrace = [];

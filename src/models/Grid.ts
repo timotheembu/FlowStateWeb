@@ -1426,7 +1426,7 @@ export class Grille {
     return true;
   }
 
-  public placerFeuCirculation(x: number, y: number): boolean {
+  public peutPlacerFeuCirculation(x: number, y: number): boolean {
     if (!this.estDansGrille(x, y)) {
       return false;
     }
@@ -1440,6 +1440,14 @@ export class Grille {
     if (this.stockFeux <= 0) {
       return false;
     }
+    return true;
+  }
+
+  public placerFeuCirculation(x: number, y: number): boolean {
+    if (!this.peutPlacerFeuCirculation(x, y)) {
+      return false;
+    }
+    const cle = this.cleCellule(x, y);
     this.feuxCirculation.set(cle, {
       x,
       y,
@@ -1638,9 +1646,10 @@ export class Grille {
     return resultat;
   }
 
-  public placerAutoroute(
+  public peutPlacerAutoroute(
     depart: CoordonneesGrille,
     arrivee: CoordonneesGrille,
+    idAutorouteAIgnorer?: string,
   ): boolean {
     if (
       !this.estDansGrille(depart.x, depart.y) ||
@@ -1657,10 +1666,44 @@ export class Grille {
     ) {
       return false;
     }
-    if (this.sontRelieesParAutoroute(depart.x, depart.y, arrivee.x, arrivee.y)) {
+    if (idAutorouteAIgnorer === undefined && this.stockAutoroutes <= 0) {
       return false;
     }
-    if (this.stockAutoroutes <= 0) {
+    for (const auto of this.autoroutes) {
+      if (idAutorouteAIgnorer !== undefined && auto.id === idAutorouteAIgnorer) {
+        continue;
+      }
+      const sensDirect =
+        auto.depart.x === depart.x &&
+        auto.depart.y === depart.y &&
+        auto.arrivee.x === arrivee.x &&
+        auto.arrivee.y === arrivee.y;
+      const sensInverse =
+        auto.depart.x === arrivee.x &&
+        auto.depart.y === arrivee.y &&
+        auto.arrivee.x === depart.x &&
+        auto.arrivee.y === depart.y;
+      if (sensDirect || sensInverse) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  public obtenirAutorouteParId(idAutoroute: string): Autoroute | null {
+    for (const auto of this.autoroutes) {
+      if (auto.id === idAutoroute) {
+        return auto;
+      }
+    }
+    return null;
+  }
+
+  public placerAutoroute(
+    depart: CoordonneesGrille,
+    arrivee: CoordonneesGrille,
+  ): boolean {
+    if (!this.peutPlacerAutoroute(depart, arrivee)) {
       return false;
     }
 
@@ -1668,10 +1711,49 @@ export class Grille {
     this.autoroutes.push({
       id: `autoroute_${numero}`,
       numero,
-      depart,
-      arrivee,
+      depart: { x: depart.x, y: depart.y },
+      arrivee: { x: arrivee.x, y: arrivee.y },
     });
     this.stockAutoroutes -= 1;
+    return true;
+  }
+
+  public deplacerAutoroute(
+    idAutoroute: string,
+    nouvelleCaseDepart: CoordonneesGrille,
+    nouvelleCaseArrivee: CoordonneesGrille,
+  ): boolean {
+    const index = this.autoroutes.findIndex((auto) => auto.id === idAutoroute);
+    if (index === -1) {
+      return false;
+    }
+    if (
+      !this.peutPlacerAutoroute(
+        nouvelleCaseDepart,
+        nouvelleCaseArrivee,
+        idAutoroute,
+      )
+    ) {
+      return false;
+    }
+
+    const existante = this.autoroutes[index];
+    this.autoroutes[index] = {
+      id: existante.id,
+      numero: existante.numero,
+      depart: { x: nouvelleCaseDepart.x, y: nouvelleCaseDepart.y },
+      arrivee: { x: nouvelleCaseArrivee.x, y: nouvelleCaseArrivee.y },
+    };
+    return true;
+  }
+
+  public supprimerAutorouteParId(idAutoroute: string): boolean {
+    const index = this.autoroutes.findIndex((auto) => auto.id === idAutoroute);
+    if (index === -1) {
+      return false;
+    }
+    this.autoroutes.splice(index, 1);
+    this.stockAutoroutes += 1;
     return true;
   }
 
