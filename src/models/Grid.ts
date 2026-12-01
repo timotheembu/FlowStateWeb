@@ -31,6 +31,13 @@ export interface CoordonneesGrille {
   readonly y: number;
 }
 
+export interface ZoneJouable {
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minY: number;
+  readonly maxY: number;
+}
+
 export interface AreteConnexion {
   readonly a: CoordonneesGrille;
   readonly b: CoordonneesGrille;
@@ -118,6 +125,7 @@ export class Grille {
   private stockFeux: number;
   private stockRondsPoints: number;
   private stockAutoroutes: number;
+  private zoneJouable: ZoneJouable;
 
   constructor(carteId: IdentifiantCarte) {
     this.largeur = TAILLE_GRILLE;
@@ -146,7 +154,121 @@ export class Grille {
     this.stockFeux = CONFIG_INFRASTRUCTURES.stockInitialFeux;
     this.stockRondsPoints = CONFIG_INFRASTRUCTURES.stockInitialRondsPoints;
     this.stockAutoroutes = CONFIG_INFRASTRUCTURES.stockInitialAutoroutes;
+    this.zoneJouable = {
+      minX: 0,
+      maxX: this.largeur - 1,
+      minY: 0,
+      maxY: this.hauteur - 1,
+    };
     this.genererTerrainPourCarte(carteId);
+  }
+
+  public definirZoneJouable(
+    minX: number,
+    maxX: number,
+    minY: number,
+    maxY: number,
+  ): void {
+    const borneMinX = Math.max(0, Math.min(this.largeur - 1, Math.floor(minX)));
+    const borneMaxX = Math.max(
+      borneMinX,
+      Math.min(this.largeur - 1, Math.ceil(maxX)),
+    );
+    const borneMinY = Math.max(0, Math.min(this.hauteur - 1, Math.floor(minY)));
+    const borneMaxY = Math.max(
+      borneMinY,
+      Math.min(this.hauteur - 1, Math.ceil(maxY)),
+    );
+    this.zoneJouable = {
+      minX: borneMinX,
+      maxX: borneMaxX,
+      minY: borneMinY,
+      maxY: borneMaxY,
+    };
+  }
+
+  public obtenirZoneJouable(): ZoneJouable {
+    return this.zoneJouable;
+  }
+
+  public estDansZoneJouable(x: number, y: number): boolean {
+    if (!this.estDansGrille(x, y)) {
+      return false;
+    }
+    if (x < this.zoneJouable.minX || x > this.zoneJouable.maxX) {
+      return false;
+    }
+    if (y < this.zoneJouable.minY || y > this.zoneJouable.maxY) {
+      return false;
+    }
+    return true;
+  }
+
+  public obtenirTypeTerrainDecor(x: number, y: number): TypeCase {
+    if (this.estDansGrille(x, y)) {
+      const cle = this.cleCellule(x, y);
+      const origine = this.terrainsOrigine.get(cle);
+      if (origine === CASE_EAU || origine === CASE_MONTAGNE) {
+        return origine;
+      }
+      const actuel = this.obtenirCase(x, y);
+      if (actuel === CASE_EAU || actuel === CASE_MONTAGNE) {
+        return actuel;
+      }
+      return CASE_VIDE;
+    }
+
+    const definition: DefinitionCarte = CARTES_DISPONIBLES[this.carteId];
+
+    for (const riviere of definition.rivieres) {
+      if (riviere.axe === 'horizontal') {
+        const prolongeGauche = riviere.debut <= 0 && x < 0;
+        const prolongeDroite = riviere.fin >= this.largeur - 1 && x >= this.largeur;
+        if (prolongeGauche || prolongeDroite) {
+          const centre =
+            riviere.positionBase +
+            Math.sin(x * riviere.frequence + riviere.phase) * riviere.amplitude;
+          if (Math.abs(y - centre) <= riviere.demiLargeur) {
+            return CASE_EAU;
+          }
+        }
+      } else {
+        const prolongeHaut = riviere.debut <= 0 && y < 0;
+        const prolongeBas = riviere.fin >= this.hauteur - 1 && y >= this.hauteur;
+        if (prolongeHaut || prolongeBas) {
+          const centre =
+            riviere.positionBase +
+            Math.sin(y * riviere.frequence + riviere.phase) * riviere.amplitude;
+          if (Math.abs(x - centre) <= riviere.demiLargeur) {
+            return CASE_EAU;
+          }
+        }
+      }
+    }
+
+    for (const bassin of definition.bassins) {
+      const dx = (x - bassin.centreX) / bassin.rayonX;
+      const dy = (y - bassin.centreY) / bassin.rayonY;
+      if (dx * dx + dy * dy <= 1) {
+        return CASE_EAU;
+      }
+    }
+
+    for (const massif of definition.massifs) {
+      const dx = (x - massif.centreX) / massif.rayonX;
+      const dy = (y - massif.centreY) / massif.rayonY;
+      const angle = Math.atan2(dy, dx);
+      const modulation =
+        1 +
+        Math.sin(angle * CONFIG_RENDU.facteurHarmoniqueMassif + massif.phase) *
+          massif.facteurOndulation;
+      const distanceNormalisee = Math.sqrt(dx * dx + dy * dy);
+      if (distanceNormalisee <= modulation) {
+        return CASE_MONTAGNE;
+      }
+    }
+
+    return CASE_VIDE;
   }
 
   public obtenirLargeur(): number {
@@ -264,7 +386,7 @@ export class Grille {
       for (let dx = 0; dx < largeurCases; dx += 1) {
         const cx = origineX + dx;
         const cy = origineY + dy;
-        if (!this.estDansGrille(cx, cy)) {
+        if (!this.estDansZoneJouable(cx, cy)) {
           return false;
         }
         if (this.obtenirCase(cx, cy) !== CASE_VIDE) {
@@ -319,7 +441,7 @@ export class Grille {
 
     for (const candidat of candidats) {
       if (
-        this.estDansGrille(candidat.sortie.x, candidat.sortie.y) &&
+        this.estDansZoneJouable(candidat.sortie.x, candidat.sortie.y) &&
         this.obtenirCase(candidat.sortie.x, candidat.sortie.y) === CASE_VIDE
       ) {
         return candidat;
@@ -347,7 +469,7 @@ export class Grille {
       const sx = x + dir.x;
       const sy = y + dir.y;
       if (
-        this.estDansGrille(sx, sy) &&
+        this.estDansZoneJouable(sx, sy) &&
         this.obtenirCase(sx, sy) === CASE_VIDE &&
         !this.aCroisementDiagonalInvalide(x, y, sx, sy)
       ) {
@@ -662,7 +784,7 @@ export class Grille {
   }
 
   public peutPlacerRoute(x: number, y: number): boolean {
-    if (!this.estDansGrille(x, y)) {
+    if (!this.estDansZoneJouable(x, y)) {
       return false;
     }
     const typeActuel = this.obtenirCase(x, y);
@@ -828,7 +950,7 @@ export class Grille {
     ancrage: CoordonneesGrille,
     sortie: CoordonneesGrille,
   ): boolean {
-    if (!this.estDansGrille(sortie.x, sortie.y)) {
+    if (!this.estDansZoneJouable(sortie.x, sortie.y)) {
       return false;
     }
     if (!this.sontAdjacentes(ancrage.x, ancrage.y, sortie.x, sortie.y)) {
@@ -857,7 +979,7 @@ export class Grille {
       for (let dx = 0; dx < largeurCases; dx += 1) {
         const cx = origineX + dx;
         const cy = origineY + dy;
-        if (!this.estDansGrille(cx, cy)) {
+        if (!this.estDansZoneJouable(cx, cy)) {
           return false;
         }
         const t = this.obtenirCase(cx, cy);
@@ -982,8 +1104,8 @@ export class Grille {
     nouvelleSortieY: number,
   ): boolean {
     if (
-      !this.estDansGrille(batimentX, batimentY) ||
-      !this.estDansGrille(nouvelleSortieX, nouvelleSortieY)
+      !this.estDansZoneJouable(batimentX, batimentY) ||
+      !this.estDansZoneJouable(nouvelleSortieX, nouvelleSortieY)
     ) {
       return false;
     }
@@ -1115,7 +1237,7 @@ export class Grille {
   }
 
   public connecterCases(ax: number, ay: number, bx: number, by: number): boolean {
-    if (!this.estDansGrille(ax, ay) || !this.estDansGrille(bx, by)) {
+    if (!this.estDansZoneJouable(ax, ay) || !this.estDansZoneJouable(bx, by)) {
       return false;
     }
     if (!this.sontAdjacentes(ax, ay, bx, by)) {
@@ -1470,7 +1592,7 @@ export class Grille {
   }
 
   public peutPlacerFeuCirculation(x: number, y: number): boolean {
-    if (!this.estDansGrille(x, y)) {
+    if (!this.estDansZoneJouable(x, y)) {
       return false;
     }
     if (this.obtenirCase(x, y) !== CASE_ROUTE) {
@@ -1595,7 +1717,7 @@ export class Grille {
   }
 
   public peutPlacerRondPoint(x: number, y: number): boolean {
-    if (!this.estDansGrille(x, y)) {
+    if (!this.estDansZoneJouable(x, y)) {
       return false;
     }
     if (this.stockRondsPoints <= 0) {
@@ -1619,7 +1741,7 @@ export class Grille {
       for (let dx = -rayon; dx <= rayon; dx += 1) {
         const nx = x + dx;
         const ny = y + dy;
-        if (!this.estDansGrille(nx, ny)) {
+        if (!this.estDansZoneJouable(nx, ny)) {
           return false;
         }
         const typeVoisin = this.obtenirCase(nx, ny);
@@ -1752,8 +1874,8 @@ export class Grille {
     idAutorouteAIgnorer?: string,
   ): boolean {
     if (
-      !this.estDansGrille(depart.x, depart.y) ||
-      !this.estDansGrille(arrivee.x, arrivee.y)
+      !this.estDansZoneJouable(depart.x, depart.y) ||
+      !this.estDansZoneJouable(arrivee.x, arrivee.y)
     ) {
       return false;
     }

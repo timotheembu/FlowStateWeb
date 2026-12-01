@@ -523,6 +523,22 @@ export const QUANTITE_BONUS_TUNNEL = 1;
 export const QUANTITE_BONUS_FEU = 2;
 export const QUANTITE_BONUS_ROND_POINT = 1;
 export const QUANTITE_BONUS_AUTOROUTE = 1;
+export const FREQUENCE_BONUS_SEMAINES = 2;
+export const DUREE_ONDE_APPARITION = 1.6;
+export const RAYON_MAX_ONDE_APPARITION = 2.6;
+export const MARGE_DECOR_EXTERIEUR_CASES = 18;
+export const RAYON_ZONE_JOUABLE_INITIAL = 6;
+export const MARGE_ZONE_JOUABLE_AUTOUR_SPAWN = 2;
+
+export const CONFIG_ONDE_APPARITION = {
+  dureeSec: DUREE_ONDE_APPARITION,
+  rayonMinCases: 0.35,
+  rayonMaxCases: RAYON_MAX_ONDE_APPARITION,
+  decalageSecondAnneau: 0.24,
+  epaisseurAnneauPx: 3.2,
+  facteurAffinementEpaisseur: 0.45,
+  alphaInitial: 0.85,
+} as const;
 
 export const CONFIG_PROGRESSION = {
   intervalleSpawnInitialSec: INTERVALLE_SPAWN_INITIAL,
@@ -562,6 +578,8 @@ export const CONFIG_PROGRESSION = {
   nbMaxTentativesPlacement: 140,
   margeBordGrilleSpawn: 2,
   margeVisibleAutourSpawnCases: 3,
+  rayonZoneJouableInitialCases: RAYON_ZONE_JOUABLE_INITIAL,
+  margeZoneJouableAutourSpawnCases: MARGE_ZONE_JOUABLE_AUTOUR_SPAWN,
 } as const;
 
 export const BONUS_PRIORITAIRES_TRAFIC: readonly TypeBonusHebdomadaire[] = [
@@ -572,6 +590,7 @@ export const BONUS_PRIORITAIRES_TRAFIC: readonly TypeBonusHebdomadaire[] = [
 export const CONFIG_TEMPS_ET_RECOMPENSES = {
   dureeJourneeSec: 6.5,
   joursSemaine: ['LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM', 'DIM'] as const,
+  frequenceBonusSemaines: FREQUENCE_BONUS_SEMAINES,
   nbOffresParLundi: 2,
   probabiliteInversionOrdrePrioritaire: 0.5,
   bonusPrioritairesTrafic: BONUS_PRIORITAIRES_TRAFIC,
@@ -755,6 +774,14 @@ export const CONFIG_RENDU = {
   facteurPasRiviere: 0.25,
   facteurHarmoniqueMassif: 3,
   msParSeconde: 1000,
+  margeDecorExterieurCases: MARGE_DECOR_EXTERIEUR_CASES,
+  couleurHachuresEdition: 0x6b7280,
+  alphaHachuresEdition: 0.28,
+  alphaVoileHorsLimites: 0.08,
+  espacementHachuresEditionPx: 10,
+  epaisseurHachuresEditionPx: 1.6,
+  alphaBordureZoneJouable: 0.32,
+  epaisseurBordureZoneJouablePx: 1.5,
 } as const;
 
 export const CONFIG_TEST_ETAPE_1 = {

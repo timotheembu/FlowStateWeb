@@ -185,6 +185,7 @@ async function demarrer(): Promise<void> {
       rendu.mettreAJourEntites(
         moteur.obtenirUsines(),
         moteur.obtenirVoitures(),
+        moteur.obtenirOndesApparition(),
       );
     }
 

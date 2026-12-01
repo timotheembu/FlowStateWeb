@@ -5,12 +5,14 @@ import {
   CONFIG_CAMERA,
   CONFIG_CONTROLES,
   CONFIG_INFRASTRUCTURES,
+  CONFIG_ONDE_APPARITION,
   CONFIG_PARKING_USINE,
   CONFIG_RENDU,
   CONFIG_RENDU_ENTITES,
   CONFIG_RENDU_INFRASTRUCTURES,
   CONFIG_ROUTES,
   COULEURS_RESEAU,
+  CouleurReseau,
   TAILLE_CASE_PX,
   THEMES_VISUELS,
   ThemeVisuel,
@@ -35,6 +37,13 @@ export interface ApercuAutoroute {
   readonly depart: CoordonneesGrille;
   readonly arrivee: CoordonneesGrille | null;
   readonly valide: boolean;
+}
+
+export interface OndeApparitionRendu {
+  readonly x: number;
+  readonly y: number;
+  readonly couleur: CouleurReseau;
+  readonly tempsEcouleSec: number;
 }
 
 export type ExtremitePoigneeAutoroute = 'DEPART' | 'ARRIVEE' | 'BADGE';
@@ -85,6 +94,8 @@ export class PixiRenderer {
   private readonly calqueDemandes: Graphics;
   private readonly calqueFeux: Graphics;
   private readonly calqueAutoroutes: Container;
+  private readonly calqueOndesApparition: Graphics;
+  private readonly calqueHachuresEdition: Graphics;
   private readonly calqueApercuEdition: Graphics;
   private readonly graphiquesVoitures: Map<string, Graphics>;
   private readonly calqueVignettage: Graphics;
@@ -117,6 +128,8 @@ export class PixiRenderer {
     this.calqueDemandes = new Graphics();
     this.calqueFeux = new Graphics();
     this.calqueAutoroutes = new Container();
+    this.calqueOndesApparition = new Graphics();
+    this.calqueHachuresEdition = new Graphics();
     this.calqueApercuEdition = new Graphics();
     this.graphiquesVoitures = new Map<string, Graphics>();
     this.calqueVignettage = new Graphics();
@@ -143,7 +156,7 @@ export class PixiRenderer {
       antialias: true,
       autoDensity: true,
       resolution: window.devicePixelRatio || 1,
-      backgroundColor: this.theme.fondExterieur,
+      backgroundColor: this.theme.fondTerrain,
     });
 
     conteneurHtml.appendChild(this.application.canvas);
@@ -163,7 +176,10 @@ export class PixiRenderer {
   public definirModeEdition(actif: boolean): void {
     this.modeEdition = actif;
     this.calqueGrille.visible = actif;
-    if (!actif) {
+    this.calqueHachuresEdition.visible = actif;
+    if (actif) {
+      this.dessinerGrilleEtHachuresEdition();
+    } else {
       this.effacerTousLesApercus();
     }
   }
@@ -208,9 +224,10 @@ export class PixiRenderer {
   ): void {
     this.grille = nouvelleGrille;
     this.theme = THEMES_VISUELS[nouveauThemeId];
-    this.application.renderer.background.color = this.theme.fondExterieur;
+    this.application.renderer.background.color = this.theme.fondTerrain;
     this.graphiquesVoitures.clear();
     this.calqueVoitures.removeChildren();
+    this.calqueOndesApparition.clear();
     this.dessinerScene();
     this.centrerCamera();
     this.dessinerVignettage();
@@ -344,6 +361,7 @@ export class PixiRenderer {
     maisons: readonly Maison[],
     usines: readonly Usine[],
   ): void {
+    this.dessinerGrilleEtHachuresEdition();
     this.dessinerPontsEtTunnels();
     this.dessinerReseauRoutierUnifie(maisons, usines);
     this.dessinerBatiments(maisons, usines);
@@ -356,10 +374,12 @@ export class PixiRenderer {
   public mettreAJourEntites(
     usines: readonly Usine[],
     voitures: readonly Voiture[],
+    ondesApparition?: readonly OndeApparitionRendu[],
   ): void {
     this.dessinerDemandes(usines);
     this.dessinerFeux();
     this.mettreAJourVoitures(voitures);
+    this.dessinerOndesApparition(ondesApparition ?? []);
   }
 
   private dessinerScene(): void {
@@ -367,37 +387,22 @@ export class PixiRenderer {
 
     const largeurMonde = this.grille.obtenirLargeur() * TAILLE_CASE_PX;
     const hauteurMonde = this.grille.obtenirHauteur() * TAILLE_CASE_PX;
+    const margeDecorPx =
+      CONFIG_RENDU.margeDecorExterieurCases * TAILLE_CASE_PX;
 
     const plateau = new Graphics();
-    const marge = CONFIG_RENDU.margePlateauPx;
-    const rayon = CONFIG_RENDU.rayonPlateauPx;
-
     plateau
-      .roundRect(
-        -marge + CONFIG_RENDU.decalageOmbreX,
-        -marge + CONFIG_RENDU.decalageOmbreY,
-        largeurMonde + marge * CONFIG_RENDU.diviseurDemiCase,
-        hauteurMonde + marge * CONFIG_RENDU.diviseurDemiCase,
-        rayon,
-      )
-      .fill({
-        color: this.theme.ombrePortee,
-        alpha: this.theme.alphaOmbrePortee,
-      });
-
-    plateau
-      .roundRect(
-        -marge,
-        -marge,
-        largeurMonde + marge * CONFIG_RENDU.diviseurDemiCase,
-        hauteurMonde + marge * CONFIG_RENDU.diviseurDemiCase,
-        rayon,
+      .rect(
+        -margeDecorPx,
+        -margeDecorPx,
+        largeurMonde + margeDecorPx * CONFIG_RENDU.diviseurDemiCase,
+        hauteurMonde + margeDecorPx * CONFIG_RENDU.diviseurDemiCase,
       )
       .fill({ color: this.theme.fondTerrain });
 
     this.conteneurMonde.addChild(plateau);
 
-    this.calqueGrille = this.creerCalqueGrille(largeurMonde, hauteurMonde);
+    this.calqueGrille = new Graphics();
     this.calqueGrille.visible = this.modeEdition;
     this.conteneurMonde.addChild(this.calqueGrille);
 
@@ -416,7 +421,13 @@ export class PixiRenderer {
     this.conteneurMonde.addChild(this.calqueDemandes);
     this.conteneurMonde.addChild(this.calqueFeux);
     this.conteneurMonde.addChild(this.calqueAutoroutes);
+    this.conteneurMonde.addChild(this.calqueOndesApparition);
+
+    this.calqueHachuresEdition.visible = this.modeEdition;
+    this.conteneurMonde.addChild(this.calqueHachuresEdition);
     this.conteneurMonde.addChild(this.calqueApercuEdition);
+
+    this.dessinerGrilleEtHachuresEdition();
 
     this.conteneurMonde.pivot.set(
       largeurMonde / CONFIG_RENDU.diviseurDemiCase,
@@ -1882,28 +1893,182 @@ export class PixiRenderer {
     return gfx;
   }
 
-  private creerCalqueGrille(largeurMonde: number, hauteurMonde: number): Graphics {
-    const graphiques = new Graphics();
-    const nbColonnes = this.grille.obtenirLargeur();
-    const nbLignes = this.grille.obtenirHauteur();
+  private dessinerOndesApparition(
+    ondes: readonly OndeApparitionRendu[],
+  ): void {
+    this.calqueOndesApparition.clear();
+    if (ondes.length === 0) {
+      return;
+    }
 
-    for (let x = 0; x <= nbColonnes; x += 1) {
+    const demiCase = TAILLE_CASE_PX / CONFIG_RENDU.diviseurDemiCase;
+    const duree = CONFIG_ONDE_APPARITION.dureeSec;
+    const rayonMin = CONFIG_ONDE_APPARITION.rayonMinCases;
+    const rayonMax = CONFIG_ONDE_APPARITION.rayonMaxCases;
+    const decalages: readonly number[] = [
+      0,
+      CONFIG_ONDE_APPARITION.decalageSecondAnneau,
+    ];
+
+    for (const onde of ondes) {
+      const cx = onde.x * TAILLE_CASE_PX + demiCase;
+      const cy = onde.y * TAILLE_CASE_PX + demiCase;
+      const couleur = COULEURS_RESEAU[onde.couleur].principal;
+      const avancementGlobal = onde.tempsEcouleSec / duree;
+
+      for (const decalage of decalages) {
+        const progression = (avancementGlobal - decalage) / (1 - decalage);
+        if (progression <= 0 || progression >= 1) {
+          continue;
+        }
+        const reste = 1 - progression;
+        const progressionDouce = 1 - reste * reste;
+        const rayonPx =
+          (rayonMin + (rayonMax - rayonMin) * progressionDouce) *
+          TAILLE_CASE_PX;
+        const alpha = CONFIG_ONDE_APPARITION.alphaInitial * reste;
+        const epaisseur =
+          CONFIG_ONDE_APPARITION.epaisseurAnneauPx *
+          (1 - progression * CONFIG_ONDE_APPARITION.facteurAffinementEpaisseur);
+
+        this.calqueOndesApparition.circle(cx, cy, rayonPx).stroke({
+          color: couleur,
+          width: epaisseur,
+          alpha,
+        });
+      }
+    }
+  }
+
+  private dessinerGrilleEtHachuresEdition(): void {
+    this.calqueGrille.clear();
+    this.calqueHachuresEdition.clear();
+
+    const zone = this.grille.obtenirZoneJouable();
+    const zoneMinXPx = zone.minX * TAILLE_CASE_PX;
+    const zoneMaxXPx = (zone.maxX + 1) * TAILLE_CASE_PX;
+    const zoneMinYPx = zone.minY * TAILLE_CASE_PX;
+    const zoneMaxYPx = (zone.maxY + 1) * TAILLE_CASE_PX;
+
+    for (let x = zone.minX; x <= zone.maxX + 1; x += 1) {
       const posX = x * TAILLE_CASE_PX;
-      graphiques.moveTo(posX, 0).lineTo(posX, hauteurMonde);
+      this.calqueGrille.moveTo(posX, zoneMinYPx).lineTo(posX, zoneMaxYPx);
     }
 
-    for (let y = 0; y <= nbLignes; y += 1) {
+    for (let y = zone.minY; y <= zone.maxY + 1; y += 1) {
       const posY = y * TAILLE_CASE_PX;
-      graphiques.moveTo(0, posY).lineTo(largeurMonde, posY);
+      this.calqueGrille.moveTo(zoneMinXPx, posY).lineTo(zoneMaxXPx, posY);
     }
 
-    graphiques.stroke({
+    this.calqueGrille.stroke({
       color: this.theme.ligneGrille,
       width: CONFIG_RENDU.epaisseurLigneGrille,
       alpha: this.theme.alphaLigneGrille,
     });
 
-    return graphiques;
+    const largeurMonde = this.grille.obtenirLargeur() * TAILLE_CASE_PX;
+    const hauteurMonde = this.grille.obtenirHauteur() * TAILLE_CASE_PX;
+    const margeDecorPx =
+      CONFIG_RENDU.margeDecorExterieurCases * TAILLE_CASE_PX;
+    const decorMinX = -margeDecorPx;
+    const decorMaxX = largeurMonde + margeDecorPx;
+    const decorMinY = -margeDecorPx;
+    const decorMaxY = hauteurMonde + margeDecorPx;
+
+    const bandesExterieures: ReadonlyArray<{
+      readonly x0: number;
+      readonly y0: number;
+      readonly x1: number;
+      readonly y1: number;
+    }> = [
+      { x0: decorMinX, y0: decorMinY, x1: decorMaxX, y1: zoneMinYPx },
+      { x0: decorMinX, y0: zoneMaxYPx, x1: decorMaxX, y1: decorMaxY },
+      { x0: decorMinX, y0: zoneMinYPx, x1: zoneMinXPx, y1: zoneMaxYPx },
+      { x0: zoneMaxXPx, y0: zoneMinYPx, x1: decorMaxX, y1: zoneMaxYPx },
+    ];
+
+    for (const bande of bandesExterieures) {
+      if (bande.x1 <= bande.x0 || bande.y1 <= bande.y0) {
+        continue;
+      }
+      this.calqueHachuresEdition
+        .rect(
+          bande.x0,
+          bande.y0,
+          bande.x1 - bande.x0,
+          bande.y1 - bande.y0,
+        )
+        .fill({
+          color: CONFIG_RENDU.couleurHachuresEdition,
+          alpha: CONFIG_RENDU.alphaVoileHorsLimites,
+        });
+    }
+
+    let aDesHachures = false;
+    for (const bande of bandesExterieures) {
+      if (bande.x1 <= bande.x0 || bande.y1 <= bande.y0) {
+        continue;
+      }
+      if (
+        this.dessinerHachuresDansRectangle(
+          this.calqueHachuresEdition,
+          bande.x0,
+          bande.y0,
+          bande.x1,
+          bande.y1,
+        )
+      ) {
+        aDesHachures = true;
+      }
+    }
+
+    if (aDesHachures) {
+      this.calqueHachuresEdition.stroke({
+        color: CONFIG_RENDU.couleurHachuresEdition,
+        width: CONFIG_RENDU.epaisseurHachuresEditionPx,
+        alpha: CONFIG_RENDU.alphaHachuresEdition,
+      });
+    }
+
+    this.calqueHachuresEdition
+      .rect(
+        zoneMinXPx,
+        zoneMinYPx,
+        zoneMaxXPx - zoneMinXPx,
+        zoneMaxYPx - zoneMinYPx,
+      )
+      .stroke({
+        color: CONFIG_RENDU.couleurHachuresEdition,
+        width: CONFIG_RENDU.epaisseurBordureZoneJouablePx,
+        alpha: CONFIG_RENDU.alphaBordureZoneJouable,
+      });
+  }
+
+  private dessinerHachuresDansRectangle(
+    gfx: Graphics,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+  ): boolean {
+    const pas = CONFIG_RENDU.espacementHachuresEditionPx * Math.SQRT2;
+    const cMin = x0 + y0;
+    const cMax = x1 + y1;
+    const depart = Math.ceil(cMin / pas) * pas;
+    let trace = false;
+
+    for (let c = depart; c <= cMax; c += pas) {
+      const segMinX = Math.max(x0, c - y1);
+      const segMaxX = Math.min(x1, c - y0);
+      if (segMaxX > segMinX) {
+        const yDepart = c - segMinX;
+        const yArrivee = c - segMaxX;
+        gfx.moveTo(segMinX, yDepart).lineTo(segMaxX, yArrivee);
+        trace = true;
+      }
+    }
+
+    return trace;
   }
 
   private creerCalqueEau(): Graphics {
@@ -1994,11 +2159,16 @@ export class PixiRenderer {
   ): void {
     const largeur = this.grille.obtenirLargeur();
     const hauteur = this.grille.obtenirHauteur();
+    const marge = CONFIG_RENDU.margeDecorExterieurCases;
+    const minX = -marge;
+    const maxX = largeur + marge - 1;
+    const minY = -marge;
+    const maxY = hauteur + marge - 1;
     const demiCase = TAILLE_CASE_PX / CONFIG_RENDU.diviseurDemiCase;
 
-    for (let y = 0; y < hauteur; y += 1) {
-      for (let x = 0; x < largeur; x += 1) {
-        if (this.grille.obtenirCase(x, y) !== typeCible) {
+    for (let y = minY; y <= maxY; y += 1) {
+      for (let x = minX; x <= maxX; x += 1) {
+        if (this.grille.obtenirTypeTerrainDecor(x, y) !== typeCible) {
           continue;
         }
         const cx = x * TAILLE_CASE_PX + demiCase + decalageX;
@@ -2009,9 +2179,9 @@ export class PixiRenderer {
     graphiques.fill({ color: couleur, alpha });
 
     let possedeLiaison = false;
-    for (let y = 0; y < hauteur; y += 1) {
-      for (let x = 0; x < largeur; x += 1) {
-        if (this.grille.obtenirCase(x, y) !== typeCible) {
+    for (let y = minY; y <= maxY; y += 1) {
+      for (let x = minX; x <= maxX; x += 1) {
+        if (this.grille.obtenirTypeTerrainDecor(x, y) !== typeCible) {
           continue;
         }
         const cx1 = x * TAILLE_CASE_PX + demiCase + decalageX;
@@ -2020,7 +2190,7 @@ export class PixiRenderer {
         for (const dir of DIRECTIONS_RACCORD) {
           const nx = x + dir.dx;
           const ny = y + dir.dy;
-          if (this.grille.obtenirCase(nx, ny) === typeCible) {
+          if (this.grille.obtenirTypeTerrainDecor(nx, ny) === typeCible) {
             const cx2 = nx * TAILLE_CASE_PX + demiCase + decalageX;
             const cy2 = ny * TAILLE_CASE_PX + demiCase + decalageY;
             graphiques.moveTo(cx1, cy1).lineTo(cx2, cy2);
@@ -2046,6 +2216,12 @@ export class PixiRenderer {
     const hauteurEcran = this.application.screen.height;
     const largeurMonde = this.grille.obtenirLargeur() * TAILLE_CASE_PX;
     const hauteurMonde = this.grille.obtenirHauteur() * TAILLE_CASE_PX;
+    const margeDecorPx =
+      CONFIG_RENDU.margeDecorExterieurCases * TAILLE_CASE_PX;
+    const largeurDecorEtendu =
+      largeurMonde + margeDecorPx * CONFIG_RENDU.diviseurDemiCase;
+    const hauteurDecorEtendu =
+      hauteurMonde + margeDecorPx * CONFIG_RENDU.diviseurDemiCase;
 
     const centreGrilleX = largeurMonde / CONFIG_RENDU.diviseurDemiCase;
     const centreGrilleY = hauteurMonde / CONFIG_RENDU.diviseurDemiCase;
@@ -2063,6 +2239,10 @@ export class PixiRenderer {
 
     const echelleX = largeurEcran / largeurMonde;
     const echelleY = hauteurEcran / hauteurMonde;
+    const zoomCouvertureMin = Math.max(
+      largeurEcran / largeurDecorEtendu,
+      hauteurEcran / hauteurDecorEtendu,
+    );
     const zoomAdapte =
       Math.min(echelleX, echelleY) *
       CONFIG_CAMERA.facteurCadrageInitial *
@@ -2070,7 +2250,7 @@ export class PixiRenderer {
 
     this.zoomMinAutorise = Math.min(
       CONFIG_CAMERA.zoomMax,
-      Math.max(CONFIG_CAMERA.zoomMin, zoomAdapte),
+      Math.max(CONFIG_CAMERA.zoomMin, zoomCouvertureMin, zoomAdapte),
     );
     this.zoomActuel = this.bornerZoom(zoomAdapte);
     this.conteneurMonde.scale.set(this.zoomActuel);
@@ -2078,6 +2258,52 @@ export class PixiRenderer {
       largeurEcran / CONFIG_RENDU.diviseurDemiCase,
       hauteurEcran / CONFIG_RENDU.diviseurDemiCase,
     );
+    this.bornerPositionCamera();
+  }
+
+  private bornerPositionCamera(): void {
+    const largeurEcran = this.application.screen.width;
+    const hauteurEcran = this.application.screen.height;
+    const largeurMonde = this.grille.obtenirLargeur() * TAILLE_CASE_PX;
+    const hauteurMonde = this.grille.obtenirHauteur() * TAILLE_CASE_PX;
+    const margeDecorPx =
+      CONFIG_RENDU.margeDecorExterieurCases * TAILLE_CASE_PX;
+
+    const mondeMinX = -margeDecorPx;
+    const mondeMaxX = largeurMonde + margeDecorPx;
+    const mondeMinY = -margeDecorPx;
+    const mondeMaxY = hauteurMonde + margeDecorPx;
+
+    const pivotX = this.conteneurMonde.pivot.x;
+    const pivotY = this.conteneurMonde.pivot.y;
+    const echelle = this.zoomActuel;
+
+    const minPosX = largeurEcran - (mondeMaxX - pivotX) * echelle;
+    const maxPosX = (pivotX - mondeMinX) * echelle;
+    const minPosY = hauteurEcran - (mondeMaxY - pivotY) * echelle;
+    const maxPosY = (pivotY - mondeMinY) * echelle;
+
+    if (minPosX <= maxPosX) {
+      if (this.conteneurMonde.position.x < minPosX) {
+        this.conteneurMonde.position.x = minPosX;
+      } else if (this.conteneurMonde.position.x > maxPosX) {
+        this.conteneurMonde.position.x = maxPosX;
+      }
+    } else {
+      this.conteneurMonde.position.x =
+        largeurEcran / CONFIG_RENDU.diviseurDemiCase;
+    }
+
+    if (minPosY <= maxPosY) {
+      if (this.conteneurMonde.position.y < minPosY) {
+        this.conteneurMonde.position.y = minPosY;
+      } else if (this.conteneurMonde.position.y > maxPosY) {
+        this.conteneurMonde.position.y = maxPosY;
+      }
+    } else {
+      this.conteneurMonde.position.y =
+        hauteurEcran / CONFIG_RENDU.diviseurDemiCase;
+    }
   }
 
   private dessinerVignettage(): void {
@@ -2135,6 +2361,7 @@ export class PixiRenderer {
         this.zoomActuel = nouveauZoom;
         this.conteneurMonde.scale.set(this.zoomActuel);
         this.conteneurMonde.position.set(posX, posY);
+        this.bornerPositionCamera();
       },
       { passive: false },
     );
@@ -2164,6 +2391,7 @@ export class PixiRenderer {
 
       this.conteneurMonde.position.x += dx;
       this.conteneurMonde.position.y += dy;
+      this.bornerPositionCamera();
     });
 
     window.addEventListener('pointerup', () => {

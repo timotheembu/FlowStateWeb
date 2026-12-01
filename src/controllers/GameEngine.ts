@@ -2,6 +2,7 @@ import {
   CASE_MAISON,
   CASE_USINE,
   CASE_VIDE,
+  CONFIG_ONDE_APPARITION,
   CONFIG_PROGRESSION,
   CONFIG_RENDU,
   CONFIG_TEMPS_ET_RECOMPENSES,
@@ -41,6 +42,13 @@ export interface CallbacksGameEngine {
   ) => void;
 }
 
+export interface OndeApparition {
+  readonly x: number;
+  readonly y: number;
+  readonly couleur: CouleurReseau;
+  tempsEcouleSec: number;
+}
+
 interface ExtensionDoubleReservee {
   readonly usinePrincipale: Usine;
   readonly origineExtX: number;
@@ -64,6 +72,7 @@ export class GameEngine {
   private maisons: Maison[];
   private usines: Usine[];
   private voitures: Voiture[];
+  private ondesApparition: OndeApparition[];
   private extensionsDoublesEnAttente: ExtensionDoubleReservee[];
   private scoreActuel: number;
   private jourIndex: number;
@@ -102,6 +111,7 @@ export class GameEngine {
     this.maisons = [];
     this.usines = [];
     this.voitures = [];
+    this.ondesApparition = [];
     this.extensionsDoublesEnAttente = [];
     this.scoreActuel = 0;
     this.jourIndex = 0;
@@ -149,6 +159,10 @@ export class GameEngine {
 
   public obtenirVoitures(): readonly Voiture[] {
     return this.voitures;
+  }
+
+  public obtenirOndesApparition(): readonly OndeApparition[] {
+    return this.ondesApparition;
   }
 
   public obtenirScoreActuel(): number {
@@ -261,6 +275,7 @@ export class GameEngine {
     this.maisons = [];
     this.usines = [];
     this.voitures = [];
+    this.ondesApparition = [];
     this.extensionsDoublesEnAttente = [];
     this.scoreActuel = 0;
     this.jourIndex = 0;
@@ -289,6 +304,7 @@ export class GameEngine {
       this.zoneTerrestrePrincipale,
       CONFIG_PROGRESSION.rayonSpawnInitialCases,
     );
+    this.mettreAJourZoneJouable(true);
 
     const premiereCouleur = this.obtenirProchaineCouleurReseau();
     this.faireApparaitreUsineEtMaisonAssociee(premiereCouleur);
@@ -334,8 +350,14 @@ export class GameEngine {
       if (this.jourIndex === 0) {
         this.numeroSemaine += 1;
         this.elargirRayonHebdomadaire();
-        this.declencherChoixHebdomadaire();
-        return;
+        if (
+          this.numeroSemaine %
+            CONFIG_TEMPS_ET_RECOMPENSES.frequenceBonusSemaines ===
+          0
+        ) {
+          this.declencherChoixHebdomadaire();
+          return;
+        }
       }
     }
 
@@ -365,7 +387,19 @@ export class GameEngine {
           this.zoneVisibleActuelleCases +
             CONFIG_PROGRESSION.pasDezoomParBatiment,
         );
+        this.mettreAJourZoneJouable(false);
         this.notifierCadrageCamera();
+        this.callbacks.surMiseAJourReseau();
+      }
+    }
+
+    for (let i = this.ondesApparition.length - 1; i >= 0; i -= 1) {
+      this.ondesApparition[i].tempsEcouleSec += dtSecondes;
+      if (
+        this.ondesApparition[i].tempsEcouleSec >=
+        CONFIG_ONDE_APPARITION.dureeSec
+      ) {
+        this.ondesApparition.splice(i, 1);
       }
     }
 
@@ -424,7 +458,61 @@ export class GameEngine {
       );
     }
 
+    this.mettreAJourZoneJouable(false);
     this.notifierCadrageCamera();
+    this.callbacks.surMiseAJourReseau();
+  }
+
+  private mettreAJourZoneJouable(initialisation: boolean): void {
+    const demiRayonSpawn = Math.max(
+      CONFIG_PROGRESSION.rayonZoneJouableInitialCases,
+      Math.ceil(this.rayonExpansionActuel) +
+        CONFIG_PROGRESSION.margeZoneJouableAutourSpawnCases,
+    );
+    const demiVisible = Math.ceil(
+      this.zoneVisibleActuelleCases / CONFIG_RENDU.diviseurDemiCase,
+    );
+    const demiZone = Math.max(demiRayonSpawn, demiVisible);
+
+    let nouveauMinX = this.centreQuartier.x - demiZone;
+    let nouveauMaxX = this.centreQuartier.x + demiZone;
+    let nouveauMinY = this.centreQuartier.y - demiZone;
+    let nouveauMaxY = this.centreQuartier.y + demiZone;
+
+    if (this.rayonExpansionActuel >= CONFIG_PROGRESSION.rayonSpawnMaxCases) {
+      nouveauMinX = 0;
+      nouveauMaxX = TAILLE_GRILLE - 1;
+      nouveauMinY = 0;
+      nouveauMaxY = TAILLE_GRILLE - 1;
+    }
+
+    if (!initialisation) {
+      const actuelle = this.grille.obtenirZoneJouable();
+      nouveauMinX = Math.min(actuelle.minX, nouveauMinX);
+      nouveauMaxX = Math.max(actuelle.maxX, nouveauMaxX);
+      nouveauMinY = Math.min(actuelle.minY, nouveauMinY);
+      nouveauMaxY = Math.max(actuelle.maxY, nouveauMaxY);
+    }
+
+    this.grille.definirZoneJouable(
+      nouveauMinX,
+      nouveauMaxX,
+      nouveauMinY,
+      nouveauMaxY,
+    );
+  }
+
+  private ajouterOndeApparition(
+    x: number,
+    y: number,
+    couleur: CouleurReseau,
+  ): void {
+    this.ondesApparition.push({
+      x,
+      y,
+      couleur,
+      tempsEcouleSec: 0,
+    });
   }
 
   private notifierCadrageCamera(): void {
@@ -615,6 +703,13 @@ export class GameEngine {
 
     extension.usinePrincipale.fusionnerEnDoubleUsine(secondeUsine);
     this.usines.push(secondeUsine);
+    this.ajouterOndeApparition(
+      extension.origineExtX +
+        (extension.largeurExt - 1) / CONFIG_RENDU.diviseurDemiCase,
+      extension.origineExtY +
+        (extension.hauteurExt - 1) / CONFIG_RENDU.diviseurDemiCase,
+      couleur,
+    );
     this.faireApparaitreMaisonPourCouleur(couleur);
     return true;
   }
@@ -685,6 +780,11 @@ export class GameEngine {
       acces.ancrage,
     );
     this.usines.push(usine);
+    this.ajouterOndeApparition(
+      posUsine.x + (LARGEUR_USINE_CASES - 1) / CONFIG_RENDU.diviseurDemiCase,
+      posUsine.y + (HAUTEUR_USINE_CASES - 1) / CONFIG_RENDU.diviseurDemiCase,
+      couleur,
+    );
 
     if (estDoubleReservee) {
       const origineExtX = posUsine.x + LARGEUR_USINE_CASES;
@@ -743,6 +843,7 @@ export class GameEngine {
     );
     this.maisons.push(maison);
     this.voitures.push(...maison.voitures);
+    this.ajouterOndeApparition(posMaison.x, posMaison.y, couleur);
     return true;
   }
 
@@ -845,7 +946,10 @@ export class GameEngine {
           const x = minX + Math.floor(Math.random() * (maxX - minX + 1));
           const y = minY + Math.floor(Math.random() * (maxY - minY + 1));
 
-          if (this.grille.obtenirCase(x, y) !== CASE_VIDE) {
+          if (
+            !this.grille.estDansZoneJouable(x, y) ||
+            this.grille.obtenirCase(x, y) !== CASE_VIDE
+          ) {
             continue;
           }
 
