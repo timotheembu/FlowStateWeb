@@ -43,6 +43,7 @@ export class InputHandler {
 
   private modeEdition: boolean;
   private editionVerrouillee: boolean;
+  private editionVerrouilleePause: boolean;
   private actifEnPartie: boolean;
   private outilActif: OutilEdition;
   private enTrainDeTracer: boolean;
@@ -80,6 +81,7 @@ export class InputHandler {
 
     this.modeEdition = CONFIG_CONTROLES.modeEditionInitial;
     this.editionVerrouillee = false;
+    this.editionVerrouilleePause = false;
     this.actifEnPartie = false;
     this.outilActif = 'ROUTE';
     this.enTrainDeTracer = false;
@@ -114,6 +116,21 @@ export class InputHandler {
     }
   }
 
+  public definirEditionVerrouilleePause(verrouille: boolean): void {
+    if (this.editionVerrouilleePause === verrouille) {
+      return;
+    }
+    this.editionVerrouilleePause = verrouille;
+    if (verrouille) {
+      this.reinitialiserGestes();
+      this.rendu.effacerTousLesApercus();
+    }
+  }
+
+  private estEditionBloquee(): boolean {
+    return this.editionVerrouillee || this.editionVerrouilleePause;
+  }
+
   public definirCallbackInspectionBonus(callback: () => void): void {
     this.surBasculeInspectionBonus = callback;
   }
@@ -134,6 +151,7 @@ export class InputHandler {
     this.usines = usines;
     this.modeEdition = CONFIG_CONTROLES.modeEditionInitial;
     this.editionVerrouillee = false;
+    this.editionVerrouilleePause = false;
     this.actifEnPartie = true;
     this.outilActif = 'ROUTE';
     this.reinitialiserGestes();
@@ -148,6 +166,7 @@ export class InputHandler {
     if (!actif) {
       this.modeEdition = false;
       this.editionVerrouillee = false;
+      this.editionVerrouilleePause = false;
       this.reinitialiserGestes();
       this.rendu.definirModeEdition(false);
     }
@@ -158,7 +177,7 @@ export class InputHandler {
   }
 
   public basculerModeEdition(): void {
-    if (this.editionVerrouillee) {
+    if (this.estEditionBloquee()) {
       return;
     }
     this.modeEdition = !this.modeEdition;
@@ -171,7 +190,7 @@ export class InputHandler {
   }
 
   public definirOutilActif(outil: OutilEdition): void {
-    if (this.editionVerrouillee) {
+    if (this.estEditionBloquee()) {
       return;
     }
     this.outilActif = outil;
@@ -200,7 +219,7 @@ export class InputHandler {
     clientX: number,
     clientY: number,
   ): void {
-    if (!this.actifEnPartie || this.editionVerrouillee) {
+    if (!this.actifEnPartie || this.estEditionBloquee()) {
       return;
     }
     this.definirOutilActif('ROND_POINT');
@@ -214,7 +233,7 @@ export class InputHandler {
   }
 
   public demarrerGlisserDeposerFeu(clientX: number, clientY: number): void {
-    if (!this.actifEnPartie || this.editionVerrouillee) {
+    if (!this.actifEnPartie || this.estEditionBloquee()) {
       return;
     }
     this.definirOutilActif('FEU_CIRCULATION');
@@ -231,7 +250,7 @@ export class InputHandler {
     clientX: number,
     clientY: number,
   ): void {
-    if (!this.actifEnPartie || this.editionVerrouillee) {
+    if (!this.actifEnPartie || this.estEditionBloquee()) {
       return;
     }
     this.definirOutilActif('AUTOROUTE');
@@ -465,6 +484,10 @@ export class InputHandler {
         return;
       }
 
+      if (this.editionVerrouilleePause) {
+        return;
+      }
+
       if (evenement.code === CONFIG_CONTROLES.toucheOutilRondPoint) {
         this.definirOutilActif('ROND_POINT');
       } else if (evenement.code === CONFIG_CONTROLES.toucheOutilAutoroute) {
@@ -479,7 +502,7 @@ export class InputHandler {
     });
 
     canvas.addEventListener('pointerdown', (evenement: PointerEvent) => {
-      if (!this.modeEdition || this.editionVerrouillee) {
+      if (!this.modeEdition || this.estEditionBloquee()) {
         return;
       }
 
@@ -569,7 +592,7 @@ export class InputHandler {
     });
 
     window.addEventListener('pointermove', (evenement: PointerEvent) => {
-      if (!this.modeEdition || this.editionVerrouillee) {
+      if (!this.modeEdition || this.estEditionBloquee()) {
         return;
       }
 
@@ -689,7 +712,7 @@ export class InputHandler {
     });
 
     window.addEventListener('pointerup', (evenement: PointerEvent) => {
-      if (this.editionVerrouillee) {
+      if (this.estEditionBloquee()) {
         return;
       }
       const surCanvas = evenement.target === canvas;

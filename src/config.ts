@@ -434,8 +434,12 @@ export const RAYON_DETECTION_EXTREMITE_AUTOROUTE_PX = 20;
 export const RAYON_DETECTION_BADGE_AUTOROUTE_PX = 16;
 export const MARGE_ANNULATION_DOCK_PX = 8;
 export const SEUIL_GLISSEMENT_DOCK_PX = 6;
-export const OPACITE_AUTOROUTE = 0.72;
-export const OPACITE_OMBRE_AUTOROUTE = 0.22;
+export const OPACITE_AUTOROUTE = 0.48;
+export const OPACITE_OMBRE_AUTOROUTE = 0.16;
+export const DUREE_EDITION_PAUSE = 15.0;
+export const VITESSE_RECHARGE_EDITION_PAUSE = 0.5;
+export const SEUIL_ALERTE_EDITION_PAUSE_SEC = 4.0;
+export const RAYON_ANNEAU_CHRONO_PAUSE_PX = 9;
 
 export const VITESSE_SIMULATION_PAUSE = 0;
 export const VITESSE_SIMULATION_NORMALE = 1;
@@ -595,6 +599,10 @@ export const CONFIG_TEMPS_ET_RECOMPENSES = {
   dureeJourneeSec: 6.5,
   joursSemaine: ['LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM', 'DIM'] as const,
   frequenceBonusSemaines: FREQUENCE_BONUS_SEMAINES,
+  dureeEditionPauseSec: DUREE_EDITION_PAUSE,
+  vitesseRechargeEditionPause: VITESSE_RECHARGE_EDITION_PAUSE,
+  seuilAlerteEditionPauseSec: SEUIL_ALERTE_EDITION_PAUSE_SEC,
+  rayonAnneauChronoPausePx: RAYON_ANNEAU_CHRONO_PAUSE_PX,
   nbOffresParLundi: 2,
   probabiliteInversionOrdrePrioritaire: 0.5,
   bonusPrioritairesTrafic: BONUS_PRIORITAIRES_TRAFIC,

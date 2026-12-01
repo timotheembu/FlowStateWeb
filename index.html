@@ -276,6 +276,18 @@
               <path d="M6.2 4.2L15.8 10L6.2 15.8Z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
             </svg>
           </button>
+          <div
+            id="badge-chrono-pause"
+            class="badge-chrono-pause masque"
+            title="Temps d'édition restant pendant la pause"
+            aria-label="Temps d'édition restant pendant la pause"
+          >
+            <svg viewBox="0 0 24 24" class="svg-anneau-pause" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" class="anneau-pause-fond" />
+              <circle id="anneau-chrono-pause" cx="12" cy="12" r="9" class="anneau-pause-progression" />
+            </svg>
+            <span id="texte-chrono-pause" class="texte-chrono-pause">15s</span>
+          </div>
           <button
             id="btn-vitesse-x2"
             class="btn-vitesse-horloge"

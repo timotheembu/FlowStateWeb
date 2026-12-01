@@ -4,6 +4,7 @@ import {
   CASE_MONTAGNE,
   CONFIG_APERCU_CARTE,
   CONFIG_CONTROLES,
+  CONFIG_TEMPS_ET_RECOMPENSES,
   DefinitionCarte,
   IdentifiantCarte,
   IdentifiantTheme,
@@ -73,6 +74,10 @@ export class UiManager {
   private readonly texteJour: HTMLElement;
   private readonly aiguilleHorloge: HTMLElement;
   private readonly btnPauseJeu: HTMLElement;
+  private readonly badgeChronoPause: HTMLElement;
+  private readonly anneauChronoPause: SVGCircleElement | null;
+  private readonly texteChronoPause: HTMLElement;
+  private readonly circonferenceAnneauPause: number;
   private readonly btnVitesseX2: HTMLElement;
   private readonly stockRoutes: HTMLElement;
   private readonly stockFeux: HTMLElement;
@@ -116,6 +121,24 @@ export class UiManager {
     this.texteJour = this.obtenirElement('texte-jour');
     this.aiguilleHorloge = this.obtenirElement('aiguille-horloge');
     this.btnPauseJeu = this.obtenirElement('btn-pause-jeu');
+    this.badgeChronoPause = this.obtenirElement('badge-chrono-pause');
+    const anneau = document.getElementById('anneau-chrono-pause');
+    if (anneau instanceof SVGCircleElement) {
+      this.anneauChronoPause = anneau;
+    } else {
+      this.anneauChronoPause = null;
+    }
+    this.texteChronoPause = this.obtenirElement('texte-chrono-pause');
+    this.circonferenceAnneauPause =
+      Math.PI *
+      2 *
+      CONFIG_TEMPS_ET_RECOMPENSES.rayonAnneauChronoPausePx;
+    if (this.anneauChronoPause !== null) {
+      this.anneauChronoPause.style.strokeDasharray = String(
+        this.circonferenceAnneauPause,
+      );
+      this.anneauChronoPause.style.strokeDashoffset = '0';
+    }
     this.btnVitesseX2 = this.obtenirElement('btn-vitesse-x2');
     this.stockRoutes = this.obtenirElement('stock-routes');
     this.stockFeux = this.obtenirElement('stock-feux');
@@ -264,6 +287,8 @@ export class UiManager {
     modeEdition: boolean,
     enPause: boolean,
     vitesseSimulation: VitesseSimulation,
+    tempsEditionPauseRestant: number,
+    dureeMaxEditionPause: number,
   ): void {
     this.valeurScore.textContent = String(score);
     this.texteJour.textContent = jourAbrege;
@@ -272,8 +297,36 @@ export class UiManager {
 
     if (enPause) {
       this.btnPauseJeu.classList.add('en-pause');
+      this.badgeChronoPause.classList.remove('masque');
+      const secondesRestantes = Math.ceil(tempsEditionPauseRestant);
+      this.texteChronoPause.textContent = `${secondesRestantes}s`;
+
+      let ratio = 0;
+      if (dureeMaxEditionPause > 0) {
+        ratio = Math.max(
+          0,
+          Math.min(1, tempsEditionPauseRestant / dureeMaxEditionPause),
+        );
+      }
+      if (this.anneauChronoPause !== null) {
+        this.anneauChronoPause.style.strokeDashoffset = String(
+          this.circonferenceAnneauPause * (1 - ratio),
+        );
+      }
+
+      this.badgeChronoPause.classList.remove('alerte', 'epuise');
+      if (tempsEditionPauseRestant <= 0) {
+        this.badgeChronoPause.classList.add('epuise');
+      } else if (
+        tempsEditionPauseRestant <=
+        CONFIG_TEMPS_ET_RECOMPENSES.seuilAlerteEditionPauseSec
+      ) {
+        this.badgeChronoPause.classList.add('alerte');
+      }
     } else {
       this.btnPauseJeu.classList.remove('en-pause');
+      this.badgeChronoPause.classList.add('masque');
+      this.badgeChronoPause.classList.remove('alerte', 'epuise');
     }
 
     if (vitesseSimulation === VITESSE_SIMULATION_RAPIDE) {

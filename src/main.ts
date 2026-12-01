@@ -192,6 +192,12 @@ async function demarrer(): Promise<void> {
   rendu.ajouterBoucle((dtSecondes: number) => {
     moteur.mettreAJour(dtSecondes);
 
+    if (entrees !== null) {
+      entrees.definirEditionVerrouilleePause(
+        moteur.estEditionPauseVerrouillee(),
+      );
+    }
+
     if (rendu !== null) {
       rendu.mettreAJourEntites(
         moteur.obtenirUsines(),
@@ -210,6 +216,8 @@ async function demarrer(): Promise<void> {
         entrees.estModeEdition(),
         moteur.estEnPause(),
         moteur.obtenirVitesseSimulation(),
+        moteur.obtenirTempsEditionPauseRestant(),
+        moteur.obtenirDureeMaxEditionPause(),
       );
     }
   });

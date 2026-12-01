@@ -488,6 +488,68 @@ body {
   border-color: #1e222b;
 }
 
+.badge-chrono-pause {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 9px 0 6px;
+  border-radius: 999px;
+  border: 2px solid #1e222b;
+  background: #faf8f5;
+  color: #1e222b;
+}
+
+.svg-anneau-pause {
+  width: 18px;
+  height: 18px;
+  transform: rotate(-90deg);
+  display: block;
+}
+
+.anneau-pause-fond {
+  fill: none;
+  stroke: rgba(30, 34, 43, 0.16);
+  stroke-width: 3;
+}
+
+.anneau-pause-progression {
+  fill: none;
+  stroke: #00c4d4;
+  stroke-width: 3;
+  stroke-linecap: round;
+  transition: stroke 0.15s ease;
+}
+
+.texte-chrono-pause {
+  font-size: 0.78rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  min-width: 24px;
+  text-align: right;
+}
+
+.badge-chrono-pause.alerte .anneau-pause-progression {
+  stroke: #ff6b00;
+}
+
+.badge-chrono-pause.alerte .texte-chrono-pause {
+  color: #ff6b00;
+}
+
+.badge-chrono-pause.epuise {
+  background: #ffe5f3;
+  border-color: #ff1493;
+}
+
+.badge-chrono-pause.epuise .anneau-pause-progression {
+  stroke: #ff1493;
+}
+
+.badge-chrono-pause.epuise .texte-chrono-pause {
+  color: #ff1493;
+}
+
 .btn-vitesse-horloge {
   height: 32px;
   padding: 0 10px;

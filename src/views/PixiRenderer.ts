@@ -94,6 +94,8 @@ export class PixiRenderer {
   private readonly calqueDemandes: Graphics;
   private readonly calqueFeux: Graphics;
   private readonly calqueAutoroutes: Container;
+  private readonly calqueVoituresAutoroutes: Container;
+  private readonly calqueBadgesAutoroutes: Container;
   private readonly calqueOndesApparition: Graphics;
   private readonly calqueHachuresEdition: Graphics;
   private readonly calqueApercuEdition: Graphics;
@@ -128,6 +130,8 @@ export class PixiRenderer {
     this.calqueDemandes = new Graphics();
     this.calqueFeux = new Graphics();
     this.calqueAutoroutes = new Container();
+    this.calqueVoituresAutoroutes = new Container();
+    this.calqueBadgesAutoroutes = new Container();
     this.calqueOndesApparition = new Graphics();
     this.calqueHachuresEdition = new Graphics();
     this.calqueApercuEdition = new Graphics();
@@ -227,6 +231,7 @@ export class PixiRenderer {
     this.application.renderer.background.color = this.theme.fondTerrain;
     this.graphiquesVoitures.clear();
     this.calqueVoitures.removeChildren();
+    this.calqueVoituresAutoroutes.removeChildren();
     this.calqueOndesApparition.clear();
     this.dessinerScene();
     this.centrerCamera();
@@ -421,6 +426,8 @@ export class PixiRenderer {
     this.conteneurMonde.addChild(this.calqueDemandes);
     this.conteneurMonde.addChild(this.calqueFeux);
     this.conteneurMonde.addChild(this.calqueAutoroutes);
+    this.conteneurMonde.addChild(this.calqueVoituresAutoroutes);
+    this.conteneurMonde.addChild(this.calqueBadgesAutoroutes);
     this.conteneurMonde.addChild(this.calqueOndesApparition);
 
     this.calqueHachuresEdition.visible = this.modeEdition;
@@ -1032,6 +1039,7 @@ export class PixiRenderer {
 
   private dessinerAutoroutes(): void {
     this.calqueAutoroutes.removeChildren();
+    this.calqueBadgesAutoroutes.removeChildren();
     const autoroutes = this.grille.obtenirToutesLesAutoroutes();
     if (autoroutes.length === 0) {
       return;
@@ -1046,7 +1054,7 @@ export class PixiRenderer {
     this.calqueAutoroutes.addChild(gfxCorps);
 
     const gfxBadges = new Graphics();
-    this.calqueAutoroutes.addChild(gfxBadges);
+    this.calqueBadgesAutoroutes.addChild(gfxBadges);
 
     const ox = CONFIG_RENDU_INFRASTRUCTURES.decalageOmbreAutorouteX;
     const oy = CONFIG_RENDU_INFRASTRUCTURES.decalageOmbreAutorouteY;
@@ -1113,16 +1121,6 @@ export class PixiRenderer {
           cap: 'round',
         });
 
-      this.dessinerPointillesAutoroute(
-        gfxCorps,
-        geom.ax,
-        geom.ay,
-        geom.cx,
-        geom.cy,
-        geom.bx,
-        geom.by,
-      );
-
       gfxBadges
         .circle(
           geom.milieuX,
@@ -1148,7 +1146,7 @@ export class PixiRenderer {
         CONFIG_RENDU_INFRASTRUCTURES.facteurPointMilieuBezier,
       );
       etiquette.position.set(geom.milieuX, geom.milieuY);
-      this.calqueAutoroutes.addChild(etiquette);
+      this.calqueBadgesAutoroutes.addChild(etiquette);
     }
   }
 
@@ -1236,60 +1234,6 @@ export class PixiRenderer {
           });
       }
     }
-  }
-
-  private dessinerPointillesAutoroute(
-    gfx: Graphics,
-    ax: number,
-    ay: number,
-    cx: number,
-    cy: number,
-    bx: number,
-    by: number,
-  ): void {
-    const nbSegments =
-      CONFIG_RENDU_INFRASTRUCTURES.nbEchantillonsCourbeAutoroute;
-    let cumul = 0;
-    let enTiret = true;
-    const seuilTiret = CONFIG_RENDU_INFRASTRUCTURES.longueurTiretAutoroutePx;
-    const seuilEspace =
-      CONFIG_RENDU_INFRASTRUCTURES.espacementTiretAutoroutePx;
-
-    let prec = this.evaluerPointBezierQuadratique(ax, ay, cx, cy, bx, by, 0);
-    for (let i = 1; i <= nbSegments; i += 1) {
-      const t = i / nbSegments;
-      const cour = this.evaluerPointBezierQuadratique(
-        ax,
-        ay,
-        cx,
-        cy,
-        bx,
-        by,
-        t,
-      );
-      const ds = Math.hypot(cour.x - prec.x, cour.y - prec.y);
-
-      if (enTiret) {
-        gfx.moveTo(prec.x, prec.y).lineTo(cour.x, cour.y);
-      }
-
-      cumul += ds;
-      if (enTiret && cumul >= seuilTiret) {
-        enTiret = false;
-        cumul = 0;
-      } else if (!enTiret && cumul >= seuilEspace) {
-        enTiret = true;
-        cumul = 0;
-      }
-
-      prec = cour;
-    }
-
-    gfx.stroke({
-      color: CONFIG_ROUTES.couleurPointilles,
-      width: CONFIG_RENDU_INFRASTRUCTURES.epaisseurTiretAutoroutePx,
-      cap: 'round',
-    });
   }
 
   private dessinerBatiments(
@@ -1801,6 +1745,16 @@ export class PixiRenderer {
       if (!voiture.estVisible()) {
         gfx.visible = false;
         continue;
+      }
+
+      let conteneurCible: Container;
+      if (voiture.surAutoroute) {
+        conteneurCible = this.calqueVoituresAutoroutes;
+      } else {
+        conteneurCible = this.calqueVoitures;
+      }
+      if (gfx.parent !== conteneurCible) {
+        conteneurCible.addChild(gfx);
       }
 
       gfx.visible = true;

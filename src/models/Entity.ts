@@ -35,6 +35,7 @@ interface PointItineraireVoiture {
  */
 export class Usine {
   public readonly id: string;
+  public readonly ordreApparition: number;
   public readonly x: number;
   public readonly y: number;
   public largeurCases: number;
@@ -57,8 +58,10 @@ export class Usine {
     couleur: CouleurReseau,
     caseSortie: CoordonneesGrille,
     caseAncrageSortie?: CoordonneesGrille,
+    ordreApparition = 0,
   ) {
     this.id = id;
+    this.ordreApparition = ordreApparition;
     this.x = x;
     this.y = y;
     this.largeurCases = LARGEUR_USINE_CASES;
@@ -228,6 +231,7 @@ export class Voiture {
   public y: number;
   public dirX: number;
   public dirY: number;
+  public surAutoroute: boolean;
   private etat: EtatVoiture;
   private itineraireBrut: CoordonneesGrille[];
   private itineraire: PointItineraireVoiture[];
@@ -248,6 +252,7 @@ export class Voiture {
     this.y = maisonOrigine.y;
     this.dirX = 1;
     this.dirY = 0;
+    this.surAutoroute = false;
     this.etat = 'A_LA_MAISON';
     this.itineraireBrut = [];
     this.itineraire = [];
@@ -317,6 +322,7 @@ export class Voiture {
     }
     this.x = this.maisonOrigine.x;
     this.y = this.maisonOrigine.y;
+    this.surAutoroute = false;
     if (this.indexEtape < this.itineraire.length) {
       const premiereCible = this.itineraire[this.indexEtape];
       const dx = premiereCible.x - this.x;
@@ -404,10 +410,12 @@ export class Voiture {
     grille: Grille,
   ): void {
     if (this.etat === 'A_LA_MAISON') {
+      this.surAutoroute = false;
       return;
     }
 
     if (this.etat === 'REPOS_MAISON') {
+      this.surAutoroute = false;
       this.chronoReposMaison += dtSecondes;
       if (this.chronoReposMaison >= CONFIG_ENTITES.dureeReposMaisonSec) {
         this.chronoReposMaison = 0;
@@ -417,16 +425,19 @@ export class Voiture {
     }
 
     if (this.etat === 'ATTENTE_PARKING') {
+      this.surAutoroute = false;
       this.tenterEntreeParking();
       return;
     }
 
     if (this.etat === 'MANOEUVRE_ENTREE_PARKING') {
+      this.surAutoroute = false;
       this.mettreAJourManoeuvreEntree(dtSecondes);
       return;
     }
 
     if (this.etat === 'A_L_USINE') {
+      this.surAutoroute = false;
       this.chronoArretUsine += dtSecondes;
       if (this.chronoArretUsine >= CONFIG_ENTITES.dureeArretUsineSec) {
         if (this.usineCible !== null) {
@@ -440,6 +451,7 @@ export class Voiture {
     }
 
     if (this.etat === 'MANOEUVRE_SORTIE_PARKING') {
+      this.surAutoroute = false;
       this.mettreAJourManoeuvreSortie(dtSecondes, grille);
       return;
     }
@@ -506,6 +518,7 @@ export class Voiture {
     }
 
     const estSurAutoroute = this.estSegmentAutoroute(grille, cible.caseGrille);
+    this.surAutoroute = estSurAutoroute;
     let facteurTrafic = 1;
     if (
       !estSurAutoroute &&
@@ -658,6 +671,7 @@ export class Voiture {
   }
 
   private tenterEntreeParking(): void {
+    this.surAutoroute = false;
     if (this.usineCible === null) {
       return;
     }
@@ -880,6 +894,7 @@ export class Voiture {
   }
 
   private finaliserTrajetRoute(): void {
+    this.surAutoroute = false;
     if (this.etat === 'ALLER_USINE') {
       this.tenterEntreeParking();
     } else if (this.etat === 'RETOUR_MAISON') {
@@ -907,6 +922,7 @@ export class Maison {
   public readonly y: number;
   public readonly couleur: CouleurReseau;
   public caseSortie: CoordonneesGrille;
+  public idUsineLiee: number | null;
   public readonly voitures: Voiture[];
 
   constructor(
@@ -915,12 +931,14 @@ export class Maison {
     y: number,
     couleur: CouleurReseau,
     caseSortie: CoordonneesGrille,
+    idUsineLiee: number | null = null,
   ) {
     this.id = id;
     this.x = x;
     this.y = y;
     this.couleur = couleur;
     this.caseSortie = caseSortie;
+    this.idUsineLiee = idUsineLiee;
     this.voitures = [];
 
     for (let i = 0; i < CONFIG_ENTITES.voituresParMaison; i += 1) {

@@ -81,6 +81,7 @@ export class GameEngine {
   private numeroSemaine: number;
   private enCoursDePartie: boolean;
   private enPause: boolean;
+  private tempsEditionPauseRestant: number;
   private vitesseSimulation: VitesseSimulation;
   private vitesseAvantPause:
     | typeof VITESSE_SIMULATION_NORMALE
@@ -95,6 +96,8 @@ export class GameEngine {
   private intervalleSpawnActuelSec: number;
   private indiceCouleurSuivante: number;
   private compteurEntites: number;
+  private compteurOrdreUsines: number;
+  private usinePrioritaireParCouleur: Map<CouleurReseau, Usine>;
   private zoneTerrestrePrincipale: Set<string>;
 
   constructor(
@@ -120,6 +123,8 @@ export class GameEngine {
     this.numeroSemaine = 1;
     this.enCoursDePartie = false;
     this.enPause = false;
+    this.tempsEditionPauseRestant =
+      CONFIG_TEMPS_ET_RECOMPENSES.dureeEditionPauseSec;
     this.vitesseSimulation = VITESSE_SIMULATION_NORMALE;
     this.vitesseAvantPause = VITESSE_SIMULATION_NORMALE;
     this.choixHebdomadaireActif = false;
@@ -134,6 +139,8 @@ export class GameEngine {
     this.intervalleSpawnActuelSec = CONFIG_PROGRESSION.intervalleSpawnInitialSec;
     this.indiceCouleurSuivante = 0;
     this.compteurEntites = 0;
+    this.compteurOrdreUsines = 0;
+    this.usinePrioritaireParCouleur = new Map<CouleurReseau, Usine>();
     this.zoneTerrestrePrincipale = new Set<string>();
   }
 
@@ -183,6 +190,18 @@ export class GameEngine {
 
   public estEnPause(): boolean {
     return this.enPause;
+  }
+
+  public obtenirTempsEditionPauseRestant(): number {
+    return this.tempsEditionPauseRestant;
+  }
+
+  public obtenirDureeMaxEditionPause(): number {
+    return CONFIG_TEMPS_ET_RECOMPENSES.dureeEditionPauseSec;
+  }
+
+  public estEditionPauseVerrouillee(): boolean {
+    return this.enPause && this.tempsEditionPauseRestant <= 0;
   }
 
   public obtenirVitesseSimulation(): VitesseSimulation {
@@ -284,6 +303,8 @@ export class GameEngine {
     this.numeroSemaine = 1;
     this.enCoursDePartie = true;
     this.enPause = false;
+    this.tempsEditionPauseRestant =
+      CONFIG_TEMPS_ET_RECOMPENSES.dureeEditionPauseSec;
     this.vitesseSimulation = VITESSE_SIMULATION_NORMALE;
     this.vitesseAvantPause = VITESSE_SIMULATION_NORMALE;
     this.choixHebdomadaireActif = false;
@@ -296,6 +317,8 @@ export class GameEngine {
     this.intervalleSpawnActuelSec = CONFIG_PROGRESSION.intervalleSpawnInitialSec;
     this.indiceCouleurSuivante = 0;
     this.compteurEntites = 0;
+    this.compteurOrdreUsines = 0;
+    this.usinePrioritaireParCouleur.clear();
 
     this.zoneTerrestrePrincipale = this.grille.obtenirZoneTerrestrePrincipale(
       CONFIG_PROGRESSION.rayonRechercheDepartQuartier,
@@ -330,12 +353,31 @@ export class GameEngine {
   public mettreAJour(dtSecondes: number): void {
     if (
       !this.enCoursDePartie ||
-      this.enPause ||
-      this.vitesseSimulation === VITESSE_SIMULATION_PAUSE ||
       this.choixHebdomadaireActif ||
       this.estGameOver
     ) {
       return;
+    }
+
+    if (this.enPause || this.vitesseSimulation === VITESSE_SIMULATION_PAUSE) {
+      if (this.tempsEditionPauseRestant > 0) {
+        this.tempsEditionPauseRestant = Math.max(
+          0,
+          this.tempsEditionPauseRestant - dtSecondes,
+        );
+      }
+      return;
+    }
+
+    if (
+      this.tempsEditionPauseRestant <
+      CONFIG_TEMPS_ET_RECOMPENSES.dureeEditionPauseSec
+    ) {
+      this.tempsEditionPauseRestant = Math.min(
+        CONFIG_TEMPS_ET_RECOMPENSES.dureeEditionPauseSec,
+        this.tempsEditionPauseRestant +
+          dtSecondes * CONFIG_TEMPS_ET_RECOMPENSES.vitesseRechargeEditionPause,
+      );
     }
 
     const dtEffectif = dtSecondes * this.vitesseSimulation;
@@ -579,10 +621,15 @@ export class GameEngine {
 
     let referenceSortie: CoordonneesGrille = this.usines[0].caseSortie;
     if (couleurCible !== null) {
-      for (const usine of this.usines) {
-        if (usine.couleur === couleurCible) {
-          referenceSortie = usine.caseSortie;
-          break;
+      const prioritaire = this.usinePrioritaireParCouleur.get(couleurCible);
+      if (prioritaire !== undefined) {
+        referenceSortie = prioritaire.caseSortie;
+      } else {
+        for (const usine of this.usines) {
+          if (usine.couleur === couleurCible) {
+            referenceSortie = usine.caseSortie;
+            break;
+          }
         }
       }
     }
@@ -692,6 +739,7 @@ export class GameEngine {
     }
 
     this.compteurEntites += 1;
+    this.compteurOrdreUsines += 1;
     const secondeUsine = new Usine(
       `usine_${this.compteurEntites}`,
       extension.origineExtX,
@@ -699,10 +747,12 @@ export class GameEngine {
       couleur,
       extension.usinePrincipale.caseSortie,
       extension.usinePrincipale.caseAncrageSortie,
+      this.compteurOrdreUsines,
     );
 
     extension.usinePrincipale.fusionnerEnDoubleUsine(secondeUsine);
     this.usines.push(secondeUsine);
+    this.usinePrioritaireParCouleur.set(couleur, secondeUsine);
     this.ajouterOndeApparition(
       extension.origineExtX +
         (extension.largeurExt - 1) / CONFIG_RENDU.diviseurDemiCase,
@@ -771,6 +821,7 @@ export class GameEngine {
       return;
     }
 
+    this.compteurOrdreUsines += 1;
     const usine = new Usine(
       idUsine,
       posUsine.x,
@@ -778,8 +829,10 @@ export class GameEngine {
       couleur,
       acces.sortie,
       acces.ancrage,
+      this.compteurOrdreUsines,
     );
     this.usines.push(usine);
+    this.usinePrioritaireParCouleur.set(couleur, usine);
     this.ajouterOndeApparition(
       posUsine.x + (LARGEUR_USINE_CASES - 1) / CONFIG_RENDU.diviseurDemiCase,
       posUsine.y + (HAUTEUR_USINE_CASES - 1) / CONFIG_RENDU.diviseurDemiCase,
@@ -834,12 +887,19 @@ export class GameEngine {
       return false;
     }
 
+    const usinePrioritaire = this.usinePrioritaireParCouleur.get(couleur);
+    let idUsineLiee: number | null = null;
+    if (usinePrioritaire !== undefined) {
+      idUsineLiee = usinePrioritaire.ordreApparition;
+    }
+
     const maison = new Maison(
       idMaison,
       posMaison.x,
       posMaison.y,
       couleur,
       sortieMaison,
+      idUsineLiee,
     );
     this.maisons.push(maison);
     this.voitures.push(...maison.voitures);
@@ -1177,41 +1237,57 @@ export class GameEngine {
     this.callbacks.surGameOver(this.scoreActuel, meilleurScore, nouveauRecord);
   }
 
+  private trouverVoitureEtCheminPourUsine(
+    usine: Usine,
+    uniquementLiees: boolean,
+  ): { voiture: Voiture; chemin: CoordonneesGrille[] } | null {
+    for (const maison of this.maisons) {
+      if (maison.couleur !== usine.couleur) {
+        continue;
+      }
+      if (uniquementLiees) {
+        if (maison.idUsineLiee !== usine.ordreApparition) {
+          continue;
+        }
+      } else if (maison.idUsineLiee !== null) {
+        continue;
+      }
+      const candidate = maison.obtenirVoitureDisponible();
+      if (candidate === null) {
+        continue;
+      }
+      const chemin = trouverChemin(
+        this.grille,
+        { x: maison.x, y: maison.y },
+        {
+          x: usine.caseAncrageSortie.x,
+          y: usine.caseAncrageSortie.y,
+        },
+      );
+      if (chemin !== null) {
+        return { voiture: candidate, chemin };
+      }
+    }
+    return null;
+  }
+
   private assignerTrajetsDisponibles(): void {
     for (const usine of this.usines) {
       while (usine.aDemandeNonAssignee()) {
-        let voitureTrouvee: Voiture | null = null;
-        let cheminTrouve: CoordonneesGrille[] | null = null;
-
-        for (const maison of this.maisons) {
-          if (maison.couleur !== usine.couleur) {
-            continue;
-          }
-          const candidate = maison.obtenirVoitureDisponible();
-          if (candidate === null) {
-            continue;
-          }
-          const chemin = trouverChemin(
-            this.grille,
-            { x: maison.x, y: maison.y },
-            {
-              x: usine.caseAncrageSortie.x,
-              y: usine.caseAncrageSortie.y,
-            },
-          );
-          if (chemin !== null) {
-            voitureTrouvee = candidate;
-            cheminTrouve = chemin;
-            break;
-          }
+        let resultat = this.trouverVoitureEtCheminPourUsine(usine, true);
+        if (resultat === null) {
+          resultat = this.trouverVoitureEtCheminPourUsine(usine, false);
         }
-
-        if (voitureTrouvee === null || cheminTrouve === null) {
+        if (resultat === null) {
           break;
         }
 
         usine.assignerDemande();
-        voitureTrouvee.assignerTrajetVersUsine(usine, cheminTrouve);
+        resultat.voiture.assignerTrajetVersUsine(
+          usine,
+          resultat.chemin,
+          this.grille,
+        );
       }
     }
   }
