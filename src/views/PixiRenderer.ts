@@ -1687,14 +1687,27 @@ export class PixiRenderer {
 
   private dessinerUsineVectorielle(usine: Usine, demiCase: number): void {
     const marge = CONFIG_RENDU_ENTITES.margeExterieureUsinePx;
-    const x0 = usine.x * TAILLE_CASE_PX + marge;
+    const estNiveau2Principal = usine.niveau >= NIVEAU_USINE_AGRANDIE;
+    const estAgrandieVisuelle =
+      usine.usinePartenaire === null && estNiveau2Principal;
+
+    let extensionX = 0;
+    let extensionHauteur = 0;
+    if (estAgrandieVisuelle) {
+      extensionX = CONFIG_RENDU_ENTITES.extensionLargeurVisuelleNiveau2Px;
+      extensionHauteur = CONFIG_RENDU_ENTITES.extensionHauteurVisuelleNiveau2Px;
+    }
+
+    const x0 = usine.x * TAILLE_CASE_PX + marge - extensionX;
     const y0 = usine.y * TAILLE_CASE_PX + marge;
     const largeur =
       usine.largeurCases * TAILLE_CASE_PX -
-      marge * CONFIG_RENDU_ENTITES.diviseurMoitie;
+      marge * CONFIG_RENDU_ENTITES.diviseurMoitie +
+      extensionX * CONFIG_RENDU_ENTITES.diviseurMoitie;
     const hauteur =
       usine.hauteurCases * TAILLE_CASE_PX -
-      marge * CONFIG_RENDU_ENTITES.diviseurMoitie;
+      marge * CONFIG_RENDU_ENTITES.diviseurMoitie +
+      extensionHauteur;
     const rayon = CONFIG_RENDU_ENTITES.rayonUsinePx;
 
     this.calqueBatiments
@@ -1719,12 +1732,17 @@ export class PixiRenderer {
       });
 
     let places = CONFIG_PARKING_USINE.placesSimpleDepuisOrigineCases;
+    let demiLargeurPlaceCases: number =
+      CONFIG_PARKING_USINE.demiLargeurPlaceCases;
     if (usine.usinePartenaire !== null) {
       places = CONFIG_PARKING_USINE.placesDoubleDepuisOrigineCases;
+    } else if (estNiveau2Principal) {
+      places = CONFIG_PARKING_USINE.placesSimpleNiveau2DepuisOrigineCases;
+      demiLargeurPlaceCases =
+        CONFIG_PARKING_USINE.demiLargeurPlaceNiveau2Cases;
     }
 
-    const demiLargeurPlacePx =
-      CONFIG_PARKING_USINE.demiLargeurPlaceCases * TAILLE_CASE_PX;
+    const demiLargeurPlacePx = demiLargeurPlaceCases * TAILLE_CASE_PX;
     const yBas = y0 + hauteur - CONFIG_PARKING_USINE.margeParkingBasPx;
     const yHaut = yBas - CONFIG_PARKING_USINE.hauteurLigneParkingPx;
 
@@ -1772,7 +1790,6 @@ export class PixiRenderer {
     });
 
     const palettePrincipale = COULEURS_RESEAU[usine.couleur];
-    const estNiveau2Principal = usine.niveau >= NIVEAU_USINE_AGRANDIE;
     if (usine.usinePartenaire === null) {
       let hauteurToit = CONFIG_RENDU_ENTITES.hauteurToitUsinePx;
       if (estNiveau2Principal) {
@@ -2029,9 +2046,14 @@ export class PixiRenderer {
         }
       }
 
-      const departY = y0 + CONFIG_RENDU_ENTITES.margePastillesHautPx;
+      let margePastillesHaut: number = CONFIG_RENDU_ENTITES.margePastillesHautPx;
+      let espacement: number = CONFIG_RENDU_ENTITES.espacementPastillesPx;
+      if (usine.niveau >= NIVEAU_USINE_AGRANDIE) {
+        margePastillesHaut = CONFIG_RENDU_ENTITES.margePastillesHautNiveau2Px;
+        espacement = CONFIG_RENDU_ENTITES.espacementPastillesNiveau2Px;
+      }
+      const departY = y0 + margePastillesHaut;
       const nbParLigne = CONFIG_RENDU_ENTITES.nbColonnesPastillesUsine;
-      const espacement = CONFIG_RENDU_ENTITES.espacementPastillesPx;
 
       for (let i = 0; i < nbDemandes; i += 1) {
         const colonne = i % nbParLigne;

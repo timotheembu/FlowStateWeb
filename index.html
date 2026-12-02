@@ -57,90 +57,86 @@
           stroke-linecap="round"
         />
 
-        <!-- Ombres portées du réseau routier -->
+        <!-- Ombres portées du réseau routier à double voie -->
         <g opacity="0.16" stroke="#2b2e36" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(3, 4)">
-          <line x1="170" y1="195" x2="1270" y2="195" stroke-width="26" />
-          <line x1="170" y1="590" x2="1270" y2="590" stroke-width="26" />
-          <line x1="170" y1="195" x2="170" y2="590" stroke-width="26" />
-          <line x1="1270" y1="195" x2="1270" y2="590" stroke-width="26" />
-          <circle cx="340" cy="590" r="30" fill="#2b2e36" stroke="none" />
+          <line x1="170" y1="195" x2="1270" y2="195" stroke-width="38" />
+          <line x1="170" y1="590" x2="1270" y2="590" stroke-width="38" />
+          <line x1="170" y1="154" x2="170" y2="676" stroke-width="38" />
+          <line x1="1270" y1="154" x2="1270" y2="652" stroke-width="38" />
+          <circle cx="340" cy="590" r="44" fill="#2b2e36" stroke="none" />
         </g>
 
-        <!-- Allées de quartiers et rues secondaires (contour vectoriel) -->
-        <g fill="none" stroke="#1e222b" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">
-          <!-- Axe principal en boucle -->
+        <!-- Contour vectoriel (#1E222B) des routes à double voie -->
+        <g fill="none" stroke="#1e222b" stroke-width="38" stroke-linecap="round" stroke-linejoin="round">
           <line x1="170" y1="195" x2="1270" y2="195" />
           <line x1="170" y1="590" x2="1270" y2="590" />
-          <line x1="170" y1="195" x2="170" y2="590" />
-          <line x1="1270" y1="195" x2="1270" y2="590" />
-          <!-- Desserte quartiers Turquoise (haut gauche-centre) -->
-          <path d="M 465 112 L 540 112 L 540 195" />
-          <!-- Desserte quartiers Orange (haut droite) -->
-          <path d="M 1110 112 L 1165 112 L 1165 195" />
-          <!-- Desserte quartiers Violet (gauche) -->
-          <path d="M 78 360 L 170 360" />
-          <!-- Desserte quartiers Magenta (bas gauche-intérieur) -->
-          <path d="M 275 510 L 340 510 L 340 590" />
-          <!-- Desserte quartiers Vert Lime (bas centre) -->
-          <path d="M 625 675 L 720 675 L 720 590" />
-          <!-- Raccordements usines aux angles -->
-          <line x1="170" y1="154" x2="170" y2="195" />
-          <line x1="1270" y1="154" x2="1270" y2="195" />
-          <line x1="170" y1="590" x2="170" y2="652" />
-          <line x1="1270" y1="590" x2="1270" y2="652" />
-        </g>
-        <circle cx="340" cy="590" r="29" fill="#1e222b" />
-
-        <!-- Bordures claires des routes -->
-        <g fill="none" stroke="#8d95a5" stroke-width="21" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="170" y1="195" x2="1270" y2="195" />
-          <line x1="170" y1="590" x2="1270" y2="590" />
-          <line x1="170" y1="195" x2="170" y2="590" />
-          <line x1="1270" y1="195" x2="1270" y2="590" />
+          <line x1="170" y1="154" x2="170" y2="676" />
+          <line x1="1270" y1="154" x2="1270" y2="652" />
           <path d="M 465 112 L 540 112 L 540 195" />
           <path d="M 1110 112 L 1165 112 L 1165 195" />
           <path d="M 78 360 L 170 360" />
           <path d="M 275 510 L 340 510 L 340 590" />
           <path d="M 625 675 L 720 675 L 720 590" />
-          <line x1="170" y1="154" x2="170" y2="195" />
-          <line x1="1270" y1="154" x2="1270" y2="195" />
-          <line x1="170" y1="590" x2="170" y2="652" />
-          <line x1="1270" y1="590" x2="1270" y2="652" />
         </g>
-        <circle cx="340" cy="590" r="27" fill="#8d95a5" />
+        <circle cx="340" cy="590" r="44" fill="#1e222b" />
 
-        <!-- Tabliers des deux ponts sur la rivière -->
+        <!-- Bordures claires (#8D95A5) des routes à double voie -->
+        <g fill="none" stroke="#8d95a5" stroke-width="34" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="170" y1="195" x2="1270" y2="195" />
+          <line x1="170" y1="590" x2="1270" y2="590" />
+          <line x1="170" y1="154" x2="170" y2="676" />
+          <line x1="1270" y1="154" x2="1270" y2="652" />
+          <path d="M 465 112 L 540 112 L 540 195" />
+          <path d="M 1110 112 L 1165 112 L 1165 195" />
+          <path d="M 78 360 L 170 360" />
+          <path d="M 275 510 L 340 510 L 340 590" />
+          <path d="M 625 675 L 720 675 L 720 590" />
+        </g>
+        <circle cx="340" cy="590" r="41.5" fill="#8d95a5" />
+
+        <!-- Tabliers larges des deux ponts sur la rivière -->
         <g>
-          <!-- Pont Nord -->
-          <rect x="955" y="176" width="90" height="38" rx="6" fill="#9aa2b4" stroke="#1e222b" stroke-width="2.5" />
-          <rect x="974" y="172" width="8" height="46" rx="2" fill="#7a8294" stroke="#1e222b" stroke-width="2" />
-          <rect x="1018" y="172" width="8" height="46" rx="2" fill="#7a8294" stroke="#1e222b" stroke-width="2" />
-          <!-- Pont Sud -->
-          <rect x="945" y="571" width="94" height="38" rx="6" fill="#9aa2b4" stroke="#1e222b" stroke-width="2.5" />
-          <rect x="966" y="567" width="8" height="46" rx="2" fill="#7a8294" stroke="#1e222b" stroke-width="2" />
-          <rect x="1010" y="567" width="8" height="46" rx="2" fill="#7a8294" stroke="#1e222b" stroke-width="2" />
+          <rect x="952" y="170" width="96" height="50" rx="7" fill="#9aa2b4" stroke="#1e222b" stroke-width="2.5" />
+          <rect x="974" y="166" width="8" height="58" rx="2" fill="#7a8294" stroke="#1e222b" stroke-width="2" />
+          <rect x="1018" y="166" width="8" height="58" rx="2" fill="#7a8294" stroke="#1e222b" stroke-width="2" />
+
+          <rect x="942" y="565" width="100" height="50" rx="7" fill="#9aa2b4" stroke="#1e222b" stroke-width="2.5" />
+          <rect x="966" y="561" width="8" height="58" rx="2" fill="#7a8294" stroke="#1e222b" stroke-width="2" />
+          <rect x="1010" y="561" width="8" height="58" rx="2" fill="#7a8294" stroke="#1e222b" stroke-width="2" />
         </g>
 
-        <!-- Chaussée ardoise continue #2B2E36 -->
-        <g fill="none" stroke="#2b2e36" stroke-width="17.5" stroke-linecap="round" stroke-linejoin="round">
+        <!-- Chaussée ardoise large à double voie (#2B2E36) -->
+        <g fill="none" stroke="#2b2e36" stroke-width="30" stroke-linecap="round" stroke-linejoin="round">
           <line x1="170" y1="195" x2="1270" y2="195" />
           <line x1="170" y1="590" x2="1270" y2="590" />
-          <line x1="170" y1="195" x2="170" y2="590" />
-          <line x1="1270" y1="195" x2="1270" y2="590" />
+          <line x1="170" y1="154" x2="170" y2="676" />
+          <line x1="1270" y1="154" x2="1270" y2="652" />
           <path d="M 465 112 L 540 112 L 540 195" />
           <path d="M 1110 112 L 1165 112 L 1165 195" />
           <path d="M 78 360 L 170 360" />
           <path d="M 275 510 L 340 510 L 340 590" />
           <path d="M 625 675 L 720 675 L 720 590" />
-          <line x1="170" y1="154" x2="170" y2="195" />
-          <line x1="1270" y1="154" x2="1270" y2="195" />
-          <line x1="170" y1="590" x2="170" y2="652" />
-          <line x1="1270" y1="590" x2="1270" y2="652" />
         </g>
-        <!-- Rond-point central bas-gauche -->
-        <circle cx="340" cy="590" r="24" fill="#2b2e36" />
-        <circle cx="340" cy="590" r="10.5" fill="#d5d9e2" stroke="#1e222b" stroke-width="2" />
-        <circle cx="340" cy="590" r="6" fill="#faf8f5" />
+        <circle cx="340" cy="590" r="39" fill="#2b2e36" />
+
+        <!-- Marquages blancs pointillés séparant clairement les deux voies -->
+        <g fill="none" stroke="#ffffff" stroke-width="1.8" stroke-dasharray="10 9" stroke-linecap="round" opacity="0.72">
+          <line x1="188" y1="195" x2="1252" y2="195" />
+          <line x1="188" y1="590" x2="294" y2="590" />
+          <line x1="386" y1="590" x2="1252" y2="590" />
+          <line x1="170" y1="212" x2="170" y2="572" />
+          <line x1="1270" y1="212" x2="1270" y2="572" />
+          <path d="M 475 112 L 540 112 L 540 178" />
+          <path d="M 1115 112 L 1165 112 L 1165 178" />
+          <line x1="88" y1="360" x2="152" y2="360" />
+          <path d="M 282 510 L 340 510 L 340 546" />
+          <path d="M 632 675 L 720 675 L 720 608" />
+        </g>
+
+        <!-- Anneau de circulation du rond-point et îlot central -->
+        <circle cx="340" cy="590" r="28" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-dasharray="7 6" opacity="0.55" />
+        <circle cx="340" cy="590" r="18" fill="#d5d9e2" stroke="#1e222b" stroke-width="2.2" />
+        <circle cx="340" cy="590" r="13.5" fill="#faf8f5" />
 
         <!-- Usine 1 : Haut-Gauche Magenta (#FF1493) -->
         <g transform="translate(110, 74)">
@@ -307,44 +303,46 @@
           </g>
         </g>
 
-        <!-- Capsules de véhicules au sol animées en CSS -->
+        <!-- Capsules de véhicules au sol en boucles fermées à double voie -->
         <g>
-          <g class="vehicule-accueil trajet-accueil-boucle-nord">
-            <rect x="-8" y="-4.5" width="16" height="9" rx="4.2" fill="#00f0ff" stroke="#1e222b" stroke-width="1.6" />
-          </g>
-          <g class="vehicule-accueil trajet-accueil-boucle-sud">
+          <g class="vehicule-accueil trajet-accueil-ext-1">
             <rect x="-8" y="-4.5" width="16" height="9" rx="4.2" fill="#ff6b00" stroke="#1e222b" stroke-width="1.6" />
           </g>
-          <g class="vehicule-accueil trajet-accueil-ouest">
-            <rect x="-8" y="-4.5" width="16" height="9" rx="4.2" fill="#ff1493" stroke="#1e222b" stroke-width="1.6" />
-          </g>
-          <g class="vehicule-accueil trajet-accueil-est">
+          <g class="vehicule-accueil trajet-accueil-ext-2">
             <rect x="-8" y="-4.5" width="16" height="9" rx="4.2" fill="#7b2cbf" stroke="#1e222b" stroke-width="1.6" />
           </g>
-          <g class="vehicule-accueil trajet-accueil-rond-point">
+          <g class="vehicule-accueil trajet-accueil-ext-3">
+            <rect x="-8" y="-4.5" width="16" height="9" rx="4.2" fill="#ff1493" stroke="#1e222b" stroke-width="1.6" />
+          </g>
+          <g class="vehicule-accueil trajet-accueil-int-1">
+            <rect x="-8" y="-4.5" width="16" height="9" rx="4.2" fill="#00f0ff" stroke="#1e222b" stroke-width="1.6" />
+          </g>
+          <g class="vehicule-accueil trajet-accueil-int-2">
             <rect x="-8" y="-4.5" width="16" height="9" rx="4.2" fill="#39ff14" stroke="#1e222b" stroke-width="1.6" />
           </g>
-          <g class="vehicule-accueil trajet-accueil-pont-nord">
+          <g class="vehicule-accueil trajet-accueil-int-3">
             <rect x="-8" y="-4.5" width="16" height="9" rx="4.2" fill="#ff6b00" stroke="#1e222b" stroke-width="1.6" />
+          </g>
+          <g class="vehicule-accueil trajet-accueil-quartier-rond-point">
+            <rect x="-8" y="-4.5" width="16" height="9" rx="4.2" fill="#ff1493" stroke="#1e222b" stroke-width="1.6" />
           </g>
         </g>
 
-        <!-- Bretelle d'autoroute aérienne courbe -->
+        <!-- Bretelle d'autoroute aérienne courbe à double voie -->
         <g opacity="0.16">
-          <path d="M 310 206 Q 720 76 1130 206" fill="none" stroke="#2b2e36" stroke-width="22" stroke-linecap="round" />
+          <path d="M 310 206 Q 720 76 1130 206" fill="none" stroke="#2b2e36" stroke-width="28" stroke-linecap="round" />
         </g>
-        <g opacity="0.52">
-          <!-- Piles d'autoroute -->
+        <g opacity="0.54">
           <rect x="515" y="136" width="8" height="24" rx="2" fill="#9aa2b4" stroke="#1e222b" stroke-width="1.6" />
           <rect x="716" y="118" width="8" height="24" rx="2" fill="#9aa2b4" stroke="#1e222b" stroke-width="1.6" />
           <rect x="915" y="136" width="8" height="24" rx="2" fill="#9aa2b4" stroke="#1e222b" stroke-width="1.6" />
-          <!-- Tablier courbe de l'autoroute -->
-          <path d="M 310 195 Q 720 65 1130 195" fill="none" stroke="#1e222b" stroke-width="22" stroke-linecap="round" />
-          <path d="M 310 195 Q 720 65 1130 195" fill="none" stroke="#d8dde6" stroke-width="18.5" stroke-linecap="round" />
-          <path d="M 310 195 Q 720 65 1130 195" fill="none" stroke="#2b2e36" stroke-width="15" stroke-linecap="round" />
+          <path d="M 310 195 Q 720 65 1130 195" fill="none" stroke="#1e222b" stroke-width="28" stroke-linecap="round" />
+          <path d="M 310 195 Q 720 65 1130 195" fill="none" stroke="#d8dde6" stroke-width="24.5" stroke-linecap="round" />
+          <path d="M 310 195 Q 720 65 1130 195" fill="none" stroke="#2b2e36" stroke-width="21" stroke-linecap="round" />
+          <path d="M 310 195 Q 720 65 1130 195" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="8 8" opacity="0.7" />
         </g>
 
-        <!-- Véhicules au-dessus du tablier d'autoroute -->
+        <!-- Véhicules au-dessus du tablier d'autoroute (boucles continues) -->
         <g>
           <g class="vehicule-accueil trajet-accueil-autoroute-aller">
             <rect x="-8" y="-4.5" width="16" height="9" rx="4.2" fill="#ff1493" stroke="#1e222b" stroke-width="1.6" />
@@ -367,9 +365,9 @@
           <span>Jouer</span>
           <span class="indice-touche-accueil">Entrée</span>
         </button>
-        <div class="record-accueil-pilule" aria-label="Meilleur score sur Orléans">
-          <span class="libelle-record-accueil">Meilleur score Orléans</span>
-          <strong id="record-orleans-accueil" class="valeur-record-accueil">0</strong>
+        <div class="record-accueil-pilule" aria-label="Meilleur score global">
+          <span class="libelle-record-accueil">Meilleur score</span>
+          <strong id="record-global-accueil" class="valeur-record-accueil">0</strong>
         </div>
       </div>
     </section>
@@ -406,6 +404,7 @@
           </svg>
         </button>
       </div>
+      <div id="indicateurs-carrousel" class="indicateurs-carrousel" aria-label="Navigation entre les villes"></div>
     </section>
 
     <!-- HUD minimaliste en jeu -->

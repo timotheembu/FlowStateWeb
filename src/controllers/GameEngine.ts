@@ -1,4 +1,5 @@
 import {
+  CARTES_DISPONIBLES,
   CASE_MAISON,
   CASE_USINE,
   CASE_VIDE,
@@ -147,7 +148,9 @@ export class GameEngine {
     this.zoneVisibleActuelleCases =
       CONFIG_PROGRESSION.zoneVisibleInitialeCases;
     this.chronoSpawnSec = 0;
-    this.intervalleSpawnActuelSec = CONFIG_PROGRESSION.intervalleSpawnInitialSec;
+    this.intervalleSpawnActuelSec =
+      CONFIG_PROGRESSION.intervalleSpawnInitialSec *
+      this.obtenirFacteurIntervalleSpawnCarte();
     this.indiceCouleurSuivante = 0;
     this.compteurEntites = 0;
     this.compteurOrdreUsines = 0;
@@ -341,7 +344,9 @@ export class GameEngine {
     this.zoneVisibleActuelleCases =
       CONFIG_PROGRESSION.zoneVisibleInitialeCases;
     this.chronoSpawnSec = 0;
-    this.intervalleSpawnActuelSec = CONFIG_PROGRESSION.intervalleSpawnInitialSec;
+    this.intervalleSpawnActuelSec =
+      CONFIG_PROGRESSION.intervalleSpawnInitialSec *
+      this.obtenirFacteurIntervalleSpawnCarte();
     this.indiceCouleurSuivante = 0;
     this.compteurEntites = 0;
     this.compteurOrdreUsines = 0;
@@ -451,8 +456,11 @@ export class GameEngine {
       if (this.numeroSemaine <= CONFIG_PROGRESSION.seuilSemainesSansObstacle) {
         facteurAcceleration = CONFIG_PROGRESSION.facteurAccelerationSpawnDebut;
       }
+      const intervalleMin =
+        CONFIG_PROGRESSION.intervalleSpawnMinSec *
+        this.obtenirFacteurIntervalleSpawnCarte();
       this.intervalleSpawnActuelSec = Math.max(
-        CONFIG_PROGRESSION.intervalleSpawnMinSec,
+        intervalleMin,
         this.intervalleSpawnActuelSec * facteurAcceleration,
       );
 
@@ -462,7 +470,9 @@ export class GameEngine {
         const plafondRayon = this.obtenirPlafondRayonActuel();
         this.rayonExpansionActuel = Math.min(
           plafondRayon,
-          this.rayonExpansionActuel + CONFIG_PROGRESSION.pasExpansionRayonCases,
+          this.rayonExpansionActuel +
+            CONFIG_PROGRESSION.pasExpansionRayonCases *
+              this.obtenirFacteurVitesseExpansionCarte(),
         );
         this.zoneVisibleActuelleCases = Math.min(
           CONFIG_PROGRESSION.zoneVisibleMaxCases,
@@ -534,12 +544,42 @@ export class GameEngine {
     return CONFIG_PROGRESSION.rayonSpawnMaxCases;
   }
 
+  private obtenirFacteurIntervalleSpawnCarte(): number {
+    return (
+      CARTES_DISPONIBLES[this.carteId].parametresDepart
+        ?.facteurIntervalleSpawn ?? 1
+    );
+  }
+
+  private obtenirFacteurVitesseExpansionCarte(): number {
+    return (
+      CARTES_DISPONIBLES[this.carteId].parametresDepart
+        ?.facteurVitesseExpansion ?? 1
+    );
+  }
+
+  private obtenirProbabiliteNouvelleUsineCarte(): number {
+    return (
+      CARTES_DISPONIBLES[this.carteId].parametresDepart
+        ?.probabiliteNouvelleUsine ??
+      CONFIG_PROGRESSION.probabiliteNouvelleUsine
+    );
+  }
+
+  private obtenirSeuilSemaineAutorouteCarte(): number {
+    return (
+      CARTES_DISPONIBLES[this.carteId].parametresDepart
+        ?.seuilSemaineAutoroute ?? CONFIG_PROGRESSION.seuilSemaineAutoroute
+    );
+  }
+
   private elargirRayonHebdomadaire(): void {
     const plafondRayon = this.obtenirPlafondRayonActuel();
     this.rayonExpansionActuel = Math.min(
       plafondRayon,
       this.rayonExpansionActuel +
-        CONFIG_PROGRESSION.pasExpansionRayonParSemaine,
+        CONFIG_PROGRESSION.pasExpansionRayonParSemaine *
+          this.obtenirFacteurVitesseExpansionCarte(),
     );
 
     const diametreMinimumVisible =
@@ -722,13 +762,23 @@ export class GameEngine {
     return actives;
   }
 
+  private calculerQuotaMaisonsPourCouleur(couleur: CouleurReseau): number {
+    let quotaTotal = 0;
+    for (const usine of this.usines) {
+      if (usine.couleur === couleur) {
+        quotaTotal += usine.obtenirQuotaMaisons();
+      }
+    }
+    return quotaTotal;
+  }
+
   private peutAjouterMaisonPourCouleur(couleur: CouleurReseau): boolean {
-    const nbUsines = this.compterUsinesParCouleur(couleur);
-    if (nbUsines <= 0) {
+    const quotaMax = this.calculerQuotaMaisonsPourCouleur(couleur);
+    if (quotaMax <= 0) {
       return false;
     }
     const nbMaisons = this.compterMaisonsParCouleur(couleur);
-    return nbMaisons < nbUsines * CONFIG_PROGRESSION.maxMaisonsParUsine;
+    return nbMaisons < quotaMax;
   }
 
   private obtenirProchaineCouleurAIntroduireForcee(): CouleurReseau | null {
@@ -773,9 +823,9 @@ export class GameEngine {
       if (!this.peutAjouterMaisonPourCouleur(couleur)) {
         continue;
       }
-      const nbUsines = this.compterUsinesParCouleur(couleur);
+      const quotaMax = this.calculerQuotaMaisonsPourCouleur(couleur);
       const nbMaisons = this.compterMaisonsParCouleur(couleur);
-      const ratio = nbMaisons / nbUsines;
+      const ratio = nbMaisons / quotaMax;
       if (ratio < meilleurRatio) {
         meilleurRatio = ratio;
         meilleuresCouleurs.length = 0;
@@ -807,7 +857,7 @@ export class GameEngine {
     }
 
     const doitTraiterBrancheUsine =
-      Math.random() < CONFIG_PROGRESSION.probabiliteNouvelleUsine;
+      Math.random() < this.obtenirProbabiliteNouvelleUsineCarte();
 
     if (doitTraiterBrancheUsine) {
       if (this.tenterEvolutionUsineExistante()) {
@@ -1521,7 +1571,7 @@ export class GameEngine {
   private autoroutesSontDebloquees(): boolean {
     const nbBatiments = this.maisons.length + this.usines.length;
     const encoreEnPhaseInitiale =
-      this.numeroSemaine < CONFIG_PROGRESSION.seuilSemaineAutoroute &&
+      this.numeroSemaine < this.obtenirSeuilSemaineAutorouteCarte() &&
       nbBatiments < CONFIG_PROGRESSION.seuilBatimentsAutoroute;
 
     if (encoreEnPhaseInitiale) {

@@ -84,7 +84,13 @@ export const COULEURS_RESEAU: Record<CouleurReseau, DefinitionCouleurReseau> = {
 
 export type IdentifiantTheme = 'creme_sauge' | 'corail_lagon' | 'mode_nuit';
 
-export type IdentifiantCarte = 'orleans';
+export type IdentifiantCarte =
+  | 'paris'
+  | 'amsterdam'
+  | 'zurich'
+  | 'new_york'
+  | 'tokyo'
+  | 'stockholm';
 
 export interface ThemeVisuel {
   readonly id: IdentifiantTheme;
@@ -185,6 +191,30 @@ export interface ParametresMassif {
   readonly phase: number;
 }
 
+export interface ParametresCanalSegment {
+  readonly x1: number;
+  readonly y1: number;
+  readonly x2: number;
+  readonly y2: number;
+  readonly demiLargeur: number;
+}
+
+export interface ParametresIle {
+  readonly centreX: number;
+  readonly centreY: number;
+  readonly rayonX: number;
+  readonly rayonY: number;
+}
+
+export interface ParametresDepartCarte {
+  readonly stockPontsInitial?: number;
+  readonly stockTunnelsInitial?: number;
+  readonly probabiliteNouvelleUsine?: number;
+  readonly facteurIntervalleSpawn?: number;
+  readonly facteurVitesseExpansion?: number;
+  readonly seuilSemaineAutoroute?: number;
+}
+
 export interface DefinitionCarte {
   readonly id: IdentifiantCarte;
   readonly nom: string;
@@ -196,13 +226,22 @@ export interface DefinitionCarte {
     IdentifiantTheme,
     IdentifiantTheme,
   ];
+  readonly fondEau?: boolean;
   readonly rivieres: readonly ParametresRiviereSinus[];
+  readonly canaux?: readonly ParametresCanalSegment[];
   readonly bassins: readonly ParametresBassin[];
+  readonly iles?: readonly ParametresIle[];
   readonly massifs: readonly ParametresMassif[];
+  readonly parametresDepart?: ParametresDepartCarte;
 }
 
 export const ORDRE_CARTES_CARROUSEL: readonly IdentifiantCarte[] = [
-  'orleans',
+  'paris',
+  'amsterdam',
+  'zurich',
+  'new_york',
+  'tokyo',
+  'stockholm',
 ];
 
 export const ORDRE_COULEURS_RESEAU: readonly CouleurReseau[] = [
@@ -214,45 +253,273 @@ export const ORDRE_COULEURS_RESEAU: readonly CouleurReseau[] = [
 ];
 
 export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
-  orleans: {
-    id: 'orleans',
-    nom: 'Orléans',
+  paris: {
+    id: 'paris',
+    nom: 'Paris',
     description:
-      'Franchissez la courbe majestueuse de la Loire pour relier les deux rives en pleine expansion.',
+      'Reliez les rives autour de la double boucle de la Seine et de l’Île de la Cité.',
     couleurEnteteCss: '#FF1493',
     themeParDefaut: 'creme_sauge',
     variantesThemes: ['creme_sauge', 'mode_nuit', 'corail_lagon'],
     rivieres: [
       {
         axe: 'horizontal',
-        positionBase: 14.5,
-        amplitude: 2.6,
-        frequence: 0.22,
-        phase: 0.4,
-        demiLargeur: 1.5,
+        positionBase: 15.0,
+        amplitude: 3.4,
+        frequence: 0.24,
+        phase: 0.1,
+        demiLargeur: 1.35,
         debut: 0,
         fin: 29,
       },
     ],
-    bassins: [],
+    bassins: [
+      {
+        centreX: 15,
+        centreY: 15,
+        rayonX: 5.4,
+        rayonY: 3.2,
+      },
+    ],
+    iles: [
+      {
+        centreX: 15,
+        centreY: 15,
+        rayonX: 3.6,
+        rayonY: 1.8,
+      },
+    ],
+    massifs: [],
+    parametresDepart: {
+      probabiliteNouvelleUsine: 0.36,
+    },
+  },
+  amsterdam: {
+    id: 'amsterdam',
+    nom: 'Amsterdam',
+    description:
+      'Enjambez un réseau en éventail de canaux étroits reliant chaque îlot de briques.',
+    couleurEnteteCss: '#FF6B00',
+    themeParDefaut: 'creme_sauge',
+    variantesThemes: ['creme_sauge', 'corail_lagon', 'mode_nuit'],
+    rivieres: [
+      {
+        axe: 'horizontal',
+        positionBase: 17.0,
+        amplitude: 2.2,
+        frequence: 0.22,
+        phase: 0.4,
+        demiLargeur: 0.6,
+        debut: 0,
+        fin: 29,
+      },
+    ],
+    canaux: [
+      { x1: 15, y1: 2, x2: 4, y2: 29, demiLargeur: 0.65 },
+      { x1: 15, y1: 2, x2: 15, y2: 29, demiLargeur: 0.65 },
+      { x1: 15, y1: 2, x2: 26, y2: 29, demiLargeur: 0.65 },
+    ],
+    bassins: [
+      {
+        centreX: 15,
+        centreY: 1,
+        rayonX: 11,
+        rayonY: 2.2,
+      },
+    ],
+    massifs: [],
+    parametresDepart: {
+      stockPontsInitial: 2,
+      stockTunnelsInitial: 0,
+    },
+  },
+  zurich: {
+    id: 'zurich',
+    nom: 'Zurich',
+    description:
+      'Naviguez entre le grand lac au sud, la Limmat et les contreforts alpins.',
+    couleurEnteteCss: '#7B2CBF',
+    themeParDefaut: 'creme_sauge',
+    variantesThemes: ['creme_sauge', 'mode_nuit', 'corail_lagon'],
+    rivieres: [
+      {
+        axe: 'vertical',
+        positionBase: 15.0,
+        amplitude: 1.5,
+        frequence: 0.24,
+        phase: 0.8,
+        demiLargeur: 1.0,
+        debut: 0,
+        fin: 24,
+      },
+    ],
+    bassins: [
+      {
+        centreX: 15,
+        centreY: 26.5,
+        rayonX: 7.5,
+        rayonY: 4.5,
+      },
+    ],
     massifs: [
       {
-        centreX: 24,
-        centreY: 5,
+        centreX: 4,
+        centreY: 9,
         rayonX: 3.4,
-        rayonY: 2.5,
+        rayonY: 4.0,
+        facteurOndulation: 0.22,
+        phase: 0.3,
+      },
+      {
+        centreX: 25,
+        centreY: 11,
+        rayonX: 3.4,
+        rayonY: 4.2,
+        facteurOndulation: 0.2,
+        phase: 2.1,
+      },
+    ],
+    parametresDepart: {
+      stockPontsInitial: 1,
+      stockTunnelsInitial: 1,
+    },
+  },
+  new_york: {
+    id: 'new_york',
+    nom: 'New York',
+    description:
+      'Désengorgez la presqu’île de Manhattan en reliant rapidement les deux rives extérieures.',
+    couleurEnteteCss: '#00B8C4',
+    themeParDefaut: 'creme_sauge',
+    variantesThemes: ['creme_sauge', 'mode_nuit', 'corail_lagon'],
+    rivieres: [
+      {
+        axe: 'vertical',
+        positionBase: 8.5,
+        amplitude: 0.9,
+        frequence: 0.18,
+        phase: 0.3,
+        demiLargeur: 1.6,
+        debut: 0,
+        fin: 29,
+      },
+      {
+        axe: 'vertical',
+        positionBase: 20.5,
+        amplitude: 1.1,
+        frequence: 0.2,
+        phase: 1.4,
+        demiLargeur: 1.6,
+        debut: 0,
+        fin: 29,
+      },
+    ],
+    bassins: [
+      {
+        centreX: 14.5,
+        centreY: 28,
+        rayonX: 9.5,
+        rayonY: 4.0,
+      },
+    ],
+    massifs: [],
+    parametresDepart: {
+      facteurVitesseExpansion: 1.4,
+    },
+  },
+  tokyo: {
+    id: 'tokyo',
+    nom: 'Tokyo',
+    description:
+      'Maîtrisez une croissance urbaine soutenue entre la baie découpée et la chaîne montagneuse.',
+    couleurEnteteCss: '#E11D48',
+    themeParDefaut: 'creme_sauge',
+    variantesThemes: ['creme_sauge', 'mode_nuit', 'corail_lagon'],
+    rivieres: [],
+    bassins: [
+      {
+        centreX: 27,
+        centreY: 25,
+        rayonX: 6.5,
+        rayonY: 6.5,
+      },
+      {
+        centreX: 22,
+        centreY: 27,
+        rayonX: 4.8,
+        rayonY: 3.8,
+      },
+      {
+        centreX: 28,
+        centreY: 17,
+        rayonX: 3.6,
+        rayonY: 4.2,
+      },
+    ],
+    iles: [
+      {
+        centreX: 23.5,
+        centreY: 21.5,
+        rayonX: 2.0,
+        rayonY: 1.5,
+      },
+    ],
+    massifs: [
+      {
+        centreX: 3,
+        centreY: 3,
+        rayonX: 4.2,
+        rayonY: 3.5,
         facteurOndulation: 0.22,
         phase: 0.5,
       },
       {
-        centreX: 5,
-        centreY: 24,
-        rayonX: 3.0,
-        rayonY: 2.4,
+        centreX: 10,
+        centreY: 3,
+        rayonX: 3.6,
+        rayonY: 2.8,
         facteurOndulation: 0.18,
-        phase: 1.7,
+        phase: 1.4,
+      },
+      {
+        centreX: 3,
+        centreY: 10,
+        rayonX: 3.0,
+        rayonY: 3.6,
+        facteurOndulation: 0.2,
+        phase: 2.3,
       },
     ],
+    parametresDepart: {
+      facteurIntervalleSpawn: 0.82,
+    },
+  },
+  stockholm: {
+    id: 'stockholm',
+    nom: 'Stockholm',
+    description:
+      'Défi expert sur archipel : reliez les îles par des ponts stratégiques et des autoroutes aériennes.',
+    couleurEnteteCss: '#2563EB',
+    themeParDefaut: 'corail_lagon',
+    variantesThemes: ['corail_lagon', 'creme_sauge', 'mode_nuit'],
+    fondEau: true,
+    rivieres: [],
+    bassins: [],
+    iles: [
+      { centreX: 14.5, centreY: 14.5, rayonX: 5.6, rayonY: 4.6 },
+      { centreX: 5.0, centreY: 5.5, rayonX: 4.6, rayonY: 4.0 },
+      { centreX: 24.0, centreY: 5.5, rayonX: 4.8, rayonY: 4.0 },
+      { centreX: 4.0, centreY: 16.5, rayonX: 3.8, rayonY: 4.4 },
+      { centreX: 25.0, centreY: 16.5, rayonX: 4.2, rayonY: 4.4 },
+      { centreX: 6.0, centreY: 25.0, rayonX: 4.8, rayonY: 3.8 },
+      { centreX: 23.5, centreY: 25.0, rayonX: 5.0, rayonY: 3.8 },
+    ],
+    massifs: [],
+    parametresDepart: {
+      stockPontsInitial: 2,
+      seuilSemaineAutoroute: 2,
+      facteurVitesseExpansion: 1.25,
+    },
   },
 };
 
@@ -353,12 +620,14 @@ export const SEUIL_DEFAITE_USINE = 10;
 export const SEUIL_ALERTE_SATURATION_USINE = 7;
 export const NIVEAU_USINE_INITIAL = 1;
 export const NIVEAU_USINE_AGRANDIE = 2;
-export const SEUIL_SEMAINE_EVOLUTION_USINE = 3;
-export const PROBABILITE_EVOLUTION_USINE = 0.35;
-export const FACTEUR_CADENCE_USINE_NIVEAU_2 = 0.72;
-export const SEUIL_ALERTE_SATURATION_USINE_NIVEAU_2 = 9;
-export const SEUIL_CRITIQUE_SATURATION_USINE_NIVEAU_2 = 10;
-export const SEUIL_DEFAITE_USINE_NIVEAU_2 = 12;
+export const SEMAINE_MIN_EVOLUTION_USINE = 3;
+export const SEUIL_SEMAINE_EVOLUTION_USINE = SEMAINE_MIN_EVOLUTION_USINE;
+export const PROBABILITE_EVOLUTION_USINE = 0.45;
+export const FACTEUR_CADENCE_USINE_NIV2 = 1.65;
+export const SEUIL_ALERTE_SATURATION_USINE_NIV2 = 10;
+export const SEUIL_CRITIQUE_SATURATION_USINE_NIV2 = 12;
+export const SEUIL_DEFAITE_USINE_NIV2 = 14;
+export const BONUS_QUOTA_MAISONS_USINE_NIV2 = 2;
 export const MAX_MAISONS_PAR_USINE = 3;
 export const NB_MAISONS_SEUIL_COULEUR_2 = 3;
 export const NB_MAISONS_INITIALES_NOUVELLE_COULEUR = 2;
@@ -485,8 +754,9 @@ export const CONFIG_PROGRESSION = {
   distanceMinUsineQuartierMemeCouleur: DISTANCE_MIN_USINE_QUARTIER_MEME_COULEUR,
   probabiliteUsineOutreObstacle: PROBABILITE_USINE_OUTRE_OBSTACLE,
   nbTentativesPlacementQuartier: NB_TENTATIVES_PLACEMENT_QUARTIER,
-  seuilSemaineEvolutionUsine: SEUIL_SEMAINE_EVOLUTION_USINE,
+  seuilSemaineEvolutionUsine: SEMAINE_MIN_EVOLUTION_USINE,
   probabiliteEvolutionUsine: PROBABILITE_EVOLUTION_USINE,
+  bonusQuotaMaisonsUsineNiv2: BONUS_QUOTA_MAISONS_USINE_NIV2,
 } as const;
 
 export const BONUS_PRIORITAIRES_TRAFIC: readonly TypeBonusHebdomadaire[] = [
@@ -559,6 +829,7 @@ export const CONFIG_APERCU_CARTE = {
   degresTourComplet: 360,
   hexPrefixeLongueur: 6,
   baseHexadecimale: 16,
+  nbCartesVisiblesCarrousel: 3,
 } as const;
 
 export const STOCK_PONTS_INITIAL = 0;
@@ -696,7 +967,7 @@ export const CONFIG_RENDU = {
 } as const;
 
 export const CONFIG_TEST_ETAPE_1 = {
-  carteParDefaut: 'orleans' as IdentifiantCarte,
+  carteParDefaut: 'paris' as IdentifiantCarte,
   themeParDefaut: 'creme_sauge' as IdentifiantTheme,
 } as const;
 
@@ -735,10 +1006,10 @@ export const CONFIG_ENTITES = {
   dureeArretUsineSec: 1.5,
   dureeReposMaisonSec: DUREE_REPOS_MAISON,
   intervalleDemandeUsineSec: 6.2,
-  facteurCadenceUsineNiveau2: FACTEUR_CADENCE_USINE_NIVEAU_2,
+  facteurCadenceUsineNiv2: FACTEUR_CADENCE_USINE_NIV2,
   delaiPremiereDemandeSec: 1.5,
   maxDemandesParUsine: SEUIL_DEFAITE_USINE,
-  maxDemandesParUsineNiveau2: SEUIL_DEFAITE_USINE_NIVEAU_2,
+  maxDemandesParUsineNiveau2: SEUIL_DEFAITE_USINE_NIV2,
   distanceDetectionTraficCases: 0.75,
   distanceArretTraficCases: 0.42,
   facteurRalentissementTrafic: 0.35,
@@ -759,6 +1030,7 @@ export const CONFIG_PATHFINDING = {
 } as const;
 
 export const NOMBRE_PLACES_PARKING_USINE = 6;
+export const NOMBRE_PLACES_PARKING_USINE_NIV2 = 8;
 export const NOMBRE_PLACES_PARKING_DOUBLE_USINE = 8;
 
 export interface DecalagePlaceParking {
@@ -768,6 +1040,7 @@ export interface DecalagePlaceParking {
 
 export const CONFIG_PARKING_USINE = {
   nombrePlacesSimple: NOMBRE_PLACES_PARKING_USINE,
+  nombrePlacesSimpleNiveau2: NOMBRE_PLACES_PARKING_USINE_NIV2,
   nombrePlacesDouble: NOMBRE_PLACES_PARKING_DOUBLE_USINE,
   decalageYAlleeParkingCases: 0.72,
   placesSimpleDepuisOrigineCases: [
@@ -777,6 +1050,16 @@ export const CONFIG_PARKING_USINE = {
     { decalageX: 1.18, decalageY: 1.15 },
     { decalageX: 1.53, decalageY: 1.15 },
     { decalageX: 1.88, decalageY: 1.15 },
+  ] as readonly DecalagePlaceParking[],
+  placesSimpleNiveau2DepuisOrigineCases: [
+    { decalageX: 0.06, decalageY: 1.18 },
+    { decalageX: 0.33, decalageY: 1.18 },
+    { decalageX: 0.6, decalageY: 1.18 },
+    { decalageX: 0.87, decalageY: 1.18 },
+    { decalageX: 1.13, decalageY: 1.18 },
+    { decalageX: 1.4, decalageY: 1.18 },
+    { decalageX: 1.67, decalageY: 1.18 },
+    { decalageX: 1.94, decalageY: 1.18 },
   ] as readonly DecalagePlaceParking[],
   placesDoubleDepuisOrigineCases: [
     { decalageX: 0.12, decalageY: 1.15 },
@@ -789,6 +1072,7 @@ export const CONFIG_PARKING_USINE = {
     { decalageX: 2.88, decalageY: 1.15 },
   ] as readonly DecalagePlaceParking[],
   demiLargeurPlaceCases: 0.18,
+  demiLargeurPlaceNiveau2Cases: 0.135,
   angleOrientationRad: -Math.PI / 2,
   vitesseManoeuvreCasesParSec: 2.6,
   hauteurLigneParkingPx: 20,
@@ -857,7 +1141,11 @@ export const CONFIG_RENDU_ENTITES = {
   largeurLunetteArrierePx: 2.2,
   hauteurLunetteArrierePx: 5.4,
   rayonPareBrisePx: 1.4,
-  surplusHauteurToitNiveau2Px: 6,
+  surplusHauteurToitNiveau2Px: 7,
+  extensionLargeurVisuelleNiveau2Px: 5,
+  extensionHauteurVisuelleNiveau2Px: 4,
+  espacementPastillesNiveau2Px: 9.5,
+  margePastillesHautNiveau2Px: 8.5,
   hauteurModuleSecondaireNiveau2Px: 10,
   ratioLargeurModuleSecondaireNiveau2: 0.56,
   decalageSecondeChemineeXFacteur: 0.56,
@@ -868,8 +1156,8 @@ export const CONFIG_RENDU_ENTITES = {
 export const CONFIG_ALERTE_USINE = {
   seuilAlerteDemandes: SEUIL_ALERTE_SATURATION_USINE,
   seuilCritiqueDemandes: 8,
-  seuilAlerteDemandesNiveau2: SEUIL_ALERTE_SATURATION_USINE_NIVEAU_2,
-  seuilCritiqueDemandesNiveau2: SEUIL_CRITIQUE_SATURATION_USINE_NIVEAU_2,
+  seuilAlerteDemandesNiveau2: SEUIL_ALERTE_SATURATION_USINE_NIV2,
+  seuilCritiqueDemandesNiveau2: SEUIL_CRITIQUE_SATURATION_USINE_NIV2,
   couleurAlerteOrange: 0xff6b00,
   couleurAlerteCritique: 0xff1493,
   couleurPointExclamation: 0xffffff,
@@ -909,7 +1197,7 @@ export const CONFIG_ANIMATION_DEFAITE = {
 } as const;
 
 export const CONFIG_DEMO_ETAPE_2 = {
-  carteDemo: 'orleans' as IdentifiantCarte,
+  carteDemo: 'paris' as IdentifiantCarte,
   themeDemo: 'creme_sauge' as IdentifiantTheme,
   paireCyan: {
     maison: { x: 6, y: 6 },

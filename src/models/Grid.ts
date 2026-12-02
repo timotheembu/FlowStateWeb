@@ -20,6 +20,8 @@ import {
   IdentifiantCarte,
   LARGEUR_USINE_CASES,
   ParametresBassin,
+  ParametresCanalSegment,
+  ParametresIle,
   ParametresMassif,
   ParametresRiviereSinus,
   TAILLE_CASE_PX,
@@ -221,8 +223,13 @@ export class Grille {
     this.empriseRondsPointsParCase = new Map<string, number>();
     this.autoroutes = [];
     this.stockRoutes = CONFIG_ROUTES.stockInitialRoutes;
-    this.stockPonts = CONFIG_INFRASTRUCTURES.stockInitialPonts;
-    this.stockTunnels = CONFIG_INFRASTRUCTURES.stockInitialTunnels;
+    const paramsDepart = CARTES_DISPONIBLES[carteId].parametresDepart;
+    this.stockPonts =
+      paramsDepart?.stockPontsInitial ??
+      CONFIG_INFRASTRUCTURES.stockInitialPonts;
+    this.stockTunnels =
+      paramsDepart?.stockTunnelsInitial ??
+      CONFIG_INFRASTRUCTURES.stockInitialTunnels;
     this.stockFeux = CONFIG_INFRASTRUCTURES.stockInitialFeux;
     this.stockRondsPoints = CONFIG_INFRASTRUCTURES.stockInitialRondsPoints;
     this.stockAutoroutes = CONFIG_INFRASTRUCTURES.stockInitialAutoroutes;
@@ -292,6 +299,34 @@ export class Grille {
 
     const definition: DefinitionCarte = CARTES_DISPONIBLES[this.carteId];
 
+    for (const massif of definition.massifs) {
+      const dx = (x - massif.centreX) / massif.rayonX;
+      const dy = (y - massif.centreY) / massif.rayonY;
+      const angle = Math.atan2(dy, dx);
+      const modulation =
+        1 +
+        Math.sin(angle * CONFIG_RENDU.facteurHarmoniqueMassif + massif.phase) *
+          massif.facteurOndulation;
+      const distanceNormalisee = Math.sqrt(dx * dx + dy * dy);
+      if (distanceNormalisee <= modulation) {
+        return CASE_MONTAGNE;
+      }
+    }
+
+    if (definition.iles !== undefined) {
+      for (const ile of definition.iles) {
+        const dx = (x - ile.centreX) / ile.rayonX;
+        const dy = (y - ile.centreY) / ile.rayonY;
+        if (dx * dx + dy * dy <= 1) {
+          return CASE_VIDE;
+        }
+      }
+    }
+
+    if (definition.fondEau === true) {
+      return CASE_EAU;
+    }
+
     for (const riviere of definition.rivieres) {
       if (riviere.axe === 'horizontal') {
         const prolongeGauche = riviere.debut <= 0 && x < 0;
@@ -318,25 +353,19 @@ export class Grille {
       }
     }
 
+    if (definition.canaux !== undefined) {
+      for (const canal of definition.canaux) {
+        if (this.pointEstDansCanalDecor(x, y, canal)) {
+          return CASE_EAU;
+        }
+      }
+    }
+
     for (const bassin of definition.bassins) {
       const dx = (x - bassin.centreX) / bassin.rayonX;
       const dy = (y - bassin.centreY) / bassin.rayonY;
       if (dx * dx + dy * dy <= 1) {
         return CASE_EAU;
-      }
-    }
-
-    for (const massif of definition.massifs) {
-      const dx = (x - massif.centreX) / massif.rayonX;
-      const dy = (y - massif.centreY) / massif.rayonY;
-      const angle = Math.atan2(dy, dx);
-      const modulation =
-        1 +
-        Math.sin(angle * CONFIG_RENDU.facteurHarmoniqueMassif + massif.phase) *
-          massif.facteurOndulation;
-      const distanceNormalisee = Math.sqrt(dx * dx + dy * dy);
-      if (distanceNormalisee <= modulation) {
-        return CASE_MONTAGNE;
       }
     }
 
@@ -2540,19 +2569,119 @@ export class Grille {
     return matrice;
   }
 
+  private distancePointSegment(
+    px: number,
+    py: number,
+    ax: number,
+    ay: number,
+    bx: number,
+    by: number,
+  ): number {
+    const abx = bx - ax;
+    const aby = by - ay;
+    const longueurCarree = abx * abx + aby * aby;
+    if (longueurCarree === 0) {
+      return Math.hypot(px - ax, py - ay);
+    }
+    const t = Math.max(
+      0,
+      Math.min(1, ((px - ax) * abx + (py - ay) * aby) / longueurCarree),
+    );
+    const projX = ax + t * abx;
+    const projY = ay + t * aby;
+    return Math.hypot(px - projX, py - projY);
+  }
+
+  private pointEstDansCanalDecor(
+    x: number,
+    y: number,
+    canal: ParametresCanalSegment,
+  ): boolean {
+    const toucheBas = canal.y2 >= this.hauteur - 1 && y >= this.hauteur;
+    const toucheHaut = canal.y1 <= 0 && y < 0;
+    const toucheDroite = canal.x2 >= this.largeur - 1 && x >= this.largeur;
+    const toucheGauche = canal.x1 <= 0 && x < 0;
+    if (!toucheBas && !toucheHaut && !toucheDroite && !toucheGauche) {
+      return false;
+    }
+    const dx = canal.x2 - canal.x1;
+    const dy = canal.y2 - canal.y1;
+    const norme = Math.hypot(dx, dy);
+    if (norme === 0) {
+      return false;
+    }
+    const t = ((x - canal.x1) * dx + (y - canal.y1) * dy) / (norme * norme);
+    if (t < 0) {
+      return false;
+    }
+    const projX = canal.x1 + t * dx;
+    const projY = canal.y1 + t * dy;
+    return Math.hypot(x - projX, y - projY) <= canal.demiLargeur;
+  }
+
   private genererTerrainPourCarte(carteId: IdentifiantCarte): void {
     const definition: DefinitionCarte = CARTES_DISPONIBLES[carteId];
 
+    if (definition.fondEau === true) {
+      for (let y = 0; y < this.hauteur; y += 1) {
+        for (let x = 0; x < this.largeur; x += 1) {
+          this.definirCase(x, y, CASE_EAU);
+        }
+      }
+    }
+
     for (const riviere of definition.rivieres) {
       this.tracerRiviereSinus(riviere);
+    }
+
+    if (definition.canaux !== undefined) {
+      for (const canal of definition.canaux) {
+        this.tracerCanalSegment(canal);
+      }
     }
 
     for (const bassin of definition.bassins) {
       this.tracerBassin(bassin);
     }
 
+    if (definition.iles !== undefined) {
+      for (const ile of definition.iles) {
+        this.tracerIle(ile);
+      }
+    }
+
     for (const massif of definition.massifs) {
       this.tracerMassif(massif);
+    }
+  }
+
+  private tracerCanalSegment(canal: ParametresCanalSegment): void {
+    for (let y = 0; y < this.hauteur; y += 1) {
+      for (let x = 0; x < this.largeur; x += 1) {
+        const dist = this.distancePointSegment(
+          x,
+          y,
+          canal.x1,
+          canal.y1,
+          canal.x2,
+          canal.y2,
+        );
+        if (dist <= canal.demiLargeur) {
+          this.definirCase(x, y, CASE_EAU);
+        }
+      }
+    }
+  }
+
+  private tracerIle(ile: ParametresIle): void {
+    for (let y = 0; y < this.hauteur; y += 1) {
+      for (let x = 0; x < this.largeur; x += 1) {
+        const dx = (x - ile.centreX) / ile.rayonX;
+        const dy = (y - ile.centreY) / ile.rayonY;
+        if (dx * dx + dy * dy <= 1) {
+          this.definirCase(x, y, CASE_VIDE);
+        }
+      }
     }
   }
 

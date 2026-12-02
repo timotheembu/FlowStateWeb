@@ -3,6 +3,7 @@ import {
   CONFIG_ENTITES,
   CONFIG_INFRASTRUCTURES,
   CONFIG_PARKING_USINE,
+  CONFIG_PROGRESSION,
   CONFIG_RENDU,
   CouleurReseau,
   HAUTEUR_USINE_CASES,
@@ -175,10 +176,11 @@ export class Usine {
 
   public obtenirCoordonneesPlaceParking(indicePlace: number): CoordonneesGrille {
     const origine = this.obtenirOrigineComplexe();
-    const estDouble = this.usinePartenaire !== null;
     let catalogue = CONFIG_PARKING_USINE.placesSimpleDepuisOrigineCases;
-    if (estDouble) {
+    if (this.usinePartenaire !== null) {
       catalogue = CONFIG_PARKING_USINE.placesDoubleDepuisOrigineCases;
+    } else if (this.niveau >= NIVEAU_USINE_AGRANDIE) {
+      catalogue = CONFIG_PARKING_USINE.placesSimpleNiveau2DepuisOrigineCases;
     }
 
     const decalage = catalogue[indicePlace];
@@ -204,14 +206,32 @@ export class Usine {
       return false;
     }
     this.niveau = NIVEAU_USINE_AGRANDIE;
+    if (this.usinePartenaire === null) {
+      while (
+        this.placesParking.length <
+        CONFIG_PARKING_USINE.nombrePlacesSimpleNiveau2
+      ) {
+        this.placesParking.push(null);
+      }
+    }
     return true;
+  }
+
+  public obtenirQuotaMaisons(): number {
+    if (this.niveau >= NIVEAU_USINE_AGRANDIE) {
+      return (
+        CONFIG_PROGRESSION.maxMaisonsParUsine +
+        CONFIG_PROGRESSION.bonusQuotaMaisonsUsineNiv2
+      );
+    }
+    return CONFIG_PROGRESSION.maxMaisonsParUsine;
   }
 
   public obtenirIntervalleDemandeSec(): number {
     if (this.niveau >= NIVEAU_USINE_AGRANDIE) {
       return (
-        CONFIG_ENTITES.intervalleDemandeUsineSec *
-        CONFIG_ENTITES.facteurCadenceUsineNiveau2
+        CONFIG_ENTITES.intervalleDemandeUsineSec /
+        CONFIG_ENTITES.facteurCadenceUsineNiv2
       );
     }
     return CONFIG_ENTITES.intervalleDemandeUsineSec;

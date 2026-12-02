@@ -79,50 +79,60 @@ body {
   animation-iteration-count: infinite;
 }
 
-.trajet-accueil-boucle-nord {
-  offset-path: path('M 465 112 L 540 112 L 540 195 L 1270 195 L 1270 154');
-  animation-duration: 9.5s;
+.trajet-accueil-ext-1,
+.trajet-accueil-ext-2,
+.trajet-accueil-ext-3 {
+  offset-path: path('M 162.5 202.5 L 162.5 597.5 L 313 597.5 A 28 28 0 0 0 367 597.5 L 1277.5 597.5 L 1277.5 187.5 L 162.5 187.5 Z');
+  animation-duration: 21s;
 }
 
-.trajet-accueil-boucle-sud {
-  offset-path: path('M 1110 112 L 1165 112 L 1165 195 L 170 195 L 170 652');
-  animation-duration: 13s;
-  animation-delay: -3.2s;
+.trajet-accueil-ext-1 {
+  animation-delay: 0s;
 }
 
-.trajet-accueil-ouest {
-  offset-path: path('M 275 510 L 340 510 L 340 590 L 170 590 L 170 154');
-  animation-duration: 8.8s;
-  animation-delay: -1.8s;
+.trajet-accueil-ext-2 {
+  animation-delay: -7s;
 }
 
-.trajet-accueil-est {
-  offset-path: path('M 78 360 L 170 360 L 170 590 L 1270 590 L 1270 652');
-  animation-duration: 11.4s;
-  animation-delay: -5.4s;
+.trajet-accueil-ext-3 {
+  animation-delay: -14s;
 }
 
-.trajet-accueil-rond-point {
-  offset-path: path('M 625 675 L 720 675 L 720 590 L 364 590 A 24 24 0 1 1 316 590 L 170 590 L 170 652');
-  animation-duration: 9.2s;
-  animation-delay: -2.1s;
+.trajet-accueil-int-1,
+.trajet-accueil-int-2,
+.trajet-accueil-int-3 {
+  offset-path: path('M 177.5 582.5 L 177.5 202.5 L 1262.5 202.5 L 1262.5 582.5 L 367 582.5 A 28 28 0 0 0 313 582.5 Z');
+  animation-duration: 19.5s;
 }
 
-.trajet-accueil-pont-nord {
-  offset-path: path('M 1270 195 L 540 195 L 540 112 L 465 112');
-  animation-duration: 8.4s;
-  animation-delay: -4.1s;
+.trajet-accueil-int-1 {
+  animation-delay: -2s;
+}
+
+.trajet-accueil-int-2 {
+  animation-delay: -8.5s;
+}
+
+.trajet-accueil-int-3 {
+  animation-delay: -15s;
+}
+
+.trajet-accueil-quartier-rond-point {
+  offset-path: path('M 332.5 517.5 L 332.5 563 A 28 28 0 0 0 313 582.5 L 177.5 582.5 L 177.5 676 L 162.5 676 L 162.5 597.5 L 313 597.5 A 28 28 0 1 0 347.5 563 L 347.5 502.5 L 275 502.5 L 275 517.5 Z');
+  animation-duration: 11.5s;
+  animation-delay: -3.4s;
 }
 
 .trajet-accueil-autoroute-aller {
-  offset-path: path('M 310 195 Q 720 65 1130 195');
-  animation-duration: 5.2s;
+  offset-path: path('M 310 200 Q 720 70 1130 200 L 1262.5 202.5 L 1262.5 582.5 L 367 582.5 A 28 28 0 0 0 313 582.5 L 177.5 582.5 L 177.5 202.5 L 310 202.5 Z');
+  animation-duration: 15s;
+  animation-delay: -1.2s;
 }
 
 .trajet-accueil-autoroute-retour {
-  offset-path: path('M 1130 195 Q 720 65 310 195');
-  animation-duration: 5.8s;
-  animation-delay: -2.6s;
+  offset-path: path('M 1130 190 Q 720 60 310 190 L 162.5 187.5 L 162.5 597.5 L 313 597.5 A 28 28 0 0 0 367 597.5 L 1277.5 597.5 L 1277.5 187.5 Z');
+  animation-duration: 16s;
+  animation-delay: -8.5s;
 }
 
 @keyframes circulation-accueil {
@@ -296,6 +306,34 @@ body {
   justify-content: center;
   gap: 22px;
   flex-wrap: nowrap;
+}
+
+.indicateurs-carrousel {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.point-carrousel {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid #1e222b;
+  background: #ffffff;
+  cursor: pointer;
+  transition: transform 0.16s ease, background 0.16s ease, width 0.16s ease;
+}
+
+.point-carrousel:hover {
+  transform: scale(1.2);
+}
+
+.point-carrousel.actif {
+  width: 28px;
+  border-radius: 999px;
+  background: #ff1493;
 }
 
 .carte-ville {

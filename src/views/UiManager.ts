@@ -65,9 +65,10 @@ export class UiManager {
   private readonly themesChoisisParCarte: Map<IdentifiantCarte, IdentifiantTheme>;
 
   private readonly ecranAccueil: HTMLElement;
-  private readonly recordOrleansAccueil: HTMLElement;
+  private readonly recordGlobalAccueil: HTMLElement;
   private readonly ecranMenu: HTMLElement;
   private readonly pisteCarrousel: HTMLElement;
+  private readonly indicateursCarrousel: HTMLElement;
   private readonly hudJeu: HTMLElement;
   private readonly valeurScore: HTMLElement;
   private readonly texteJour: HTMLElement;
@@ -113,9 +114,10 @@ export class UiManager {
     }
 
     this.ecranAccueil = this.obtenirElement('ecran-accueil');
-    this.recordOrleansAccueil = this.obtenirElement('record-orleans-accueil');
+    this.recordGlobalAccueil = this.obtenirElement('record-global-accueil');
     this.ecranMenu = this.obtenirElement('ecran-menu');
     this.pisteCarrousel = this.obtenirElement('piste-carrousel');
+    this.indicateursCarrousel = this.obtenirElement('indicateurs-carrousel');
     this.hudJeu = this.obtenirElement('hud-jeu');
     this.valeurScore = this.obtenirElement('valeur-score');
     this.texteJour = this.obtenirElement('texte-jour');
@@ -267,9 +269,14 @@ export class UiManager {
   }
 
   private mettreAJourStatistiquesAccueil(): void {
-    const cartePrincipale = ORDRE_CARTES_CARROUSEL[0];
-    const meilleurOrleans = this.scoreManager.obtenirMeilleurScore(cartePrincipale);
-    this.recordOrleansAccueil.textContent = String(meilleurOrleans);
+    let recordGlobal = 0;
+    for (const id of ORDRE_CARTES_CARROUSEL) {
+      const meilleur = this.scoreManager.obtenirMeilleurScore(id);
+      if (meilleur > recordGlobal) {
+        recordGlobal = meilleur;
+      }
+    }
+    this.recordGlobalAccueil.textContent = String(recordGlobal);
   }
 
   public mettreAJourHud(
@@ -606,14 +613,46 @@ export class UiManager {
 
   private rendreCarrousel(): void {
     this.pisteCarrousel.innerHTML = '';
+    this.indicateursCarrousel.innerHTML = '';
 
-    for (let i = 0; i < ORDRE_CARTES_CARROUSEL.length; i += 1) {
-      const carteId = ORDRE_CARTES_CARROUSEL[i];
+    const totalCartes = ORDRE_CARTES_CARROUSEL.length;
+    const indicesVisibles: number[] = [];
+    if (totalCartes > CONFIG_APERCU_CARTE.nbCartesVisiblesCarrousel) {
+      indicesVisibles.push(
+        (this.indexCarteActive - 1 + totalCartes) % totalCartes,
+        this.indexCarteActive,
+        (this.indexCarteActive + 1) % totalCartes,
+      );
+    } else {
+      for (let i = 0; i < totalCartes; i += 1) {
+        indicesVisibles.push(i);
+      }
+    }
+
+    for (const idx of indicesVisibles) {
+      const carteId = ORDRE_CARTES_CARROUSEL[idx];
       const definition = CARTES_DISPONIBLES[carteId];
-      const estActive = i === this.indexCarteActive;
+      const estActive = idx === this.indexCarteActive;
 
-      const elementCarte = this.creerCarteCarrousel(definition, i, estActive);
+      const elementCarte = this.creerCarteCarrousel(definition, idx, estActive);
       this.pisteCarrousel.appendChild(elementCarte);
+    }
+
+    for (let i = 0; i < totalCartes; i += 1) {
+      const point = document.createElement('button');
+      point.type = 'button';
+      point.className = 'point-carrousel';
+      const definition = CARTES_DISPONIBLES[ORDRE_CARTES_CARROUSEL[i]];
+      point.title = definition.nom;
+      point.setAttribute('aria-label', `Choisir ${definition.nom}`);
+      if (i === this.indexCarteActive) {
+        point.classList.add('actif');
+      }
+      point.addEventListener('click', () => {
+        this.indexCarteActive = i;
+        this.rendreCarrousel();
+      });
+      this.indicateursCarrousel.appendChild(point);
     }
   }
 
