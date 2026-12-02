@@ -2546,6 +2546,10 @@ export class Grille {
     return true;
   }
 
+  public estNoeudCarrefourOuRondPoint(x: number, y: number): boolean {
+    return this.estIntersection(x, y) || this.estRondPoint(x, y);
+  }
+
   private trouverProchainNumeroAutoroute(): number {
     let numero = 1;
     while (this.autoroutes.some((a) => a.numero === numero)) {

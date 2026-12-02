@@ -39,6 +39,13 @@ interface PointItineraireVoiture {
   readonly y: number;
   readonly caseGrille: CoordonneesGrille;
   readonly estSurAnneauRondPoint: boolean;
+  readonly estDansVirage: boolean;
+}
+
+interface ContrainteDeplacement {
+  readonly vitesseCible: number;
+  readonly distanceArretStrict: number | null;
+  readonly enAttentePriorite: boolean;
 }
 
 interface SegmentAutorouteActif {
@@ -313,6 +320,8 @@ export class Voiture {
   public y: number;
   public dirX: number;
   public dirY: number;
+  public vitesseActuelle: number;
+  public angleActuel: number;
   public surAutoroute: boolean;
   private progressionAutoroute: number;
   private segmentAutorouteActif: SegmentAutorouteActif | null;
@@ -337,6 +346,8 @@ export class Voiture {
     this.y = maisonOrigine.y;
     this.dirX = 1;
     this.dirY = 0;
+    this.vitesseActuelle = 0;
+    this.angleActuel = 0;
     this.surAutoroute = false;
     this.progressionAutoroute = 0;
     this.segmentAutorouteActif = null;
@@ -403,16 +414,30 @@ export class Voiture {
 
   public estSurVoieRoutiere(): boolean {
     if (this.etat === 'ALLER_USINE' || this.etat === 'RETOUR_MAISON') {
-      if (
-        this.indexEtape >= 0 &&
-        this.indexEtape < this.itineraire.length &&
-        this.itineraire[this.indexEtape].estSurAnneauRondPoint
-      ) {
+      if (this.estSurAnneauRondPoint()) {
         return false;
       }
       return true;
     }
     return false;
+  }
+
+  public estSurAnneauRondPoint(): boolean {
+    if (this.etat !== 'ALLER_USINE' && this.etat !== 'RETOUR_MAISON') {
+      return false;
+    }
+    if (this.indexEtape >= 0 && this.indexEtape < this.itineraire.length) {
+      return this.itineraire[this.indexEtape].estSurAnneauRondPoint;
+    }
+    return false;
+  }
+
+  public estEnCirculation(): boolean {
+    return (
+      this.etat === 'ALLER_USINE' ||
+      this.etat === 'RETOUR_MAISON' ||
+      this.etat === 'ATTENTE_PARKING'
+    );
   }
 
   public obtenirEtatCapteurFeu(): CapteurVehiculeFeu {
@@ -453,6 +478,8 @@ export class Voiture {
         this.dirY = dy / norme;
       }
     }
+    this.vitesseActuelle = 0;
+    this.angleActuel = Math.atan2(this.dirY, this.dirX);
     this.etat = 'ALLER_USINE';
     this.chronoArretUsine = 0;
     this.chronoAttenteIntersection = 0;
@@ -510,6 +537,108 @@ export class Voiture {
             y: courante.y + Math.sin(angle) * rayon,
             caseGrille: courante,
             estSurAnneauRondPoint: true,
+            estDansVirage: false,
+          });
+        }
+      } else if (i > 0 && i < cheminGrille.length - 1) {
+        const precedente = cheminGrille[i - 1];
+        const suivante = cheminGrille[i + 1];
+
+        const sautAutorouteAdj =
+          (grille !== undefined &&
+            (grille.sontRelieesParAutoroute(
+              precedente.x,
+              precedente.y,
+              courante.x,
+              courante.y,
+            ) ||
+              grille.sontRelieesParAutoroute(
+                courante.x,
+                courante.y,
+                suivante.x,
+                suivante.y,
+              ))) ||
+          Math.max(
+            Math.abs(precedente.x - courante.x),
+            Math.abs(precedente.y - courante.y),
+          ) > 1 ||
+          Math.max(
+            Math.abs(suivante.x - courante.x),
+            Math.abs(suivante.y - courante.y),
+          ) > 1;
+
+        const adjacentRondPoint =
+          grille !== undefined &&
+          (grille.estRondPoint(precedente.x, precedente.y) ||
+            grille.estRondPoint(suivante.x, suivante.y));
+
+        let virageLisse = false;
+        if (!sautAutorouteAdj && !adjacentRondPoint) {
+          const inX = courante.x - precedente.x;
+          const inY = courante.y - precedente.y;
+          const distIn = Math.hypot(inX, inY);
+          const outX = suivante.x - courante.x;
+          const outY = suivante.y - courante.y;
+          const distOut = Math.hypot(outX, outY);
+
+          if (
+            distIn > CONFIG_ENTITES.seuilDistanceNulle &&
+            distOut > CONFIG_ENTITES.seuilDistanceNulle
+          ) {
+            const uInX = inX / distIn;
+            const uInY = inY / distIn;
+            const uOutX = outX / distOut;
+            const uOutY = outY / distOut;
+            const produit = Math.max(
+              -1,
+              Math.min(1, uInX * uOutX + uInY * uOutY),
+            );
+            const angleVirage = Math.acos(produit);
+
+            if (angleVirage >= CONFIG_ENTITES.seuilAngleVirageLissageRad) {
+              const rayonCoupe = Math.min(
+                CONFIG_ENTITES.rayonCourbureVirageCases,
+                distIn * CONFIG_ENTITES.facteurMaxCoupeVirage,
+                distOut * CONFIG_ENTITES.facteurMaxCoupeVirage,
+              );
+              const p0x = courante.x - uInX * rayonCoupe;
+              const p0y = courante.y - uInY * rayonCoupe;
+              const p2x = courante.x + uOutX * rayonCoupe;
+              const p2y = courante.y + uOutY * rayonCoupe;
+              const nbSub = CONFIG_ENTITES.nbSousSegmentsVirage;
+              const mult = CONFIG_RENDU.diviseurDemiCase;
+
+              for (let s = 0; s <= nbSub; s += 1) {
+                const t = s / nbSub;
+                const unMoinsT = 1 - t;
+                const bx =
+                  unMoinsT * unMoinsT * p0x +
+                  mult * unMoinsT * t * courante.x +
+                  t * t * p2x;
+                const by =
+                  unMoinsT * unMoinsT * p0y +
+                  mult * unMoinsT * t * courante.y +
+                  t * t * p2y;
+                points.push({
+                  x: bx,
+                  y: by,
+                  caseGrille: courante,
+                  estSurAnneauRondPoint: false,
+                  estDansVirage: true,
+                });
+              }
+              virageLisse = true;
+            }
+          }
+        }
+
+        if (!virageLisse) {
+          points.push({
+            x: courante.x,
+            y: courante.y,
+            caseGrille: courante,
+            estSurAnneauRondPoint: false,
+            estDansVirage: false,
           });
         }
       } else {
@@ -518,6 +647,7 @@ export class Voiture {
           y: courante.y,
           caseGrille: courante,
           estSurAnneauRondPoint: false,
+          estDansVirage: false,
         });
       }
     }
@@ -539,12 +669,14 @@ export class Voiture {
     if (this.etat === 'A_LA_MAISON') {
       this.reinitialiserSegmentAutoroute();
       this.chronoAttenteIntersection = 0;
+      this.vitesseActuelle = 0;
       return;
     }
 
     if (this.etat === 'REPOS_MAISON') {
       this.reinitialiserSegmentAutoroute();
       this.chronoAttenteIntersection = 0;
+      this.vitesseActuelle = 0;
       this.chronoReposMaison += dtSecondes;
       if (this.chronoReposMaison >= CONFIG_ENTITES.dureeReposMaisonSec) {
         this.chronoReposMaison = 0;
@@ -556,6 +688,7 @@ export class Voiture {
     if (this.etat === 'ATTENTE_PARKING') {
       this.reinitialiserSegmentAutoroute();
       this.chronoAttenteIntersection = 0;
+      this.vitesseActuelle = 0;
       this.tenterEntreeParking();
       return;
     }
@@ -563,6 +696,7 @@ export class Voiture {
     if (this.etat === 'MANOEUVRE_ENTREE_PARKING') {
       this.reinitialiserSegmentAutoroute();
       this.chronoAttenteIntersection = 0;
+      this.vitesseActuelle = CONFIG_PARKING_USINE.vitesseManoeuvreCasesParSec;
       this.mettreAJourManoeuvreEntree(dtSecondes);
       return;
     }
@@ -570,6 +704,7 @@ export class Voiture {
     if (this.etat === 'A_L_USINE') {
       this.reinitialiserSegmentAutoroute();
       this.chronoAttenteIntersection = 0;
+      this.vitesseActuelle = 0;
       this.chronoArretUsine += dtSecondes;
       if (this.chronoArretUsine >= CONFIG_ENTITES.dureeArretUsineSec) {
         if (this.usineCible !== null) {
@@ -585,26 +720,75 @@ export class Voiture {
     if (this.etat === 'MANOEUVRE_SORTIE_PARKING') {
       this.reinitialiserSegmentAutoroute();
       this.chronoAttenteIntersection = 0;
+      this.vitesseActuelle = CONFIG_PARKING_USINE.vitesseManoeuvreCasesParSec;
       this.mettreAJourManoeuvreSortie(dtSecondes, grille);
       return;
     }
 
-    if (
-      this.itineraire.length === this.itineraireBrut.length &&
-      this.itineraireBrut.length > 2
-    ) {
-      for (const c of this.itineraireBrut) {
-        if (grille.estRondPoint(c.x, c.y)) {
-          this.itineraire = this.construireItineraireDetaille(
-            this.itineraireBrut,
-            grille,
-          );
-          break;
-        }
-      }
+    if (this.itineraireDoitIntegrerRondPoint(grille)) {
+      this.itineraire = this.construireItineraireDetaille(
+        this.itineraireBrut,
+        grille,
+      );
     }
 
     this.mettreAJourDeplacementRoute(dtSecondes, toutesLesVoitures, grille);
+  }
+
+  private itineraireDoitIntegrerRondPoint(grille: Grille): boolean {
+    if (this.itineraireBrut.length <= CONFIG_RENDU.diviseurDemiCase) {
+      return false;
+    }
+    for (let i = 1; i < this.itineraireBrut.length - 1; i += 1) {
+      const c = this.itineraireBrut[i];
+      if (grille.estRondPoint(c.x, c.y)) {
+        const dejaIntegre = this.itineraire.some(
+          (pt) =>
+            pt.estSurAnneauRondPoint &&
+            pt.caseGrille.x === c.x &&
+            pt.caseGrille.y === c.y,
+        );
+        if (!dejaIntegre) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  private interpolerAngleVers(angleCible: number, dtSecondes: number): void {
+    let diff = angleCible - this.angleActuel;
+    const demiTour = CONFIG_ENTITES.angleTourCompletRad / CONFIG_RENDU.diviseurDemiCase;
+    while (diff > demiTour) {
+      diff -= CONFIG_ENTITES.angleTourCompletRad;
+    }
+    while (diff < -demiTour) {
+      diff += CONFIG_ENTITES.angleTourCompletRad;
+    }
+
+    const pasMax = CONFIG_ENTITES.vitesseRotationAngle * dtSecondes;
+    if (Math.abs(diff) <= pasMax) {
+      this.angleActuel = angleCible;
+    } else {
+      this.angleActuel += Math.sign(diff) * pasMax;
+    }
+  }
+
+  private mettreAJourVitesseProgressive(
+    vitesseCible: number,
+    dtSecondes: number,
+  ): void {
+    if (this.vitesseActuelle < vitesseCible) {
+      this.vitesseActuelle = Math.min(
+        vitesseCible,
+        this.vitesseActuelle + CONFIG_ENTITES.accelerationVoiture * dtSecondes,
+      );
+    } else if (this.vitesseActuelle > vitesseCible) {
+      this.vitesseActuelle = Math.max(
+        vitesseCible,
+        this.vitesseActuelle - CONFIG_ENTITES.decelerationVoiture * dtSecondes,
+      );
+    }
   }
 
   private mettreAJourDeplacementRoute(
@@ -653,12 +837,30 @@ export class Voiture {
         this.progressionAutoroute = 0;
       }
 
-      const vitesseAutoroute =
+      const vitesseMaxAutoroute =
         CONFIG_ENTITES.vitesseVoitureCasesParSec *
         CONFIG_INFRASTRUCTURES.multiplicateurVitesseAutoroute;
-      this.progressionAutoroute +=
-        (vitesseAutoroute * dtSecondes) /
+      const suiviAutoroute = this.calculerContrainteSuiviFile(
+        toutesLesVoitures,
+        vitesseMaxAutoroute,
+      );
+      this.mettreAJourVitesseProgressive(
+        suiviAutoroute.vitesseCible,
+        dtSecondes,
+      );
+
+      let pasAutoroute =
+        (this.vitesseActuelle * dtSecondes) /
         this.segmentAutorouteActif.longueurApprocheeCases;
+      if (
+        suiviAutoroute.distanceArretStrict !== null &&
+        suiviAutoroute.distanceArretStrict <= CONFIG_ENTITES.seuilDistanceNulle &&
+        suiviAutoroute.vitesseCible <= 0
+      ) {
+        this.vitesseActuelle = 0;
+        pasAutoroute = 0;
+      }
+      this.progressionAutoroute += pasAutoroute;
 
       if (this.progressionAutoroute >= 1) {
         this.x = cible.x;
@@ -686,10 +888,17 @@ export class Voiture {
         this.segmentAutorouteActif.arrivee,
         this.progressionAutoroute,
       );
-      this.x = pointCourbe.x;
-      this.y = pointCourbe.y;
+      const normaleDroiteX = -pointCourbe.dirY;
+      const normaleDroiteY = pointCourbe.dirX;
+      this.x =
+        pointCourbe.x +
+        normaleDroiteX * CONFIG_ENTITES.deportVoieAutorouteCases;
+      this.y =
+        pointCourbe.y +
+        normaleDroiteY * CONFIG_ENTITES.deportVoieAutorouteCases;
       this.dirX = pointCourbe.dirX;
       this.dirY = pointCourbe.dirY;
+      this.interpolerAngleVers(Math.atan2(this.dirY, this.dirX), dtSecondes);
       return;
     }
 
@@ -722,66 +931,117 @@ export class Voiture {
       this.dirY = vy / distance;
     }
 
-    if (this.doitSArreterAuFeu(grille, cible.caseGrille, distance)) {
-      return;
-    }
-
-    let facteurTrafic = 1;
-    if (
-      !cible.estSurAnneauRondPoint &&
-      !grille.estRondPoint(cible.caseGrille.x, cible.caseGrille.y)
-    ) {
-      facteurTrafic = this.calculerFacteurTrafic(toutesLesVoitures);
-    }
-
-    const facteurIntersection = this.calculerFacteurIntersection(
-      grille,
-      cible,
-      distance,
-      toutesLesVoitures,
-      dtSecondes,
+    const vitesseMax = CONFIG_ENTITES.vitesseVoitureCasesParSec;
+    const prochainesCases = this.obtenirProchainesCasesItineraire(
+      CONFIG_RENDU.diviseurDemiCase,
     );
-    const facteurVitesse = Math.min(facteurTrafic, facteurIntersection);
 
-    const vitesse = CONFIG_ENTITES.vitesseVoitureCasesParSec;
-    const deplacement = vitesse * facteurVitesse * dtSecondes;
+    const contrainteSuivi = this.calculerContrainteSuiviFile(
+      toutesLesVoitures,
+      vitesseMax,
+    );
+    const contrainteFeu = this.evaluerContrainteFeu(
+      grille,
+      prochainesCases,
+      vitesseMax,
+    );
+    const contrainteRondPoint = this.evaluerContrainteRondPoint(
+      grille,
+      prochainesCases,
+      toutesLesVoitures,
+      vitesseMax,
+    );
+    const contrainteIntersection = this.evaluerContrainteIntersectionNonRegulee(
+      grille,
+      prochainesCases,
+      toutesLesVoitures,
+      vitesseMax,
+    );
+    const contrainteAntiGridlock = this.evaluerContrainteAntiGridlock(
+      grille,
+      prochainesCases,
+      toutesLesVoitures,
+      vitesseMax,
+    );
+
+    const enAttentePriorite =
+      contrainteRondPoint.enAttentePriorite ||
+      contrainteIntersection.enAttentePriorite ||
+      contrainteAntiGridlock.enAttentePriorite;
+    if (enAttentePriorite) {
+      this.chronoAttenteIntersection += dtSecondes;
+    } else {
+      this.chronoAttenteIntersection = 0;
+    }
+
+    const vitesseCible = Math.min(
+      contrainteSuivi.vitesseCible,
+      contrainteFeu.vitesseCible,
+      contrainteRondPoint.vitesseCible,
+      contrainteIntersection.vitesseCible,
+      contrainteAntiGridlock.vitesseCible,
+    );
+
+    const distancesStrictes = [
+      contrainteSuivi.distanceArretStrict,
+      contrainteFeu.distanceArretStrict,
+      contrainteRondPoint.distanceArretStrict,
+      contrainteIntersection.distanceArretStrict,
+      contrainteAntiGridlock.distanceArretStrict,
+    ];
+    let distanceArretStrict: number | null = null;
+    for (const d of distancesStrictes) {
+      if (d !== null) {
+        if (distanceArretStrict === null || d < distanceArretStrict) {
+          distanceArretStrict = d;
+        }
+      }
+    }
+
+    this.mettreAJourVitesseProgressive(vitesseCible, dtSecondes);
+
+    let deplacement = this.vitesseActuelle * dtSecondes;
+    if (distanceArretStrict !== null) {
+      deplacement = Math.min(deplacement, Math.max(0, distanceArretStrict));
+      if (
+        distanceArretStrict <= CONFIG_ENTITES.seuilDistanceNulle &&
+        vitesseCible <= 0
+      ) {
+        this.vitesseActuelle = 0;
+        deplacement = 0;
+      }
+    }
 
     if (deplacement >= distance) {
       this.x = cible.x;
       this.y = cible.y;
-    } else {
+    } else if (deplacement > 0) {
       this.x += this.dirX * deplacement;
       this.y += this.dirY * deplacement;
     }
+
+    this.interpolerAngleVers(Math.atan2(this.dirY, this.dirX), dtSecondes);
   }
 
-  private doitSArreterAuFeu(
-    grille: Grille,
-    cible: CoordonneesGrille,
-    distance: number,
-  ): boolean {
-    const feu = grille.obtenirFeuCirculation(cible.x, cible.y);
-    if (feu === null) {
-      return false;
-    }
-    if (distance > CONFIG_INFRASTRUCTURES.distanceArretFeuCases) {
-      return false;
-    }
-    if (distance > CONFIG_ENTITES.seuilDistanceNulle) {
-      const vx = cible.x - this.x;
-      const vy = cible.y - this.y;
-      const produitApproche = (vx * this.dirX + vy * this.dirY) / distance;
-      if (produitApproche < CONFIG_INFRASTRUCTURES.seuilApprocheCapteurFeu) {
-        return false;
+  private obtenirProchainesCasesItineraire(
+    nbMaxCasesDistinctes: number,
+  ): CoordonneesGrille[] {
+    const cases: CoordonneesGrille[] = [];
+    for (let i = this.indexEtape; i < this.itineraire.length; i += 1) {
+      const c = this.itineraire[i].caseGrille;
+      const derniere = cases[cases.length - 1];
+      if (
+        derniere === undefined ||
+        derniere.x !== c.x ||
+        derniere.y !== c.y
+      ) {
+        cases.push(c);
+        if (cases.length >= nbMaxCasesDistinctes) {
+          break;
+        }
       }
     }
-    let axeDeplacement: AxeFeu;
-    if (Math.abs(this.dirX) >= Math.abs(this.dirY)) {
-      axeDeplacement = 'HORIZONTAL';
-    } else {
-      axeDeplacement = 'VERTICAL';
-    }
-    return feu.axeVert !== axeDeplacement;
+    return cases;
   }
 
   private estSegmentAutoroute(
@@ -972,6 +1232,8 @@ export class Voiture {
     if (this.indexEtapeManoeuvre >= this.etapesManoeuvreParking.length) {
       this.dirX = Math.cos(CONFIG_PARKING_USINE.angleOrientationRad);
       this.dirY = Math.sin(CONFIG_PARKING_USINE.angleOrientationRad);
+      this.angleActuel = CONFIG_PARKING_USINE.angleOrientationRad;
+      this.vitesseActuelle = 0;
       this.usineCible.livrerDemande();
       this.etat = 'A_L_USINE';
       this.chronoArretUsine = 0;
@@ -990,6 +1252,8 @@ export class Voiture {
       if (this.indexEtapeManoeuvre >= this.etapesManoeuvreParking.length) {
         this.dirX = Math.cos(CONFIG_PARKING_USINE.angleOrientationRad);
         this.dirY = Math.sin(CONFIG_PARKING_USINE.angleOrientationRad);
+        this.angleActuel = CONFIG_PARKING_USINE.angleOrientationRad;
+        this.vitesseActuelle = 0;
         this.usineCible.livrerDemande();
         this.etat = 'A_L_USINE';
         this.chronoArretUsine = 0;
@@ -1000,6 +1264,7 @@ export class Voiture {
     if (distance > CONFIG_ENTITES.seuilDistanceNulle) {
       this.dirX = vx / distance;
       this.dirY = vy / distance;
+      this.interpolerAngleVers(Math.atan2(this.dirY, this.dirX), dtSecondes);
     }
 
     const deplacement =
@@ -1042,6 +1307,7 @@ export class Voiture {
     if (distance > CONFIG_ENTITES.seuilDistanceNulle) {
       this.dirX = vx / distance;
       this.dirY = vy / distance;
+      this.interpolerAngleVers(Math.atan2(this.dirY, this.dirX), dtSecondes);
     }
 
     const deplacement =
@@ -1055,15 +1321,27 @@ export class Voiture {
     }
   }
 
-  private calculerFacteurTrafic(toutesLesVoitures: readonly Voiture[]): number {
-    let facteur = 1;
+  private calculerContrainteSuiviFile(
+    toutesLesVoitures: readonly Voiture[],
+    vitesseMax: number,
+  ): ContrainteDeplacement {
+    let vitesseCible = vitesseMax;
+    let distanceArretStrict: number | null = null;
 
     for (const autre of toutesLesVoitures) {
       if (autre === this) {
         continue;
       }
-      if (!autre.estSurVoieRoutiere()) {
+      if (autre.surAutoroute !== this.surAutoroute) {
         continue;
+      }
+      if (!autre.estEnCirculation()) {
+        continue;
+      }
+      if (!this.surAutoroute && autre.estSurAnneauRondPoint() !== this.estSurAnneauRondPoint()) {
+        if (!autre.estSurVoieRoutiere() && !this.estSurAnneauRondPoint()) {
+          continue;
+        }
       }
 
       const produitScalaire = this.dirX * autre.dirX + this.dirY * autre.dirY;
@@ -1079,54 +1357,272 @@ export class Voiture {
       }
 
       const ecartLateral = Math.abs(dx * -this.dirY + dy * this.dirX);
-      if (ecartLateral > CONFIG_ENTITES.distanceArretTraficCases) {
+      if (ecartLateral > CONFIG_ENTITES.rayonCouloirSuiviCases) {
         continue;
       }
 
-      if (projectionAvant < CONFIG_ENTITES.distanceArretTraficCases) {
-        return 0;
+      if (projectionAvant <= CONFIG_ENTITES.distanceSecuriteVoitureCases) {
+        return {
+          vitesseCible: 0,
+          distanceArretStrict: 0,
+          enAttentePriorite: false,
+        };
       }
-      if (projectionAvant < CONFIG_ENTITES.distanceDetectionTraficCases) {
-        facteur = Math.min(facteur, CONFIG_ENTITES.facteurRalentissementTrafic);
+
+      if (projectionAvant < CONFIG_ENTITES.distanceAnticipationSuiviCases) {
+        const plage =
+          CONFIG_ENTITES.distanceAnticipationSuiviCases -
+          CONFIG_ENTITES.distanceSecuriteVoitureCases;
+        let ratio = 1;
+        if (plage > CONFIG_ENTITES.seuilDistanceNulle) {
+          ratio =
+            (projectionAvant - CONFIG_ENTITES.distanceSecuriteVoitureCases) /
+            plage;
+        }
+        const vitesseFile =
+          autre.vitesseActuelle * CONFIG_ENTITES.facteurSuiviVitessePrecedent;
+        const vitesseAdaptee = vitesseFile + (vitesseMax - vitesseFile) * ratio;
+        vitesseCible = Math.min(vitesseCible, vitesseAdaptee);
+
+        const margeArret = Math.max(
+          0,
+          projectionAvant - CONFIG_ENTITES.distanceSecuriteVoitureCases,
+        );
+        if (distanceArretStrict === null || margeArret < distanceArretStrict) {
+          distanceArretStrict = margeArret;
+        }
       }
     }
 
-    return facteur;
+    return {
+      vitesseCible,
+      distanceArretStrict,
+      enAttentePriorite: false,
+    };
   }
 
-  private calculerFacteurIntersection(
+  private evaluerContrainteFeu(
     grille: Grille,
-    cible: PointItineraireVoiture,
-    distanceCible: number,
+    prochainesCases: readonly CoordonneesGrille[],
+    vitesseMax: number,
+  ): ContrainteDeplacement {
+    for (const c of prochainesCases) {
+      const feu = grille.obtenirFeuCirculation(c.x, c.y);
+      if (feu === null) {
+        continue;
+      }
+
+      const vx = c.x - this.x;
+      const vy = c.y - this.y;
+      const distFeu = Math.hypot(vx, vy);
+      if (distFeu > CONFIG_INFRASTRUCTURES.distanceDecelerationFeuCases) {
+        continue;
+      }
+
+      if (distFeu > CONFIG_ENTITES.seuilDistanceNulle) {
+        const produitApproche = (vx * this.dirX + vy * this.dirY) / distFeu;
+        if (produitApproche < CONFIG_INFRASTRUCTURES.seuilApprocheCapteurFeu) {
+          continue;
+        }
+      }
+
+      let axeDeplacement: AxeFeu;
+      if (Math.abs(this.dirX) >= Math.abs(this.dirY)) {
+        axeDeplacement = 'HORIZONTAL';
+      } else {
+        axeDeplacement = 'VERTICAL';
+      }
+
+      if (feu.axeVert === axeDeplacement) {
+        return {
+          vitesseCible: vitesseMax * CONFIG_ENTITES.facteurVitesseFeuVert,
+          distanceArretStrict: null,
+          enAttentePriorite: false,
+        };
+      }
+
+      if (distFeu <= CONFIG_INFRASTRUCTURES.distanceEngagementFeuCases) {
+        return {
+          vitesseCible: vitesseMax * CONFIG_ENTITES.facteurVitesseFeuVert,
+          distanceArretStrict: null,
+          enAttentePriorite: false,
+        };
+      }
+
+      if (distFeu <= CONFIG_INFRASTRUCTURES.distanceArretFeuCases) {
+        return {
+          vitesseCible: 0,
+          distanceArretStrict: 0,
+          enAttentePriorite: false,
+        };
+      }
+
+      const plage =
+        CONFIG_INFRASTRUCTURES.distanceDecelerationFeuCases -
+        CONFIG_INFRASTRUCTURES.distanceArretFeuCases;
+      let ratio = 0;
+      if (plage > CONFIG_ENTITES.seuilDistanceNulle) {
+        ratio =
+          (distFeu - CONFIG_INFRASTRUCTURES.distanceArretFeuCases) / plage;
+      }
+      return {
+        vitesseCible: vitesseMax * ratio,
+        distanceArretStrict: Math.max(
+          0,
+          distFeu - CONFIG_INFRASTRUCTURES.distanceArretFeuCases,
+        ),
+        enAttentePriorite: false,
+      };
+    }
+
+    return {
+      vitesseCible: vitesseMax,
+      distanceArretStrict: null,
+      enAttentePriorite: false,
+    };
+  }
+
+  private evaluerContrainteRondPoint(
+    grille: Grille,
+    prochainesCases: readonly CoordonneesGrille[],
     toutesLesVoitures: readonly Voiture[],
-    dtSecondes: number,
-  ): number {
-    if (
-      cible.estSurAnneauRondPoint ||
-      grille.estRondPoint(cible.caseGrille.x, cible.caseGrille.y)
-    ) {
-      this.chronoAttenteIntersection = 0;
-      return CONFIG_ENTITES.facteurVitesseRondPoint;
+    vitesseMax: number,
+  ): ContrainteDeplacement {
+    if (this.estSurAnneauRondPoint()) {
+      return {
+        vitesseCible: vitesseMax * CONFIG_ENTITES.facteurVitesseRondPoint,
+        distanceArretStrict: null,
+        enAttentePriorite: false,
+      };
     }
 
-    if (
-      grille.obtenirFeuCirculation(cible.caseGrille.x, cible.caseGrille.y) !==
-      null
-    ) {
-      this.chronoAttenteIntersection = 0;
-      return CONFIG_ENTITES.facteurVitesseFeuVert;
+    for (const c of prochainesCases) {
+      if (!grille.estRondPoint(c.x, c.y)) {
+        continue;
+      }
+      const distRp = Math.hypot(c.x - this.x, c.y - this.y);
+      if (distRp > CONFIG_INFRASTRUCTURES.distanceApprocheRondPointCases) {
+        continue;
+      }
+      if (distRp <= CONFIG_ENTITES.rayonTrajectoireRondPointCases) {
+        return {
+          vitesseCible: vitesseMax * CONFIG_ENTITES.facteurVitesseRondPoint,
+          distanceArretStrict: null,
+          enAttentePriorite: false,
+        };
+      }
+
+      if (
+        this.chronoAttenteIntersection <
+          CONFIG_INFRASTRUCTURES.delaiMaxPrioriteSec &&
+        this.aTraficPrioritaireSurAnneau(c, toutesLesVoitures)
+      ) {
+        if (
+          distRp <= CONFIG_INFRASTRUCTURES.distanceArretEntreeRondPointCases
+        ) {
+          return {
+            vitesseCible: 0,
+            distanceArretStrict: 0,
+            enAttentePriorite: true,
+          };
+        }
+        const plage =
+          CONFIG_INFRASTRUCTURES.distanceApprocheRondPointCases -
+          CONFIG_INFRASTRUCTURES.distanceArretEntreeRondPointCases;
+        let ratio = 0;
+        if (plage > CONFIG_ENTITES.seuilDistanceNulle) {
+          ratio =
+            (distRp -
+              CONFIG_INFRASTRUCTURES.distanceArretEntreeRondPointCases) /
+            plage;
+        }
+        return {
+          vitesseCible: vitesseMax * ratio,
+          distanceArretStrict: Math.max(
+            0,
+            distRp - CONFIG_INFRASTRUCTURES.distanceArretEntreeRondPointCases,
+          ),
+          enAttentePriorite: true,
+        };
+      }
     }
 
+    return {
+      vitesseCible: vitesseMax,
+      distanceArretStrict: null,
+      enAttentePriorite: false,
+    };
+  }
+
+  private aTraficPrioritaireSurAnneau(
+    centreRp: CoordonneesGrille,
+    toutesLesVoitures: readonly Voiture[],
+  ): boolean {
+    const angleEntree = Math.atan2(this.y - centreRp.y, this.x - centreRp.x);
+    const rayonMaxDetection =
+      CONFIG_ENTITES.rayonTrajectoireRondPointCases +
+      CONFIG_INFRASTRUCTURES.margeRayonAnneauDetectionCases;
+
+    for (const autre of toutesLesVoitures) {
+      if (autre === this || !autre.estEnCirculation() || autre.surAutoroute) {
+        continue;
+      }
+      if (!autre.estSurAnneauRondPoint()) {
+        continue;
+      }
+      const distCentre = Math.hypot(
+        autre.x - centreRp.x,
+        autre.y - centreRp.y,
+      );
+      if (distCentre > rayonMaxDetection) {
+        continue;
+      }
+
+      const angleAutre = Math.atan2(
+        autre.y - centreRp.y,
+        autre.x - centreRp.x,
+      );
+      let deltaAmont =
+        (angleEntree - angleAutre) * CONFIG_ENTITES.sensCirculationRondPoint;
+      while (deltaAmont < 0) {
+        deltaAmont += CONFIG_ENTITES.angleTourCompletRad;
+      }
+      while (deltaAmont >= CONFIG_ENTITES.angleTourCompletRad) {
+        deltaAmont -= CONFIG_ENTITES.angleTourCompletRad;
+      }
+
+      if (
+        deltaAmont <= CONFIG_INFRASTRUCTURES.angleConflitInsertionRondPointRad
+      ) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  private evaluerContrainteIntersectionNonRegulee(
+    grille: Grille,
+    prochainesCases: readonly CoordonneesGrille[],
+    toutesLesVoitures: readonly Voiture[],
+    vitesseMax: number,
+  ): ContrainteDeplacement {
     let caseIntersection: CoordonneesGrille | null = null;
     let distanceAuCentre = 0;
 
-    if (
-      distanceCible <= CONFIG_ENTITES.distanceApprocheIntersectionCases &&
-      grille.estIntersectionNonRegulee(cible.caseGrille.x, cible.caseGrille.y)
-    ) {
-      caseIntersection = cible.caseGrille;
-      distanceAuCentre = distanceCible;
-    } else {
+    for (const c of prochainesCases) {
+      if (!grille.estIntersectionNonRegulee(c.x, c.y)) {
+        continue;
+      }
+      const distC = Math.hypot(c.x - this.x, c.y - this.y);
+      if (distC <= CONFIG_ENTITES.distanceApprocheIntersectionCases) {
+        caseIntersection = c;
+        distanceAuCentre = distC;
+        break;
+      }
+    }
+
+    if (caseIntersection === null) {
       const caseCourante: CoordonneesGrille = {
         x: Math.round(this.x),
         y: Math.round(this.y),
@@ -1146,75 +1642,269 @@ export class Voiture {
     }
 
     if (caseIntersection === null) {
-      this.chronoAttenteIntersection = 0;
-      return 1;
+      return {
+        vitesseCible: vitesseMax,
+        distanceArretStrict: null,
+        enAttentePriorite: false,
+      };
     }
 
+    const vitesseRalentie =
+      vitesseMax * CONFIG_ENTITES.facteurRalentissementIntersection;
     const rayonEngagement =
       CONFIG_ENTITES.rayonConflitIntersectionCases *
       CONFIG_ENTITES.facteurRayonEngagementIntersection;
 
     if (
       distanceAuCentre > rayonEngagement &&
-      this.aConflitTraverseeIntersection(
+      this.chronoAttenteIntersection <
+        CONFIG_INFRASTRUCTURES.delaiMaxPrioriteSec &&
+      this.aConflitPrioriteDroiteOuTraversee(
         caseIntersection,
         distanceAuCentre,
         toutesLesVoitures,
       )
     ) {
-      if (
-        this.chronoAttenteIntersection <
-        CONFIG_ENTITES.dureeMaxArretConflitIntersectionSec
-      ) {
-        this.chronoAttenteIntersection += dtSecondes;
-        return 0;
+      const distArret = CONFIG_INFRASTRUCTURES.distanceArretIntersectionCases;
+      if (distanceAuCentre <= distArret) {
+        return {
+          vitesseCible: 0,
+          distanceArretStrict: 0,
+          enAttentePriorite: true,
+        };
       }
-      return CONFIG_ENTITES.facteurRalentissementIntersection;
+      const plage =
+        CONFIG_ENTITES.distanceApprocheIntersectionCases - distArret;
+      let ratio = 0;
+      if (plage > CONFIG_ENTITES.seuilDistanceNulle) {
+        ratio = (distanceAuCentre - distArret) / plage;
+      }
+      return {
+        vitesseCible: vitesseRalentie * ratio,
+        distanceArretStrict: Math.max(0, distanceAuCentre - distArret),
+        enAttentePriorite: true,
+      };
     }
 
-    this.chronoAttenteIntersection = 0;
-    return CONFIG_ENTITES.facteurRalentissementIntersection;
+    return {
+      vitesseCible: vitesseRalentie,
+      distanceArretStrict: null,
+      enAttentePriorite: false,
+    };
   }
 
-  private aConflitTraverseeIntersection(
+  private aConflitPrioriteDroiteOuTraversee(
     caseIntersection: CoordonneesGrille,
     distanceAuCentre: number,
     toutesLesVoitures: readonly Voiture[],
   ): boolean {
+    const droiteX = -this.dirY;
+    const droiteY = this.dirX;
+    const seuilDepartageSec =
+      CONFIG_INFRASTRUCTURES.delaiMaxPrioriteSec *
+      CONFIG_INFRASTRUCTURES.facteurDepartageDelaiPriorite;
+
     for (const autre of toutesLesVoitures) {
-      if (autre === this) {
+      if (autre === this || !autre.estEnCirculation() || autre.surAutoroute) {
         continue;
       }
-      if (!autre.estSurVoieRoutiere() || autre.surAutoroute) {
-        continue;
-      }
+
+      const relX = autre.x - caseIntersection.x;
+      const relY = autre.y - caseIntersection.y;
+      const distAutre = Math.hypot(relX, relY);
 
       const alignementBranches = Math.abs(
         this.dirX * autre.dirX + this.dirY * autre.dirY,
       );
       if (
-        alignementBranches >= CONFIG_ENTITES.seuilConflitBrancheIntersection
+        alignementBranches < CONFIG_ENTITES.seuilConflitBrancheIntersection &&
+        distAutre <= CONFIG_ENTITES.rayonConflitIntersectionCases
       ) {
-        continue;
-      }
-
-      const distAutre = Math.hypot(
-        autre.x - caseIntersection.x,
-        autre.y - caseIntersection.y,
-      );
-      if (distAutre > CONFIG_ENTITES.rayonConflitIntersectionCases) {
-        continue;
+        if (
+          distAutre < distanceAuCentre ||
+          (distAutre === distanceAuCentre && autre.id < this.id)
+        ) {
+          return true;
+        }
       }
 
       if (
-        distAutre < distanceAuCentre ||
-        (distAutre === distanceAuCentre && autre.id < this.id)
+        distAutre > CONFIG_ENTITES.seuilDistanceNulle &&
+        distAutre <=
+          CONFIG_INFRASTRUCTURES.distanceDetectionPrioriteDroiteCases
       ) {
-        return true;
+        const ux = relX / distAutre;
+        const uy = relY / distAutre;
+        const surBrancheDroite = ux * droiteX + uy * droiteY;
+        const approcheCentre = -ux * autre.dirX - uy * autre.dirY;
+
+        if (
+          surBrancheDroite >=
+            CONFIG_INFRASTRUCTURES.seuilAlignementBrancheDroite &&
+          approcheCentre >= CONFIG_INFRASTRUCTURES.seuilApprocheBrancheDroite
+        ) {
+          if (
+            this.chronoAttenteIntersection >= seuilDepartageSec &&
+            autre.vitesseActuelle <= CONFIG_ENTITES.seuilVitesseArret
+          ) {
+            if (autre.id < this.id) {
+              return true;
+            }
+          } else {
+            return true;
+          }
+        }
       }
     }
 
     return false;
+  }
+
+  private evaluerContrainteAntiGridlock(
+    grille: Grille,
+    prochainesCases: readonly CoordonneesGrille[],
+    toutesLesVoitures: readonly Voiture[],
+    vitesseMax: number,
+  ): ContrainteDeplacement {
+    let noeudCible: CoordonneesGrille | null = null;
+    for (const c of prochainesCases) {
+      if (grille.estNoeudCarrefourOuRondPoint(c.x, c.y)) {
+        noeudCible = c;
+        break;
+      }
+    }
+
+    if (noeudCible === null) {
+      return {
+        vitesseCible: vitesseMax,
+        distanceArretStrict: null,
+        enAttentePriorite: false,
+      };
+    }
+
+    const distNoeud = Math.hypot(noeudCible.x - this.x, noeudCible.y - this.y);
+    const rayonEngagement =
+      CONFIG_ENTITES.rayonConflitIntersectionCases *
+      CONFIG_ENTITES.facteurRayonEngagementIntersection;
+    if (
+      distNoeud <= rayonEngagement ||
+      distNoeud > CONFIG_INFRASTRUCTURES.distanceApprocheRondPointCases
+    ) {
+      return {
+        vitesseCible: vitesseMax,
+        distanceArretStrict: null,
+        enAttentePriorite: false,
+      };
+    }
+
+    const caseSortieImmediate = this.trouverCaseSortieApresNoeud(noeudCible);
+    if (
+      caseSortieImmediate === null ||
+      !grille.estCaseRoutiere(caseSortieImmediate.x, caseSortieImmediate.y)
+    ) {
+      return {
+        vitesseCible: vitesseMax,
+        distanceArretStrict: null,
+        enAttentePriorite: false,
+      };
+    }
+
+    if (
+      this.chronoAttenteIntersection >=
+      CONFIG_INFRASTRUCTURES.delaiMaxAntiGridlockSec
+    ) {
+      return {
+        vitesseCible: vitesseMax,
+        distanceArretStrict: null,
+        enAttentePriorite: false,
+      };
+    }
+
+    const sx = caseSortieImmediate.x - noeudCible.x;
+    const sy = caseSortieImmediate.y - noeudCible.y;
+    const normSortie = Math.hypot(sx, sy);
+
+    let sortieBloquee = false;
+    for (const autre of toutesLesVoitures) {
+      if (autre === this || !autre.estEnCirculation() || autre.surAutoroute) {
+        continue;
+      }
+      if (autre.vitesseActuelle > CONFIG_ENTITES.seuilVitesseArret) {
+        continue;
+      }
+      const distSortie = Math.hypot(
+        autre.x - caseSortieImmediate.x,
+        autre.y - caseSortieImmediate.y,
+      );
+      if (
+        distSortie >
+        CONFIG_INFRASTRUCTURES.rayonSaturationSortieCarrefourCases
+      ) {
+        continue;
+      }
+
+      if (normSortie > CONFIG_ENTITES.seuilDistanceNulle) {
+        const alignSortie =
+          (sx / normSortie) * autre.dirX + (sy / normSortie) * autre.dirY;
+        if (
+          alignSortie >= CONFIG_INFRASTRUCTURES.seuilAlignementSortieCarrefour
+        ) {
+          sortieBloquee = true;
+          break;
+        }
+      } else {
+        sortieBloquee = true;
+        break;
+      }
+    }
+
+    if (!sortieBloquee) {
+      return {
+        vitesseCible: vitesseMax,
+        distanceArretStrict: null,
+        enAttentePriorite: false,
+      };
+    }
+
+    let distArret: number = CONFIG_INFRASTRUCTURES.distanceArretIntersectionCases;
+    if (grille.estRondPoint(noeudCible.x, noeudCible.y)) {
+      distArret = CONFIG_INFRASTRUCTURES.distanceArretEntreeRondPointCases;
+    }
+
+    if (distNoeud <= distArret) {
+      return {
+        vitesseCible: 0,
+        distanceArretStrict: 0,
+        enAttentePriorite: true,
+      };
+    }
+
+    const plage =
+      CONFIG_INFRASTRUCTURES.distanceApprocheRondPointCases - distArret;
+    let ratio = 0;
+    if (plage > CONFIG_ENTITES.seuilDistanceNulle) {
+      ratio = (distNoeud - distArret) / plage;
+    }
+    return {
+      vitesseCible: vitesseMax * ratio,
+      distanceArretStrict: Math.max(0, distNoeud - distArret),
+      enAttentePriorite: true,
+    };
+  }
+
+  private trouverCaseSortieApresNoeud(
+    noeud: CoordonneesGrille,
+  ): CoordonneesGrille | null {
+    let apresNoeud = false;
+    for (let i = this.indexEtape; i < this.itineraire.length; i += 1) {
+      const c = this.itineraire[i].caseGrille;
+      if (c.x === noeud.x && c.y === noeud.y) {
+        apresNoeud = true;
+      } else if (apresNoeud) {
+        return c;
+      }
+    }
+    return null;
   }
 
   private demarrerTrajetRetour(grille: Grille): void {
@@ -1250,12 +1940,14 @@ export class Voiture {
     } else {
       this.indexEtape = 0;
     }
+    this.vitesseActuelle = 0;
     this.etat = 'RETOUR_MAISON';
   }
 
   private finaliserTrajetRoute(): void {
     this.reinitialiserSegmentAutoroute();
     this.chronoAttenteIntersection = 0;
+    this.vitesseActuelle = 0;
     if (this.etat === 'ALLER_USINE') {
       this.tenterEntreeParking();
     } else if (this.etat === 'RETOUR_MAISON') {

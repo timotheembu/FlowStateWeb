@@ -847,6 +847,8 @@ export interface OffreHebdomadaire {
 export const DUREE_REPOS_MAISON = 2.0;
 export const VOITURES_PAR_MAISON = 2;
 export const DEPORT_VOIE_DROITE = 5.2;
+export const LARGEUR_TABLIER_AUTOROUTE = 24;
+export const DEPORT_VOIE_AUTOROUTE = 5.6;
 export const SEUIL_DEFAITE_USINE = 10;
 export const SEUIL_ALERTE_SATURATION_USINE = 7;
 export const NIVEAU_USINE_INITIAL = 1;
@@ -1118,6 +1120,22 @@ export const RAYON_CAPTEUR_FEU = 1.5;
 export const DUREE_MIN_VERT_FEU = 1.2;
 export const DUREE_MAX_VERT_FEU = 4.0;
 export const SEUIL_APPROCHE_CAPTEUR_FEU = 0.15;
+export const DISTANCE_ARRET_FEU = 0.62;
+export const DISTANCE_DECELERATION_FEU = 1.45;
+export const DISTANCE_ENGAGEMENT_FEU = 0.44;
+export const DISTANCE_ARRET_ENTREE_ROND_POINT = 0.68;
+export const DISTANCE_APPROCHE_ROND_POINT = 1.25;
+export const ANGLE_CONFLIT_INSERTION_ROND_POINT_RAD = Math.PI * 0.65;
+export const MARGE_RAYON_ANNEAU_DETECTION_CASES = 0.28;
+export const DELAI_MAX_PRIORITE = 1.4;
+export const DISTANCE_DETECTION_PRIORITE_DROITE_CASES = 1.15;
+export const SEUIL_ALIGNEMENT_BRANCHE_DROITE = 0.35;
+export const SEUIL_APPROCHE_BRANCHE_DROITE = 0.2;
+export const DISTANCE_ARRET_INTERSECTION_CASES = 0.58;
+export const RAYON_SATURATION_SORTIE_CARREFOUR_CASES = 0.55;
+export const SEUIL_ALIGNEMENT_SORTIE_CARREFOUR = 0.25;
+export const DELAI_MAX_ANTI_GRIDLOCK_SEC = 2.0;
+export const FACTEUR_DEPARTAGE_DELAI_PRIORITE = 0.7;
 
 export const CONFIG_INFRASTRUCTURES = {
   stockInitialPonts: STOCK_PONTS_INITIAL,
@@ -1132,7 +1150,24 @@ export const CONFIG_INFRASTRUCTURES = {
   dureeMinVertFeuSec: DUREE_MIN_VERT_FEU,
   dureeMaxVertFeuSec: DUREE_MAX_VERT_FEU,
   seuilApprocheCapteurFeu: SEUIL_APPROCHE_CAPTEUR_FEU,
-  distanceArretFeuCases: 0.65,
+  distanceArretFeuCases: DISTANCE_ARRET_FEU,
+  distanceDecelerationFeuCases: DISTANCE_DECELERATION_FEU,
+  distanceEngagementFeuCases: DISTANCE_ENGAGEMENT_FEU,
+  distanceArretEntreeRondPointCases: DISTANCE_ARRET_ENTREE_ROND_POINT,
+  distanceApprocheRondPointCases: DISTANCE_APPROCHE_ROND_POINT,
+  angleConflitInsertionRondPointRad: ANGLE_CONFLIT_INSERTION_ROND_POINT_RAD,
+  margeRayonAnneauDetectionCases: MARGE_RAYON_ANNEAU_DETECTION_CASES,
+  delaiMaxPrioriteSec: DELAI_MAX_PRIORITE,
+  distanceDetectionPrioriteDroiteCases:
+    DISTANCE_DETECTION_PRIORITE_DROITE_CASES,
+  seuilAlignementBrancheDroite: SEUIL_ALIGNEMENT_BRANCHE_DROITE,
+  seuilApprocheBrancheDroite: SEUIL_APPROCHE_BRANCHE_DROITE,
+  distanceArretIntersectionCases: DISTANCE_ARRET_INTERSECTION_CASES,
+  rayonSaturationSortieCarrefourCases:
+    RAYON_SATURATION_SORTIE_CARREFOUR_CASES,
+  seuilAlignementSortieCarrefour: SEUIL_ALIGNEMENT_SORTIE_CARREFOUR,
+  delaiMaxAntiGridlockSec: DELAI_MAX_ANTI_GRIDLOCK_SEC,
+  facteurDepartageDelaiPriorite: FACTEUR_DEPARTAGE_DELAI_PRIORITE,
   multiplicateurVitesseAutoroute: 2.0,
   coutAutorouteAStarParCase: 0.45,
 } as const;
@@ -1180,23 +1215,23 @@ export const CONFIG_RENDU_INFRASTRUCTURES = {
   alphaApercuAutoroute: 0.78,
   rayonHaloApercuFeuPx: 14,
   rayonAncreApercuAutoroutePx: 12,
-  epaisseurArcheApercuAutoroutePx: 15,
+  epaisseurArcheApercuAutoroutePx: LARGEUR_TABLIER_AUTOROUTE,
   epaisseurBordureApercuPx: 2.2,
   opaciteAutoroute: OPACITE_AUTOROUTE,
   opaciteOmbreAutoroute: OPACITE_OMBRE_AUTOROUTE,
   couleurAutoroute: COULEUR_ASPHALTE_ARDOISE,
   couleurBordureClaireAutoroute: 0xd8dde6,
   couleurContourAutoroute: COULEUR_CONTOUR_VECTORIEL,
-  largeurAutoroutePx: 15,
-  largeurBordureClaireAutoroutePx: 18.5,
-  largeurContourAutoroutePx: 21.5,
+  largeurAutoroutePx: LARGEUR_TABLIER_AUTOROUTE,
+  largeurBordureClaireAutoroutePx: 27.5,
+  largeurContourAutoroutePx: 30.5,
   decalageOmbreAutorouteX: 6,
   decalageOmbreAutorouteY: 11,
   alphaOmbreAutoroute: OPACITE_OMBRE_AUTOROUTE,
   hauteurArcheAutoroutePx: 72,
   facteurHauteurArcheDistance: 0.22,
   espacementPilesAutoroutePx: 44,
-  porteeLatPileAutoroutePx: 13.5,
+  porteeLatPileAutoroutePx: 17.5,
   largeurBasePileAutoroutePx: 7,
   largeurSommetPileAutoroutePx: 4.5,
   couleurPileAutoroute: 0x9aa2b4,
@@ -1284,10 +1319,35 @@ export const RAYON_CONFLIT_INTERSECTION_CASES = 0.42;
 export const SEUIL_CONFLIT_BRANCHE_INTERSECTION = 0.65;
 export const FACTEUR_RAYON_ENGAGEMENT_INTERSECTION = 0.5;
 export const DUREE_MAX_ARRET_CONFLIT_INTERSECTION_SEC = 0.75;
+export const ACCELERATION_VOITURE = 4.2;
+export const DECELERATION_VOITURE = 8.5;
+export const DISTANCE_SECURITE_VOITURE = 28;
+export const DISTANCE_ANTICIPATION_SUIVI_PX = 52;
+export const VITESSE_ROTATION_ANGLE = 11.0;
+export const RAYON_COURBURE_VIRAGE_CASES = 0.34;
+export const NB_SOUS_SEGMENTS_VIRAGE = 4;
+export const SEUIL_ANGLE_VIRAGE_LISSAGE_RAD = 0.25;
+export const FACTEUR_MAX_COUPE_VIRAGE = 0.45;
+export const SEUIL_VITESSE_ARRET = 0.15;
+export const RAYON_COULOIR_SUIVI_CASES = 0.44;
+export const FACTEUR_SUIVI_VITESSE_PRECEDENT = 0.92;
 
 export const CONFIG_ENTITES = {
   voituresParMaison: VOITURES_PAR_MAISON,
   vitesseVoitureCasesParSec: 3.4,
+  accelerationVoiture: ACCELERATION_VOITURE,
+  decelerationVoiture: DECELERATION_VOITURE,
+  distanceSecuriteVoitureCases: DISTANCE_SECURITE_VOITURE / TAILLE_CASE_PX,
+  distanceAnticipationSuiviCases: DISTANCE_ANTICIPATION_SUIVI_PX / TAILLE_CASE_PX,
+  vitesseRotationAngle: VITESSE_ROTATION_ANGLE,
+  rayonCourbureVirageCases: RAYON_COURBURE_VIRAGE_CASES,
+  nbSousSegmentsVirage: NB_SOUS_SEGMENTS_VIRAGE,
+  seuilAngleVirageLissageRad: SEUIL_ANGLE_VIRAGE_LISSAGE_RAD,
+  facteurMaxCoupeVirage: FACTEUR_MAX_COUPE_VIRAGE,
+  seuilVitesseArret: SEUIL_VITESSE_ARRET,
+  rayonCouloirSuiviCases: RAYON_COULOIR_SUIVI_CASES,
+  facteurSuiviVitessePrecedent: FACTEUR_SUIVI_VITESSE_PRECEDENT,
+  deportVoieAutorouteCases: DEPORT_VOIE_AUTOROUTE / TAILLE_CASE_PX,
   dureeArretUsineSec: 1.5,
   dureeReposMaisonSec: DUREE_REPOS_MAISON,
   intervalleDemandeUsineSec: 6.2,
@@ -1436,8 +1496,8 @@ export const CONFIG_RENDU_ENTITES = {
   hauteurLunetteArrierePx: 5.4,
   rayonPareBrisePx: 1.4,
   surplusHauteurToitNiveau2Px: 7,
-  extensionLargeurVisuelleNiveau2Px: 5,
-  extensionHauteurVisuelleNiveau2Px: 4,
+  extensionLargeurVisuelleNiveau2Px: 7,
+  extensionHauteurVisuelleNiveau2Px: 7,
   espacementPastillesNiveau2Px: 9.5,
   margePastillesHautNiveau2Px: 8.5,
   hauteurModuleSecondaireNiveau2Px: 10,
@@ -1445,6 +1505,29 @@ export const CONFIG_RENDU_ENTITES = {
   decalageSecondeChemineeXFacteur: 0.56,
   margeBandeauNiveau2Px: 4,
   hauteurBandeauNiveau2Px: 3,
+  epaisseurBordureAccesNiveau2Px: 2.6,
+  hauteurBandeAccesNiveau2Px: 4,
+  margeBordureInterneParkingNiv2Px: 2.5,
+  ratioLargeurAileDroiteL: 0.16,
+  hauteurAileDroiteLNiveau2Px: 26,
+  ratioLargeurTerrasseHauteNiv2: 0.72,
+  margeTerrasseHauteNiv2Px: 4,
+  hauteurTerrasseBasseNiv2Px: 14,
+  nbPuitsLumiereNiveau2: 3,
+  largeurPuitsLumiereNiv2Px: 11,
+  hauteurPuitsLumiereNiv2Px: 5.5,
+  espacementPuitsLumiereNiv2Px: 15,
+  margeBasPuitsLumiereNiv2Px: 9,
+  decalageInclinaisonPuitsLumierePx: 3,
+  tailleCaissonVentilationNiv2Px: 13,
+  margeCaissonVentilationNiv2Px: 6,
+  rayonHeliceVentilationNiv2Px: 4.2,
+  ecartDoubleChemineeNiv2Px: 12,
+  epaisseurLisereChemineeNiv2Px: 2,
+  margeEmbaseChemineesNiv2Px: 4,
+  couleurPuitsLumiereNiv2: COULEUR_FOND_PRINCIPAL,
+  alphaPuitsLumiereNiv2: 0.88,
+  decalageSommetChemineeYPx: 2,
 } as const;
 
 export const CONFIG_ALERTE_USINE = {
