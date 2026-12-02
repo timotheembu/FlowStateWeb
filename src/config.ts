@@ -215,6 +215,33 @@ export interface ParametresDepartCarte {
   readonly seuilSemaineAutoroute?: number;
 }
 
+export interface PointTopographique {
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface ParametresPolyligneEau {
+  readonly points: readonly PointTopographique[];
+  readonly demiLargeur: number;
+  readonly prolongerBords?: boolean;
+}
+
+export interface ParametresArcCanal {
+  readonly centreX: number;
+  readonly centreY: number;
+  readonly rayon: number;
+  readonly angleDebutRad: number;
+  readonly angleFinRad: number;
+  readonly demiLargeur: number;
+}
+
+export type TypePolygoneTerrain = 'EAU' | 'TERRE' | 'MONTAGNE';
+
+export interface ParametresPolygoneTerrain {
+  readonly type: TypePolygoneTerrain;
+  readonly sommets: readonly PointTopographique[];
+}
+
 export interface DefinitionCarte {
   readonly id: IdentifiantCarte;
   readonly nom: string;
@@ -229,8 +256,11 @@ export interface DefinitionCarte {
   readonly fondEau?: boolean;
   readonly rivieres: readonly ParametresRiviereSinus[];
   readonly canaux?: readonly ParametresCanalSegment[];
+  readonly polylignesEau?: readonly ParametresPolyligneEau[];
+  readonly arcsCanaux?: readonly ParametresArcCanal[];
   readonly bassins: readonly ParametresBassin[];
   readonly iles?: readonly ParametresIle[];
+  readonly polygonesTerrain?: readonly ParametresPolygoneTerrain[];
   readonly massifs: readonly ParametresMassif[];
   readonly parametresDepart?: ParametresDepartCarte;
 }
@@ -257,36 +287,89 @@ export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
     id: 'paris',
     nom: 'Paris',
     description:
-      'Reliez les rives autour de la double boucle de la Seine et de l’Île de la Cité.',
+      'Îles centrales et trafic convergent autour de la Seine et du canal Saint-Martin.',
     couleurEnteteCss: '#FF1493',
     themeParDefaut: 'creme_sauge',
     variantesThemes: ['creme_sauge', 'mode_nuit', 'corail_lagon'],
-    rivieres: [
+    rivieres: [],
+    bassins: [],
+    polylignesEau: [
       {
-        axe: 'horizontal',
-        positionBase: 15.0,
-        amplitude: 3.4,
-        frequence: 0.24,
-        phase: 0.1,
-        demiLargeur: 1.35,
-        debut: 0,
-        fin: 29,
+        points: [
+          { x: 0, y: 18.5 },
+          { x: 5, y: 15.5 },
+          { x: 10, y: 13.5 },
+        ],
+        demiLargeur: 1.45,
+        prolongerBords: true,
+      },
+      {
+        points: [
+          { x: 21, y: 16.5 },
+          { x: 25.5, y: 18.8 },
+          { x: 29, y: 20.2 },
+        ],
+        demiLargeur: 1.45,
+        prolongerBords: true,
+      },
+      {
+        points: [
+          { x: 9.5, y: 13.5 },
+          { x: 13.5, y: 12.0 },
+          { x: 18.0, y: 13.2 },
+          { x: 21.5, y: 16.5 },
+        ],
+        demiLargeur: 1.1,
+      },
+      {
+        points: [
+          { x: 9.5, y: 13.5 },
+          { x: 12.8, y: 16.8 },
+          { x: 17.5, y: 17.8 },
+          { x: 21.5, y: 16.5 },
+        ],
+        demiLargeur: 1.1,
+      },
+      {
+        points: [
+          { x: 21.0, y: 16.0 },
+          { x: 22.5, y: 11.0 },
+          { x: 24.5, y: 5.5 },
+          { x: 26.5, y: 0 },
+        ],
+        demiLargeur: 0.55,
+        prolongerBords: true,
       },
     ],
-    bassins: [
+    polygonesTerrain: [
       {
-        centreX: 15,
-        centreY: 15,
-        rayonX: 5.4,
-        rayonY: 3.2,
+        type: 'EAU',
+        sommets: [
+          { x: 9.2, y: 13.4 },
+          { x: 13.5, y: 11.8 },
+          { x: 18.2, y: 13.0 },
+          { x: 21.8, y: 16.5 },
+          { x: 17.6, y: 18.1 },
+          { x: 12.6, y: 17.0 },
+        ],
       },
-    ],
-    iles: [
       {
-        centreX: 15,
-        centreY: 15,
-        rayonX: 3.6,
-        rayonY: 1.8,
+        type: 'TERRE',
+        sommets: [
+          { x: 10.6, y: 13.8 },
+          { x: 15.4, y: 13.4 },
+          { x: 15.8, y: 15.8 },
+          { x: 10.8, y: 16.0 },
+        ],
+      },
+      {
+        type: 'TERRE',
+        sommets: [
+          { x: 17.0, y: 14.5 },
+          { x: 20.4, y: 14.8 },
+          { x: 20.4, y: 16.8 },
+          { x: 16.8, y: 16.6 },
+        ],
       },
     ],
     massifs: [],
@@ -298,33 +381,66 @@ export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
     id: 'amsterdam',
     nom: 'Amsterdam',
     description:
-      'Enjambez un réseau en éventail de canaux étroits reliant chaque îlot de briques.',
+      'Quatre canaux concentriques en éventail découpant le cœur historique en îlots.',
     couleurEnteteCss: '#FF6B00',
     themeParDefaut: 'creme_sauge',
     variantesThemes: ['creme_sauge', 'corail_lagon', 'mode_nuit'],
-    rivieres: [
+    rivieres: [],
+    bassins: [],
+    polylignesEau: [
       {
-        axe: 'horizontal',
-        positionBase: 17.0,
-        amplitude: 2.2,
-        frequence: 0.22,
-        phase: 0.4,
-        demiLargeur: 0.6,
-        debut: 0,
-        fin: 29,
+        points: [
+          { x: 0, y: 4.2 },
+          { x: 8, y: 3.4 },
+          { x: 15, y: 4.8 },
+          { x: 22, y: 3.6 },
+          { x: 29, y: 4.6 },
+        ],
+        demiLargeur: 2.1,
+        prolongerBords: true,
+      },
+      {
+        points: [
+          { x: 15, y: 12.5 },
+          { x: 17, y: 20.0 },
+          { x: 19.5, y: 29 },
+        ],
+        demiLargeur: 0.55,
+        prolongerBords: true,
       },
     ],
-    canaux: [
-      { x1: 15, y1: 2, x2: 4, y2: 29, demiLargeur: 0.65 },
-      { x1: 15, y1: 2, x2: 15, y2: 29, demiLargeur: 0.65 },
-      { x1: 15, y1: 2, x2: 26, y2: 29, demiLargeur: 0.65 },
-    ],
-    bassins: [
+    arcsCanaux: [
       {
         centreX: 15,
-        centreY: 1,
-        rayonX: 11,
-        rayonY: 2.2,
+        centreY: 6.2,
+        rayon: 5.6,
+        angleDebutRad: 0.07 * Math.PI,
+        angleFinRad: 0.93 * Math.PI,
+        demiLargeur: 0.52,
+      },
+      {
+        centreX: 15,
+        centreY: 6.2,
+        rayon: 9.6,
+        angleDebutRad: 0.07 * Math.PI,
+        angleFinRad: 0.93 * Math.PI,
+        demiLargeur: 0.52,
+      },
+      {
+        centreX: 15,
+        centreY: 6.2,
+        rayon: 13.6,
+        angleDebutRad: 0.07 * Math.PI,
+        angleFinRad: 0.93 * Math.PI,
+        demiLargeur: 0.52,
+      },
+      {
+        centreX: 15,
+        centreY: 6.2,
+        rayon: 17.6,
+        angleDebutRad: 0.07 * Math.PI,
+        angleFinRad: 0.93 * Math.PI,
+        demiLargeur: 0.62,
       },
     ],
     massifs: [],
@@ -337,48 +453,71 @@ export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
     id: 'zurich',
     nom: 'Zurich',
     description:
-      'Naviguez entre le grand lac au sud, la Limmat et les contreforts alpins.',
+      'Grand lac au sud-est, vallée étroite de la Limmat et versants alpins escarpés.',
     couleurEnteteCss: '#7B2CBF',
     themeParDefaut: 'creme_sauge',
     variantesThemes: ['creme_sauge', 'mode_nuit', 'corail_lagon'],
-    rivieres: [
+    rivieres: [],
+    bassins: [],
+    polylignesEau: [
       {
-        axe: 'vertical',
-        positionBase: 15.0,
-        amplitude: 1.5,
-        frequence: 0.24,
-        phase: 0.8,
-        demiLargeur: 1.0,
-        debut: 0,
-        fin: 24,
+        points: [
+          { x: 16.0, y: 18.0 },
+          { x: 14.0, y: 14.0 },
+          { x: 11.5, y: 9.5 },
+          { x: 8.5, y: 5.0 },
+          { x: 5.0, y: 0 },
+        ],
+        demiLargeur: 0.9,
+        prolongerBords: true,
+      },
+      {
+        points: [
+          { x: 7.5, y: 29 },
+          { x: 10.5, y: 21.5 },
+          { x: 13.2, y: 14.5 },
+        ],
+        demiLargeur: 0.55,
+        prolongerBords: true,
       },
     ],
-    bassins: [
+    polygonesTerrain: [
       {
-        centreX: 15,
-        centreY: 26.5,
-        rayonX: 7.5,
-        rayonY: 4.5,
+        type: 'EAU',
+        sommets: [
+          { x: 16.5, y: 17.5 },
+          { x: 22.0, y: 18.5 },
+          { x: 29.0, y: 20.0 },
+          { x: 48.0, y: 21.0 },
+          { x: 48.0, y: 48.0 },
+          { x: 14.0, y: 48.0 },
+          { x: 14.0, y: 24.0 },
+          { x: 15.5, y: 19.0 },
+        ],
+      },
+      {
+        type: 'MONTAGNE',
+        sommets: [
+          { x: -18.0, y: 11.0 },
+          { x: 4.0, y: 12.0 },
+          { x: 6.5, y: 18.0 },
+          { x: 5.5, y: 25.0 },
+          { x: 7.0, y: 48.0 },
+          { x: -18.0, y: 48.0 },
+        ],
+      },
+      {
+        type: 'MONTAGNE',
+        sommets: [
+          { x: 22.0, y: 1.0 },
+          { x: 48.0, y: -18.0 },
+          { x: 48.0, y: 16.0 },
+          { x: 24.5, y: 14.5 },
+          { x: 22.5, y: 9.0 },
+        ],
       },
     ],
-    massifs: [
-      {
-        centreX: 4,
-        centreY: 9,
-        rayonX: 3.4,
-        rayonY: 4.0,
-        facteurOndulation: 0.22,
-        phase: 0.3,
-      },
-      {
-        centreX: 25,
-        centreY: 11,
-        rayonX: 3.4,
-        rayonY: 4.2,
-        facteurOndulation: 0.2,
-        phase: 2.1,
-      },
-    ],
+    massifs: [],
     parametresDepart: {
       stockPontsInitial: 1,
       stockTunnelsInitial: 1,
@@ -388,38 +527,46 @@ export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
     id: 'new_york',
     nom: 'New York',
     description:
-      'Désengorgez la presqu’île de Manhattan en reliant rapidement les deux rives extérieures.',
+      'Presqu’île diagonale de Manhattan entre Hudson, East River et grandes rives.',
     couleurEnteteCss: '#00B8C4',
     themeParDefaut: 'creme_sauge',
     variantesThemes: ['creme_sauge', 'mode_nuit', 'corail_lagon'],
-    rivieres: [
+    rivieres: [],
+    bassins: [],
+    polylignesEau: [
       {
-        axe: 'vertical',
-        positionBase: 8.5,
-        amplitude: 0.9,
-        frequence: 0.18,
-        phase: 0.3,
-        demiLargeur: 1.6,
-        debut: 0,
-        fin: 29,
+        points: [
+          { x: 13.0, y: 0 },
+          { x: 10.5, y: 8.0 },
+          { x: 8.0, y: 16.0 },
+          { x: 5.5, y: 23.5 },
+          { x: 3.0, y: 29 },
+        ],
+        demiLargeur: 1.85,
+        prolongerBords: true,
       },
       {
-        axe: 'vertical',
-        positionBase: 20.5,
-        amplitude: 1.1,
-        frequence: 0.2,
-        phase: 1.4,
-        demiLargeur: 1.6,
-        debut: 0,
-        fin: 29,
+        points: [
+          { x: 22.5, y: 0 },
+          { x: 20.5, y: 8.0 },
+          { x: 18.5, y: 15.5 },
+          { x: 15.5, y: 22.5 },
+          { x: 10.5, y: 26.5 },
+        ],
+        demiLargeur: 1.45,
+        prolongerBords: true,
       },
     ],
-    bassins: [
+    polygonesTerrain: [
       {
-        centreX: 14.5,
-        centreY: 28,
-        rayonX: 9.5,
-        rayonY: 4.0,
+        type: 'EAU',
+        sommets: [
+          { x: -18.0, y: 25.0 },
+          { x: 12.5, y: 24.8 },
+          { x: 14.5, y: 29.0 },
+          { x: 14.5, y: 48.0 },
+          { x: -18.0, y: 48.0 },
+        ],
       },
     ],
     massifs: [],
@@ -431,65 +578,77 @@ export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
     id: 'tokyo',
     nom: 'Tokyo',
     description:
-      'Maîtrisez une croissance urbaine soutenue entre la baie découpée et la chaîne montagneuse.',
+      'Baie portuaire découpée, rivière Sumida et contreforts escarpés du Mont Takao.',
     couleurEnteteCss: '#E11D48',
     themeParDefaut: 'creme_sauge',
     variantesThemes: ['creme_sauge', 'mode_nuit', 'corail_lagon'],
     rivieres: [],
-    bassins: [
+    bassins: [],
+    polylignesEau: [
       {
-        centreX: 27,
-        centreY: 25,
-        rayonX: 6.5,
-        rayonY: 6.5,
-      },
-      {
-        centreX: 22,
-        centreY: 27,
-        rayonX: 4.8,
-        rayonY: 3.8,
-      },
-      {
-        centreX: 28,
-        centreY: 17,
-        rayonX: 3.6,
-        rayonY: 4.2,
+        points: [
+          { x: 23.0, y: 0 },
+          { x: 22.0, y: 6.0 },
+          { x: 20.5, y: 12.5 },
+          { x: 19.5, y: 19.5 },
+        ],
+        demiLargeur: 0.95,
+        prolongerBords: true,
       },
     ],
-    iles: [
+    polygonesTerrain: [
       {
-        centreX: 23.5,
-        centreY: 21.5,
-        rayonX: 2.0,
-        rayonY: 1.5,
+        type: 'EAU',
+        sommets: [
+          { x: 16.0, y: 48.0 },
+          { x: 16.5, y: 24.0 },
+          { x: 18.5, y: 20.0 },
+          { x: 22.5, y: 17.5 },
+          { x: 26.5, y: 15.0 },
+          { x: 48.0, y: 14.0 },
+          { x: 48.0, y: 48.0 },
+        ],
+      },
+      {
+        type: 'TERRE',
+        sommets: [
+          { x: 17.0, y: 21.0 },
+          { x: 21.5, y: 20.8 },
+          { x: 21.0, y: 23.2 },
+          { x: 16.5, y: 23.5 },
+        ],
+      },
+      {
+        type: 'TERRE',
+        sommets: [
+          { x: 22.5, y: 17.5 },
+          { x: 26.5, y: 17.2 },
+          { x: 26.0, y: 19.4 },
+          { x: 22.2, y: 19.2 },
+        ],
+      },
+      {
+        type: 'TERRE',
+        sommets: [
+          { x: 20.8, y: 25.2 },
+          { x: 25.2, y: 24.4 },
+          { x: 25.8, y: 26.8 },
+          { x: 21.4, y: 27.6 },
+        ],
+      },
+      {
+        type: 'MONTAGNE',
+        sommets: [
+          { x: -18.0, y: -18.0 },
+          { x: 13.0, y: -18.0 },
+          { x: 11.5, y: 3.5 },
+          { x: 8.0, y: 7.0 },
+          { x: 4.5, y: 11.0 },
+          { x: -18.0, y: 12.0 },
+        ],
       },
     ],
-    massifs: [
-      {
-        centreX: 3,
-        centreY: 3,
-        rayonX: 4.2,
-        rayonY: 3.5,
-        facteurOndulation: 0.22,
-        phase: 0.5,
-      },
-      {
-        centreX: 10,
-        centreY: 3,
-        rayonX: 3.6,
-        rayonY: 2.8,
-        facteurOndulation: 0.18,
-        phase: 1.4,
-      },
-      {
-        centreX: 3,
-        centreY: 10,
-        rayonX: 3.0,
-        rayonY: 3.6,
-        facteurOndulation: 0.2,
-        phase: 2.3,
-      },
-    ],
+    massifs: [],
     parametresDepart: {
       facteurIntervalleSpawn: 0.82,
     },
@@ -498,21 +657,90 @@ export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
     id: 'stockholm',
     nom: 'Stockholm',
     description:
-      'Défi expert sur archipel : reliez les îles par des ponts stratégiques et des autoroutes aériennes.',
+      'Archipel d’îles rocheuses et grands chenaux maritimes exigeant ponts et autoroutes.',
     couleurEnteteCss: '#2563EB',
     themeParDefaut: 'corail_lagon',
     variantesThemes: ['corail_lagon', 'creme_sauge', 'mode_nuit'],
     fondEau: true,
     rivieres: [],
     bassins: [],
-    iles: [
-      { centreX: 14.5, centreY: 14.5, rayonX: 5.6, rayonY: 4.6 },
-      { centreX: 5.0, centreY: 5.5, rayonX: 4.6, rayonY: 4.0 },
-      { centreX: 24.0, centreY: 5.5, rayonX: 4.8, rayonY: 4.0 },
-      { centreX: 4.0, centreY: 16.5, rayonX: 3.8, rayonY: 4.4 },
-      { centreX: 25.0, centreY: 16.5, rayonX: 4.2, rayonY: 4.4 },
-      { centreX: 6.0, centreY: 25.0, rayonX: 4.8, rayonY: 3.8 },
-      { centreX: 23.5, centreY: 25.0, rayonX: 5.0, rayonY: 3.8 },
+    polygonesTerrain: [
+      {
+        type: 'TERRE',
+        sommets: [
+          { x: -18.0, y: -18.0 },
+          { x: 48.0, y: -18.0 },
+          { x: 48.0, y: 8.5 },
+          { x: 25.5, y: 9.0 },
+          { x: 20.5, y: 7.2 },
+          { x: 14.5, y: 8.6 },
+          { x: 8.5, y: 7.4 },
+          { x: 3.0, y: 9.0 },
+          { x: -18.0, y: 8.0 },
+        ],
+      },
+      {
+        type: 'TERRE',
+        sommets: [
+          { x: 11.0, y: 10.5 },
+          { x: 17.0, y: 10.2 },
+          { x: 20.6, y: 12.5 },
+          { x: 20.0, y: 17.8 },
+          { x: 15.8, y: 19.2 },
+          { x: 10.5, y: 18.2 },
+          { x: 9.4, y: 13.4 },
+        ],
+      },
+      {
+        type: 'TERRE',
+        sommets: [
+          { x: -18.0, y: 22.5 },
+          { x: 10.0, y: 22.0 },
+          { x: 17.0, y: 23.0 },
+          { x: 25.0, y: 21.6 },
+          { x: 48.0, y: 22.5 },
+          { x: 48.0, y: 48.0 },
+          { x: -18.0, y: 48.0 },
+        ],
+      },
+      {
+        type: 'TERRE',
+        sommets: [
+          { x: 2.0, y: 12.0 },
+          { x: 7.0, y: 11.5 },
+          { x: 7.5, y: 16.8 },
+          { x: 4.8, y: 18.5 },
+          { x: 1.5, y: 16.5 },
+        ],
+      },
+      {
+        type: 'TERRE',
+        sommets: [
+          { x: 23.0, y: 11.5 },
+          { x: 28.0, y: 11.0 },
+          { x: 28.5, y: 16.2 },
+          { x: 25.5, y: 18.0 },
+          { x: 22.5, y: 15.5 },
+        ],
+      },
+      {
+        type: 'TERRE',
+        sommets: [
+          { x: 23.0, y: 18.6 },
+          { x: 27.6, y: 18.3 },
+          { x: 28.0, y: 20.6 },
+          { x: 23.4, y: 20.8 },
+        ],
+      },
+      {
+        type: 'TERRE',
+        sommets: [
+          { x: 2.4, y: 19.0 },
+          { x: 7.4, y: 19.2 },
+          { x: 7.0, y: 21.0 },
+          { x: 2.4, y: 20.8 },
+        ],
+      },
     ],
     massifs: [],
     parametresDepart: {
@@ -592,6 +820,9 @@ export const CONFIG_CONTROLES = {
   toucheOutilGomme: 'Digit5',
   toucheValiderEntree: 'Enter',
   toucheValiderEspace: 'Space',
+  toucheNavigationHaut: 'ArrowUp',
+  toucheNavigationBas: 'ArrowDown',
+  toucheRetourEchap: 'Escape',
   boutonSourisGauche: 0,
   boutonSourisMilieu: 1,
   boutonSourisDroit: 2,
@@ -825,6 +1056,11 @@ export const CONFIG_SAUVEGARDE = {
 
 export const CONFIG_APERCU_CARTE = {
   tailleCanvasApercuPx: 140,
+  tailleSvgApercuPx: 300,
+  pasGrilleSvgApercuCases: 5,
+  rayonBordureEauSvgPx: 4,
+  facteurRayonEauSvg: 0.62,
+  facteurRayonMontagneSvg: 0.65,
   decalageOmbreMontagnePx: 2,
   degresTourComplet: 360,
   hexPrefixeLongueur: 6,

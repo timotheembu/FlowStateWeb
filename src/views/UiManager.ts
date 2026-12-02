@@ -60,6 +60,7 @@ export class UiManager {
   private readonly callbacks: CallbacksUiManager;
   private indexCarteActive: number;
   private estSurPageAccueil: boolean;
+  private estSurMenuSelection: boolean;
   private modaleLundiOuverte: boolean;
   private inspectionCarteLundi: boolean;
   private readonly themesChoisisParCarte: Map<IdentifiantCarte, IdentifiantTheme>;
@@ -67,8 +68,15 @@ export class UiManager {
   private readonly ecranAccueil: HTMLElement;
   private readonly recordGlobalAccueil: HTMLElement;
   private readonly ecranMenu: HTMLElement;
-  private readonly pisteCarrousel: HTMLElement;
-  private readonly indicateursCarrousel: HTMLElement;
+  private readonly recordGlobalMenu: HTMLElement;
+  private readonly apercuTopographiqueSvg: HTMLElement;
+  private readonly ressourcesDepartVille: HTMLElement;
+  private readonly pastillesThemesVille: HTMLElement;
+  private readonly titreVilleSelectionnee: HTMLElement;
+  private readonly meilleurScoreVille: HTMLElement;
+  private readonly descriptionVilleSelectionnee: HTMLElement;
+  private readonly btnLancerVille: HTMLElement;
+  private readonly listeVillesEditoriale: HTMLElement;
   private readonly hudJeu: HTMLElement;
   private readonly valeurScore: HTMLElement;
   private readonly texteJour: HTMLElement;
@@ -102,6 +110,7 @@ export class UiManager {
     this.callbacks = callbacks;
     this.indexCarteActive = 0;
     this.estSurPageAccueil = true;
+    this.estSurMenuSelection = false;
     this.modaleLundiOuverte = false;
     this.inspectionCarteLundi = false;
     this.themesChoisisParCarte = new Map<IdentifiantCarte, IdentifiantTheme>();
@@ -116,8 +125,17 @@ export class UiManager {
     this.ecranAccueil = this.obtenirElement('ecran-accueil');
     this.recordGlobalAccueil = this.obtenirElement('record-global-accueil');
     this.ecranMenu = this.obtenirElement('ecran-menu');
-    this.pisteCarrousel = this.obtenirElement('piste-carrousel');
-    this.indicateursCarrousel = this.obtenirElement('indicateurs-carrousel');
+    this.recordGlobalMenu = this.obtenirElement('record-global-menu');
+    this.apercuTopographiqueSvg = this.obtenirElement('apercu-topographique-svg');
+    this.ressourcesDepartVille = this.obtenirElement('ressources-depart-ville');
+    this.pastillesThemesVille = this.obtenirElement('pastilles-themes-ville');
+    this.titreVilleSelectionnee = this.obtenirElement('titre-ville-selectionnee');
+    this.meilleurScoreVille = this.obtenirElement('meilleur-score-ville');
+    this.descriptionVilleSelectionnee = this.obtenirElement(
+      'description-ville-selectionnee',
+    );
+    this.btnLancerVille = this.obtenirElement('btn-lancer-ville');
+    this.listeVillesEditoriale = this.obtenirElement('liste-villes-editoriale');
     this.hudJeu = this.obtenirElement('hud-jeu');
     this.valeurScore = this.obtenirElement('valeur-score');
     this.texteJour = this.obtenirElement('texte-jour');
@@ -172,11 +190,12 @@ export class UiManager {
 
     this.attacherEvenementsStatiques();
     this.mettreAJourStatistiquesAccueil();
-    this.rendreCarrousel();
+    this.rendreSelectionVilles();
   }
 
   public afficherPageAccueil(): void {
     this.estSurPageAccueil = true;
+    this.estSurMenuSelection = false;
     this.mettreAJourStatistiquesAccueil();
     this.ecranAccueil.classList.remove('masque');
     this.ecranMenu.classList.add('masque');
@@ -187,16 +206,19 @@ export class UiManager {
 
   public afficherMenuPrincipal(): void {
     this.estSurPageAccueil = false;
+    this.estSurMenuSelection = true;
+    this.mettreAJourStatistiquesAccueil();
     this.ecranAccueil.classList.add('masque');
     this.ecranMenu.classList.remove('masque');
     this.hudJeu.classList.add('masque');
     this.reinitialiserEtatModaleLundi();
     this.modaleGameOver.classList.add('masque');
-    this.rendreCarrousel();
+    this.rendreSelectionVilles();
   }
 
   public afficherHudJeu(): void {
     this.estSurPageAccueil = false;
+    this.estSurMenuSelection = false;
     this.ecranAccueil.classList.add('masque');
     this.ecranMenu.classList.add('masque');
     this.hudJeu.classList.remove('masque');
@@ -277,6 +299,7 @@ export class UiManager {
       }
     }
     this.recordGlobalAccueil.textContent = String(recordGlobal);
+    this.recordGlobalMenu.textContent = String(recordGlobal);
   }
 
   public mettreAJourHud(
@@ -473,40 +496,41 @@ export class UiManager {
     });
 
     window.addEventListener('keydown', (evenement: KeyboardEvent) => {
-      if (!this.estSurPageAccueil) {
+      if (this.estSurPageAccueil) {
+        if (
+          evenement.code === CONFIG_CONTROLES.toucheValiderEntree ||
+          evenement.code === CONFIG_CONTROLES.toucheValiderEspace
+        ) {
+          evenement.preventDefault();
+          this.afficherMenuPrincipal();
+        }
         return;
       }
-      if (
-        evenement.code === CONFIG_CONTROLES.toucheValiderEntree ||
-        evenement.code === CONFIG_CONTROLES.toucheValiderEspace
-      ) {
-        evenement.preventDefault();
-        this.afficherMenuPrincipal();
+
+      if (this.estSurMenuSelection) {
+        if (evenement.code === CONFIG_CONTROLES.toucheNavigationHaut) {
+          evenement.preventDefault();
+          this.indexCarteActive =
+            (this.indexCarteActive - 1 + ORDRE_CARTES_CARROUSEL.length) %
+            ORDRE_CARTES_CARROUSEL.length;
+          this.rendreSelectionVilles();
+        } else if (evenement.code === CONFIG_CONTROLES.toucheNavigationBas) {
+          evenement.preventDefault();
+          this.indexCarteActive =
+            (this.indexCarteActive + 1) % ORDRE_CARTES_CARROUSEL.length;
+          this.rendreSelectionVilles();
+        } else if (evenement.code === CONFIG_CONTROLES.toucheValiderEntree) {
+          evenement.preventDefault();
+          this.lancerVilleActive();
+        } else if (evenement.code === CONFIG_CONTROLES.toucheRetourEchap) {
+          evenement.preventDefault();
+          this.afficherPageAccueil();
+        }
       }
     });
 
-    const btnPrec = this.obtenirElement('btn-carrousel-prec');
-    const btnSuiv = this.obtenirElement('btn-carrousel-suiv');
-
-    if (ORDRE_CARTES_CARROUSEL.length <= 1) {
-      btnPrec.classList.add('masque');
-      btnSuiv.classList.add('masque');
-    } else {
-      btnPrec.classList.remove('masque');
-      btnSuiv.classList.remove('masque');
-    }
-
-    btnPrec.addEventListener('click', () => {
-      this.indexCarteActive =
-        (this.indexCarteActive - 1 + ORDRE_CARTES_CARROUSEL.length) %
-        ORDRE_CARTES_CARROUSEL.length;
-      this.rendreCarrousel();
-    });
-
-    btnSuiv.addEventListener('click', () => {
-      this.indexCarteActive =
-        (this.indexCarteActive + 1) % ORDRE_CARTES_CARROUSEL.length;
-      this.rendreCarrousel();
+    this.btnLancerVille.addEventListener('click', () => {
+      this.lancerVilleActive();
     });
 
     const btnRetourMenu = this.obtenirElement('btn-retour-menu');
@@ -611,95 +635,126 @@ export class UiManager {
     });
   }
 
-  private rendreCarrousel(): void {
-    this.pisteCarrousel.innerHTML = '';
-    this.indicateursCarrousel.innerHTML = '';
+  private lancerVilleActive(): void {
+    const carteId = ORDRE_CARTES_CARROUSEL[this.indexCarteActive];
+    const definition = CARTES_DISPONIBLES[carteId];
+    const themeChoisi =
+      this.themesChoisisParCarte.get(carteId) ?? definition.themeParDefaut;
+    this.callbacks.surLancerPartie(carteId, themeChoisi);
+  }
 
-    const totalCartes = ORDRE_CARTES_CARROUSEL.length;
-    const indicesVisibles: number[] = [];
-    if (totalCartes > CONFIG_APERCU_CARTE.nbCartesVisiblesCarrousel) {
-      indicesVisibles.push(
-        (this.indexCarteActive - 1 + totalCartes) % totalCartes,
-        this.indexCarteActive,
-        (this.indexCarteActive + 1) % totalCartes,
-      );
-    } else {
-      for (let i = 0; i < totalCartes; i += 1) {
-        indicesVisibles.push(i);
-      }
-    }
+  private rendreSelectionVilles(): void {
+    this.listeVillesEditoriale.innerHTML = '';
 
-    for (const idx of indicesVisibles) {
-      const carteId = ORDRE_CARTES_CARROUSEL[idx];
+    for (let i = 0; i < ORDRE_CARTES_CARROUSEL.length; i += 1) {
+      const carteId = ORDRE_CARTES_CARROUSEL[i];
       const definition = CARTES_DISPONIBLES[carteId];
-      const estActive = idx === this.indexCarteActive;
 
-      const elementCarte = this.creerCarteCarrousel(definition, idx, estActive);
-      this.pisteCarrousel.appendChild(elementCarte);
+      const bouton = document.createElement('button');
+      bouton.type = 'button';
+      bouton.className = 'item-ville-editorial';
+      if (i === this.indexCarteActive) {
+        bouton.classList.add('actif');
+      }
+      bouton.innerHTML = `<svg viewBox="0 0 24 24" class="fleche-ville-editorial" aria-hidden="true"><path d="M4 12H19M13 6L19 12L13 18" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" /></svg><span>${definition.nom}</span>`;
+
+      bouton.addEventListener('mouseenter', () => {
+        if (this.indexCarteActive !== i) {
+          this.indexCarteActive = i;
+          this.mettreAJourEtatActifListeVilles();
+          this.mettreAJourPanneauVilleActive();
+        }
+      });
+
+      bouton.addEventListener('click', () => {
+        if (this.indexCarteActive === i) {
+          this.lancerVilleActive();
+        } else {
+          this.indexCarteActive = i;
+          this.mettreAJourEtatActifListeVilles();
+          this.mettreAJourPanneauVilleActive();
+        }
+      });
+
+      this.listeVillesEditoriale.appendChild(bouton);
     }
 
-    for (let i = 0; i < totalCartes; i += 1) {
-      const point = document.createElement('button');
-      point.type = 'button';
-      point.className = 'point-carrousel';
-      const definition = CARTES_DISPONIBLES[ORDRE_CARTES_CARROUSEL[i]];
-      point.title = definition.nom;
-      point.setAttribute('aria-label', `Choisir ${definition.nom}`);
+    this.mettreAJourPanneauVilleActive();
+  }
+
+  private mettreAJourEtatActifListeVilles(): void {
+    const boutons = this.listeVillesEditoriale.querySelectorAll<HTMLElement>(
+      '.item-ville-editorial',
+    );
+    for (let i = 0; i < boutons.length; i += 1) {
       if (i === this.indexCarteActive) {
-        point.classList.add('actif');
+        boutons[i].classList.add('actif');
+      } else {
+        boutons[i].classList.remove('actif');
       }
-      point.addEventListener('click', () => {
-        this.indexCarteActive = i;
-        this.rendreCarrousel();
-      });
-      this.indicateursCarrousel.appendChild(point);
     }
   }
 
-  private creerCarteCarrousel(
-    definition: DefinitionCarte,
-    index: number,
-    estActive: boolean,
-  ): HTMLElement {
-    const article = document.createElement('article');
-    article.className = 'carte-ville';
-    if (estActive) {
-      article.classList.add('active');
-    } else {
-      article.addEventListener('click', () => {
-        this.indexCarteActive = index;
-        this.rendreCarrousel();
-      });
+  private mettreAJourPanneauVilleActive(): void {
+    const carteId = ORDRE_CARTES_CARROUSEL[this.indexCarteActive];
+    const definition = CARTES_DISPONIBLES[carteId];
+    const themeActif =
+      this.themesChoisisParCarte.get(carteId) ?? definition.themeParDefaut;
+
+    this.apercuTopographiqueSvg.innerHTML = this.creerSvgTopographique(
+      carteId,
+      themeActif,
+    );
+    this.rendreRessourcesDepartVille(definition);
+    this.rendrePastillesThemesVille(definition, themeActif);
+
+    this.titreVilleSelectionnee.textContent = definition.nom;
+    const meilleur = this.scoreManager.obtenirMeilleurScore(carteId);
+    this.meilleurScoreVille.textContent = `Record : ${meilleur}`;
+    this.descriptionVilleSelectionnee.textContent = definition.description;
+  }
+
+  private rendreRessourcesDepartVille(definition: DefinitionCarte): void {
+    this.ressourcesDepartVille.innerHTML = '';
+
+    const nbPonts = definition.parametresDepart?.stockPontsInitial ?? 0;
+    const nbTunnels = definition.parametresDepart?.stockTunnelsInitial ?? 0;
+
+    if (nbPonts > 0) {
+      let libellePont = 'Pont';
+      if (nbPonts > 1) {
+        libellePont = 'Ponts';
+      }
+      const badge = document.createElement('span');
+      badge.className = 'badge-ressource-depart';
+      badge.innerHTML = `<svg viewBox="0 0 28 24" class="icone-svg-ressource-depart" aria-hidden="true"><rect x="2" y="13" width="24" height="8" rx="3" fill="#9fa8da" /><path d="M 2 15 Q 14 5 26 15 L 26 20 Q 14 11 2 20 Z" fill="#8d95a5" stroke="#1e222b" stroke-width="1.6" stroke-linejoin="round" /><path d="M 2 12 Q 14 4 26 12" fill="none" stroke="#2b2e36" stroke-width="4" stroke-linecap="round" /></svg><span>${nbPonts} ${libellePont}</span>`;
+      this.ressourcesDepartVille.appendChild(badge);
     }
 
-    const entete = document.createElement('div');
-    entete.className = 'entete-carte-ville';
-    entete.style.backgroundColor = definition.couleurEnteteCss;
+    if (nbTunnels > 0) {
+      let libelleTunnel = 'Tunnel';
+      if (nbTunnels > 1) {
+        libelleTunnel = 'Tunnels';
+      }
+      const badge = document.createElement('span');
+      badge.className = 'badge-ressource-depart';
+      badge.innerHTML = `<svg viewBox="0 0 28 24" class="icone-svg-ressource-depart" aria-hidden="true"><path d="M 4 21 L 4 11 A 10 10 0 0 1 24 11 L 24 21 Z" fill="#c5cbd8" stroke="#1e222b" stroke-width="1.8" stroke-linejoin="round" /><path d="M 8.5 21 L 8.5 13 A 5.5 5.5 0 0 1 19.5 13 L 19.5 21 Z" fill="#1e222b" /><path d="M 10.5 21 L 12 14 L 16 14 L 17.5 21 Z" fill="#2b2e36" /></svg><span>${nbTunnels} ${libelleTunnel}</span>`;
+      this.ressourcesDepartVille.appendChild(badge);
+    }
 
-    const titre = document.createElement('h2');
-    titre.className = 'nom-carte-ville';
-    titre.textContent = definition.nom;
+    if (nbPonts === 0 && nbTunnels === 0) {
+      const badge = document.createElement('span');
+      badge.className = 'badge-ressource-depart badge-ressource-depart-neutre';
+      badge.textContent = 'Départ routier standard';
+      this.ressourcesDepartVille.appendChild(badge);
+    }
+  }
 
-    const badgeBest = document.createElement('span');
-    badgeBest.className = 'best-carte-ville';
-    const meilleur = this.scoreManager.obtenirMeilleurScore(definition.id);
-    badgeBest.textContent = `Best: ${meilleur}`;
-
-    entete.appendChild(titre);
-    entete.appendChild(badgeBest);
-    article.appendChild(entete);
-
-    const corps = document.createElement('div');
-    corps.className = 'corps-carte-ville';
-
-    const themeActif =
-      this.themesChoisisParCarte.get(definition.id) ?? definition.themeParDefaut;
-
-    const canvasApercu = this.creerApercuMiniature(definition.id, themeActif);
-    corps.appendChild(canvasApercu);
-
-    const conteneurPastilles = document.createElement('div');
-    conteneurPastilles.className = 'pastilles-themes';
+  private rendrePastillesThemesVille(
+    definition: DefinitionCarte,
+    themeActif: IdentifiantTheme,
+  ): void {
+    this.pastillesThemesVille.innerHTML = '';
 
     for (const idTheme of definition.variantesThemes) {
       const pastille = document.createElement('button');
@@ -710,86 +765,92 @@ export class UiManager {
       }
       const infosTheme = THEMES_VISUELS[idTheme];
       pastille.title = infosTheme.nom;
+      pastille.setAttribute('aria-label', infosTheme.nom);
       pastille.style.backgroundColor = nombreVersHexCss(infosTheme.eau);
 
-      pastille.addEventListener('click', (evenement: MouseEvent) => {
-        evenement.stopPropagation();
+      pastille.addEventListener('click', () => {
         this.themesChoisisParCarte.set(definition.id, idTheme);
-        this.rendreCarrousel();
+        this.mettreAJourPanneauVilleActive();
       });
 
-      conteneurPastilles.appendChild(pastille);
+      this.pastillesThemesVille.appendChild(pastille);
     }
-    corps.appendChild(conteneurPastilles);
-
-    const description = document.createElement('p');
-    description.className = 'description-carte-ville';
-    description.textContent = definition.description;
-    corps.appendChild(description);
-
-    const btnJouer = document.createElement('button');
-    btnJouer.type = 'button';
-    btnJouer.className = 'btn-jouer-carte';
-    btnJouer.textContent = 'Jouer';
-    btnJouer.addEventListener('click', (evenement: MouseEvent) => {
-      evenement.stopPropagation();
-      const themeChoisi =
-        this.themesChoisisParCarte.get(definition.id) ??
-        definition.themeParDefaut;
-      this.callbacks.surLancerPartie(definition.id, themeChoisi);
-    });
-    corps.appendChild(btnJouer);
-
-    article.appendChild(corps);
-    return article;
   }
 
-  private creerApercuMiniature(
+  private creerSvgTopographique(
     carteId: IdentifiantCarte,
     themeId: IdentifiantTheme,
-  ): HTMLCanvasElement {
-    const taille = CONFIG_APERCU_CARTE.tailleCanvasApercuPx;
-    const canvas = document.createElement('canvas');
-    canvas.width = taille;
-    canvas.height = taille;
-    canvas.className = 'apercu-rond-ville';
-
-    const ctx = canvas.getContext('2d');
-    if (ctx === null) {
-      return canvas;
-    }
-
+  ): string {
+    const taille = CONFIG_APERCU_CARTE.tailleSvgApercuPx;
+    const pasGrille = CONFIG_APERCU_CARTE.pasGrilleSvgApercuCases;
     const theme = THEMES_VISUELS[themeId];
     const grilleApercu = new Grille(carteId);
-    const tailleCellule = taille / TAILLE_GRILLE;
+    const tailleCase = taille / TAILLE_GRILLE;
 
-    ctx.fillStyle = nombreVersHexCss(theme.fondTerrain);
-    ctx.fillRect(0, 0, taille, taille);
+    const fondCss = nombreVersHexCss(theme.fondTerrain);
+    const grilleCss = nombreVersHexCss(theme.ligneGrille);
+    const eauCss = nombreVersHexCss(theme.eau);
+    const eauProfondeCss = nombreVersHexCss(theme.eauProfonde);
+    const montagneCss = nombreVersHexCss(theme.montagne);
+    const sommetCss = nombreVersHexCss(theme.montagneSommet);
+
+    const lignesGrille: string[] = [];
+    for (let i = pasGrille; i < TAILLE_GRILLE; i += pasGrille) {
+      const pos = (i * tailleCase).toFixed(1);
+      lignesGrille.push(
+        `<line x1="${pos}" y1="0" x2="${pos}" y2="${taille}" />`,
+      );
+      lignesGrille.push(
+        `<line x1="0" y1="${pos}" x2="${taille}" y2="${pos}" />`,
+      );
+    }
+
+    const rivesEau: string[] = [];
+    const surfacesEau: string[] = [];
+    const basesMontagne: string[] = [];
+    const sommetsMontagne: string[] = [];
+
+    const rayonEau = (tailleCase * CONFIG_APERCU_CARTE.facteurRayonEauSvg).toFixed(
+      2,
+    );
+    const rayonRive = (
+      tailleCase * CONFIG_APERCU_CARTE.facteurRayonEauSvg +
+      CONFIG_APERCU_CARTE.rayonBordureEauSvgPx
+    ).toFixed(2);
+    const rayonMontagne = (
+      tailleCase * CONFIG_APERCU_CARTE.facteurRayonMontagneSvg
+    ).toFixed(2);
+    const tailleSommet = (
+      tailleCase * CONFIG_APERCU_CARTE.facteurRayonEauSvg
+    ).toFixed(2);
 
     for (let y = 0; y < TAILLE_GRILLE; y += 1) {
       for (let x = 0; x < TAILLE_GRILLE; x += 1) {
         const typeCase = grilleApercu.obtenirCase(x, y);
+        const cx = ((x + 0.5) * tailleCase).toFixed(1);
+        const cy = ((y + 0.5) * tailleCase).toFixed(1);
         if (typeCase === CASE_EAU) {
-          ctx.fillStyle = nombreVersHexCss(theme.eau);
-          ctx.fillRect(
-            x * tailleCellule,
-            y * tailleCellule,
-            tailleCellule + 1,
-            tailleCellule + 1,
-          );
+          rivesEau.push(`<circle cx="${cx}" cy="${cy}" r="${rayonRive}" />`);
+          surfacesEau.push(`<circle cx="${cx}" cy="${cy}" r="${rayonEau}" />`);
         } else if (typeCase === CASE_MONTAGNE) {
-          ctx.fillStyle = nombreVersHexCss(theme.montagne);
-          ctx.fillRect(
-            x * tailleCellule,
-            y * tailleCellule,
-            tailleCellule + 1,
-            tailleCellule + 1,
+          basesMontagne.push(
+            `<circle cx="${cx}" cy="${cy}" r="${rayonMontagne}" />`,
+          );
+          sommetsMontagne.push(
+            `<circle cx="${cx}" cy="${cy}" r="${tailleSommet}" />`,
           );
         }
       }
     }
 
-    return canvas;
+    return `<svg viewBox="0 0 ${taille} ${taille}" preserveAspectRatio="xMidYMid slice" class="svg-apercu-topographique" aria-hidden="true">
+      <rect x="0" y="0" width="${taille}" height="${taille}" fill="${fondCss}" />
+      <g stroke="${grilleCss}" stroke-width="1" opacity="${theme.alphaLigneGrille}">${lignesGrille.join('')}</g>
+      <g fill="${eauProfondeCss}">${rivesEau.join('')}</g>
+      <g fill="${eauCss}">${surfacesEau.join('')}</g>
+      <g fill="${montagneCss}">${basesMontagne.join('')}</g>
+      <g fill="${sommetCss}">${sommetsMontagne.join('')}</g>
+    </svg>`;
   }
 
   private obtenirElement(id: string): HTMLElement {
