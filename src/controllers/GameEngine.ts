@@ -1295,13 +1295,27 @@ export class GameEngine {
       );
 
       if (maxX >= minX && maxY >= minY) {
+        const candidatsVus = new Set<string>();
+        let meilleurCandidat: CoordonneesGrille | null = null;
+        let meilleurScore = Number.NEGATIVE_INFINITY;
+
         for (
           let tentative = 0;
           tentative < CONFIG_PROGRESSION.nbMaxTentativesPlacement;
           tentative += 1
         ) {
+          if (
+            candidatsVus.size >= CONFIG_PROGRESSION.nbCandidatsUsineAEvaluer
+          ) {
+            break;
+          }
+
           const x = minX + Math.floor(Math.random() * (maxX - minX + 1));
           const y = minY + Math.floor(Math.random() * (maxY - minY + 1));
+          const cle = `${x},${y}`;
+          if (candidatsVus.has(cle)) {
+            continue;
+          }
 
           if (!this.grille.zoneEstVide(x, y, largeurCases, hauteurCases)) {
             continue;
@@ -1358,13 +1372,158 @@ export class GameEngine {
             }
           }
 
-          return { x, y };
+          candidatsVus.add(cle);
+          const score = this.calculerScorePlacementUsine(
+            x,
+            y,
+            acces.sortie,
+            couleurCible,
+            referenceObstacle,
+            cellulesEmprise,
+          );
+          if (meilleurCandidat === null || score > meilleurScore) {
+            meilleurScore = score;
+            meilleurCandidat = { x, y };
+          }
+        }
+
+        if (meilleurCandidat !== null) {
+          return meilleurCandidat;
         }
       }
 
       rayon += 1;
     }
     return null;
+  }
+
+  private calculerScorePlacementUsine(
+    x: number,
+    y: number,
+    sortie: CoordonneesGrille,
+    couleurCible: CouleurReseau | undefined,
+    referenceObstacle: CoordonneesGrille | null,
+    cellulesEmprise: readonly CoordonneesGrille[],
+  ): number {
+    const centreUsine: CoordonneesGrille = {
+      x: x + (LARGEUR_USINE_CASES - 1) / CONFIG_RENDU.diviseurDemiCase,
+      y: y + (HAUTEUR_USINE_CASES - 1) / CONFIG_RENDU.diviseurDemiCase,
+    };
+
+    let score = Math.random() * CONFIG_PROGRESSION.amplitudeAleaScorePlacement;
+
+    const pointsAutresCouleurs: CoordonneesGrille[] = [];
+    let aProximiteMaisonAutreCouleur = false;
+
+    if (couleurCible !== undefined) {
+      for (const maison of this.maisons) {
+        if (maison.couleur === couleurCible) {
+          continue;
+        }
+        pointsAutresCouleurs.push({ x: maison.x, y: maison.y });
+        const dist = Math.hypot(
+          maison.x - centreUsine.x,
+          maison.y - centreUsine.y,
+        );
+        if (
+          dist >= CONFIG_PROGRESSION.rayonMinProximiteAutreCouleur &&
+          dist <= CONFIG_PROGRESSION.rayonMaxProximiteAutreCouleur
+        ) {
+          aProximiteMaisonAutreCouleur = true;
+        }
+      }
+
+      for (const usine of this.usines) {
+        if (usine.couleur === couleurCible) {
+          continue;
+        }
+        pointsAutresCouleurs.push({
+          x:
+            usine.x +
+            (LARGEUR_USINE_CASES - 1) / CONFIG_RENDU.diviseurDemiCase,
+          y:
+            usine.y +
+            (HAUTEUR_USINE_CASES - 1) / CONFIG_RENDU.diviseurDemiCase,
+        });
+      }
+    }
+
+    if (aProximiteMaisonAutreCouleur) {
+      score += CONFIG_PROGRESSION.bonusProximiteMaisonAutreCouleur;
+    }
+
+    if (
+      pointsAutresCouleurs.length > 0 &&
+      this.grille.contientRouteDansCouronne(
+        centreUsine.x,
+        centreUsine.y,
+        CONFIG_PROGRESSION.rayonMinProximiteAutreCouleur,
+        CONFIG_PROGRESSION.rayonMaxProximiteAutreCouleur,
+      )
+    ) {
+      score += CONFIG_PROGRESSION.bonusProximiteRouteAutreCouleur;
+    }
+
+    if (
+      !this.doitImposerConnectiviteTerrestre() &&
+      referenceObstacle !== null &&
+      !this.grille.estAccessibleParRouteSimple(
+        referenceObstacle,
+        sortie,
+        cellulesEmprise,
+      )
+    ) {
+      score += CONFIG_PROGRESSION.bonusSeparationObstacleUsine;
+    }
+
+    if (couleurCible !== undefined) {
+      const maisonsMemeCouleur = this.maisons.filter(
+        (maison) => maison.couleur === couleurCible,
+      );
+      if (maisonsMemeCouleur.length > 0) {
+        let sommeX = 0;
+        let sommeY = 0;
+        let distMinMemeCouleur = Number.POSITIVE_INFINITY;
+        for (const maison of maisonsMemeCouleur) {
+          sommeX += maison.x;
+          sommeY += maison.y;
+          const dist = Math.hypot(
+            maison.x - centreUsine.x,
+            maison.y - centreUsine.y,
+          );
+          if (dist < distMinMemeCouleur) {
+            distMinMemeCouleur = dist;
+          }
+        }
+
+        const distanceBornee = Math.min(
+          distMinMemeCouleur,
+          CONFIG_PROGRESSION.plafondDistanceScoreUsine,
+        );
+        score +=
+          distanceBornee * CONFIG_PROGRESSION.poidsEloignementMemeCouleur;
+
+        const barycentre: CoordonneesGrille = {
+          x: sommeX / maisonsMemeCouleur.length,
+          y: sommeY / maisonsMemeCouleur.length,
+        };
+        for (const pointAutre of pointsAutresCouleurs) {
+          if (
+            this.grille.segmentPassePresPoint(
+              barycentre,
+              centreUsine,
+              pointAutre,
+              CONFIG_PROGRESSION.rayonMaxProximiteAutreCouleur,
+            )
+          ) {
+            score += CONFIG_PROGRESSION.bonusTraverseeTerritoireAutreCouleur;
+            break;
+          }
+        }
+      }
+    }
+
+    return score;
   }
 
   private respecteDistanceUsineQuartierCouleur(
@@ -1385,7 +1544,7 @@ export class GameEngine {
         maison.x - centreUsineX,
         maison.y - centreUsineY,
       );
-      if (dist < CONFIG_PROGRESSION.distanceMinUsineQuartierMemeCouleur) {
+      if (dist < CONFIG_PROGRESSION.distanceMinUsineMemeCouleur) {
         return false;
       }
     }
@@ -1447,22 +1606,298 @@ export class GameEngine {
     return null;
   }
 
+  private regrouperMaisonsEnQuartiers(
+    maisonsCouleur: readonly Maison[],
+  ): Maison[][] {
+    const quartiers: Maison[][] = [];
+    const visites = new Set<number>();
+
+    for (let i = 0; i < maisonsCouleur.length; i += 1) {
+      if (visites.has(i)) {
+        continue;
+      }
+      const groupe: Maison[] = [];
+      const file: number[] = [i];
+      visites.add(i);
+
+      while (file.length > 0) {
+        const courantIdx = file.shift();
+        if (courantIdx === undefined) {
+          continue;
+        }
+        const courante = maisonsCouleur[courantIdx];
+        groupe.push(courante);
+
+        for (let j = 0; j < maisonsCouleur.length; j += 1) {
+          if (visites.has(j)) {
+            continue;
+          }
+          const autre = maisonsCouleur[j];
+          const dist = Math.hypot(courante.x - autre.x, courante.y - autre.y);
+          if (dist <= CONFIG_PROGRESSION.rayonDetectionIlotQuartier) {
+            visites.add(j);
+            file.push(j);
+          }
+        }
+      }
+
+      quartiers.push(groupe);
+    }
+
+    return quartiers;
+  }
+
+  private calculerScoreQuartierDistant(
+    candidat: CoordonneesGrille,
+    maisonsMemeCouleur: readonly Maison[],
+    couleurCible: CouleurReseau,
+  ): number {
+    let score = Math.random() * CONFIG_PROGRESSION.amplitudeAleaScorePlacement;
+
+    let sommeX = 0;
+    let sommeY = 0;
+    for (const maison of maisonsMemeCouleur) {
+      sommeX += maison.x;
+      sommeY += maison.y;
+    }
+    const barycentreX = sommeX / maisonsMemeCouleur.length;
+    const barycentreY = sommeY / maisonsMemeCouleur.length;
+
+    const vecPremierQuartierX = barycentreX - this.centreQuartier.x;
+    const vecPremierQuartierY = barycentreY - this.centreQuartier.y;
+    const vecCandidatX = candidat.x - this.centreQuartier.x;
+    const vecCandidatY = candidat.y - this.centreQuartier.y;
+    if (
+      vecPremierQuartierX * vecCandidatX + vecPremierQuartierY * vecCandidatY <
+      0
+    ) {
+      score += CONFIG_PROGRESSION.bonusQuartierDistantSecteurOppose;
+    }
+
+    let usineCible = this.usinePrioritaireParCouleur.get(couleurCible);
+    if (usineCible === undefined) {
+      for (const usine of this.usines) {
+        if (usine.couleur === couleurCible) {
+          usineCible = usine;
+          break;
+        }
+      }
+    }
+
+    if (usineCible !== undefined) {
+      const centreUsineCible: CoordonneesGrille = {
+        x:
+          usineCible.x +
+          (LARGEUR_USINE_CASES - 1) / CONFIG_RENDU.diviseurDemiCase,
+        y:
+          usineCible.y +
+          (HAUTEUR_USINE_CASES - 1) / CONFIG_RENDU.diviseurDemiCase,
+      };
+      let traverseAutreTerritoire = false;
+      for (const usine of this.usines) {
+        if (usine.couleur === couleurCible) {
+          continue;
+        }
+        const centreAutreUsine: CoordonneesGrille = {
+          x:
+            usine.x + (LARGEUR_USINE_CASES - 1) / CONFIG_RENDU.diviseurDemiCase,
+          y:
+            usine.y +
+            (HAUTEUR_USINE_CASES - 1) / CONFIG_RENDU.diviseurDemiCase,
+        };
+        if (
+          this.grille.segmentPassePresPoint(
+            candidat,
+            centreUsineCible,
+            centreAutreUsine,
+            CONFIG_PROGRESSION.rayonMaxProximiteAutreCouleur,
+          )
+        ) {
+          traverseAutreTerritoire = true;
+          break;
+        }
+      }
+      if (!traverseAutreTerritoire) {
+        for (const maison of this.maisons) {
+          if (maison.couleur === couleurCible) {
+            continue;
+          }
+          if (
+            this.grille.segmentPassePresPoint(
+              candidat,
+              centreUsineCible,
+              { x: maison.x, y: maison.y },
+              CONFIG_PROGRESSION.rayonMaxProximiteAutreCouleur,
+            )
+          ) {
+            traverseAutreTerritoire = true;
+            break;
+          }
+        }
+      }
+      if (traverseAutreTerritoire) {
+        score += CONFIG_PROGRESSION.bonusQuartierDistantDerriereAutreUsine;
+      }
+    }
+
+    if (!this.doitImposerConnectiviteTerrestre()) {
+      let reference = maisonsMemeCouleur[0].caseSortie;
+      if (usineCible !== undefined) {
+        reference = usineCible.caseSortie;
+      }
+      const sortieCandidat = this.grille.trouverSortieLibreAdjacente(
+        candidat.x,
+        candidat.y,
+      );
+      if (
+        sortieCandidat !== null &&
+        !this.grille.estAccessibleParRouteSimple(reference, sortieCandidat, [
+          candidat,
+        ])
+      ) {
+        score += CONFIG_PROGRESSION.bonusQuartierDistantOutreObstacle;
+      }
+    }
+
+    return score;
+  }
+
+  private trouverEmplacementNouveauQuartierDistant(
+    maisonsMemeCouleur: readonly Maison[],
+    couleurCible: CouleurReseau,
+  ): CoordonneesGrille | null {
+    const marge = CONFIG_PROGRESSION.margeBordGrilleSpawn;
+    let rayon = Math.round(this.rayonExpansionActuel);
+
+    while (rayon <= CONFIG_PROGRESSION.rayonSpawnMaxCases) {
+      const minX = Math.max(marge, this.centreQuartier.x - rayon);
+      const maxX = Math.min(
+        TAILLE_GRILLE - 1 - marge,
+        this.centreQuartier.x + rayon,
+      );
+      const minY = Math.max(marge, this.centreQuartier.y - rayon);
+      const maxY = Math.min(
+        TAILLE_GRILLE - 1 - marge,
+        this.centreQuartier.y + rayon,
+      );
+
+      if (maxX >= minX && maxY >= minY) {
+        const candidatsVus = new Set<string>();
+        let meilleurCandidat: CoordonneesGrille | null = null;
+        let meilleurScore = Number.NEGATIVE_INFINITY;
+
+        for (
+          let tentative = 0;
+          tentative < CONFIG_PROGRESSION.nbMaxTentativesPlacement;
+          tentative += 1
+        ) {
+          if (
+            candidatsVus.size >=
+            CONFIG_PROGRESSION.nbCandidatsQuartierDistantAEvaluer
+          ) {
+            break;
+          }
+
+          const x = minX + Math.floor(Math.random() * (maxX - minX + 1));
+          const y = minY + Math.floor(Math.random() * (maxY - minY + 1));
+          const cle = `${x},${y}`;
+          if (candidatsVus.has(cle)) {
+            continue;
+          }
+
+          if (!this.estEmplacementMaisonValide(x, y, couleurCible)) {
+            continue;
+          }
+
+          let respecteDistance = true;
+          for (const maison of maisonsMemeCouleur) {
+            const dist = Math.hypot(x - maison.x, y - maison.y);
+            if (dist < CONFIG_PROGRESSION.distanceMinSecondQuartierCases) {
+              respecteDistance = false;
+              break;
+            }
+          }
+          if (!respecteDistance) {
+            continue;
+          }
+
+          candidatsVus.add(cle);
+          const score = this.calculerScoreQuartierDistant(
+            { x, y },
+            maisonsMemeCouleur,
+            couleurCible,
+          );
+          if (meilleurCandidat === null || score > meilleurScore) {
+            meilleurScore = score;
+            meilleurCandidat = { x, y };
+          }
+        }
+
+        if (meilleurCandidat !== null) {
+          return meilleurCandidat;
+        }
+      }
+
+      rayon += 1;
+    }
+
+    return null;
+  }
+
   private trouverEmplacementMaisonValide(
     couleurCible: CouleurReseau,
   ): CoordonneesGrille | null {
     const maisonsMemeCouleur = this.maisons.filter(
       (maison) => maison.couleur === couleurCible,
     );
-    if (
-      maisonsMemeCouleur.length > 0 &&
-      Math.random() < CONFIG_PROGRESSION.probabiliteQuartierMaison
-    ) {
-      const posQuartier = this.trouverEmplacementMaisonEnQuartier(
-        maisonsMemeCouleur,
-        couleurCible,
-      );
-      if (posQuartier !== null) {
-        return posQuartier;
+    if (maisonsMemeCouleur.length > 0) {
+      const quartiers = this.regrouperMaisonsEnQuartiers(maisonsMemeCouleur);
+
+      if (
+        maisonsMemeCouleur.length >=
+          CONFIG_PROGRESSION.seuilMaisonsPremierQuartier &&
+        quartiers.length === 1
+      ) {
+        if (
+          Math.random() < CONFIG_PROGRESSION.probabiliteNouveauQuartierDistant
+        ) {
+          const posDistant = this.trouverEmplacementNouveauQuartierDistant(
+            maisonsMemeCouleur,
+            couleurCible,
+          );
+          if (posDistant !== null) {
+            return posDistant;
+          }
+        } else {
+          const posQuartier = this.trouverEmplacementMaisonEnQuartier(
+            maisonsMemeCouleur,
+            couleurCible,
+          );
+          if (posQuartier !== null) {
+            return posQuartier;
+          }
+        }
+      } else {
+        let groupeReference: readonly Maison[] = maisonsMemeCouleur;
+        if (quartiers.length > 1) {
+          let plusPetitQuartier = quartiers[0];
+          for (let i = 1; i < quartiers.length; i += 1) {
+            if (quartiers[i].length < plusPetitQuartier.length) {
+              plusPetitQuartier = quartiers[i];
+            }
+          }
+          groupeReference = plusPetitQuartier;
+        }
+
+        if (Math.random() < CONFIG_PROGRESSION.probabiliteQuartierMaison) {
+          const posQuartier = this.trouverEmplacementMaisonEnQuartier(
+            groupeReference,
+            couleurCible,
+          );
+          if (posQuartier !== null) {
+            return posQuartier;
+          }
+        }
       }
     }
 

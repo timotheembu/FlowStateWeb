@@ -2479,6 +2479,73 @@ export class Grille {
     return aretes;
   }
 
+  public contientRouteDansCouronne(
+    centreX: number,
+    centreY: number,
+    rayonMin: number,
+    rayonMax: number,
+  ): boolean {
+    const minX = Math.max(0, Math.floor(centreX - rayonMax));
+    const maxX = Math.min(this.largeur - 1, Math.ceil(centreX + rayonMax));
+    const minY = Math.max(0, Math.floor(centreY - rayonMax));
+    const maxY = Math.min(this.hauteur - 1, Math.ceil(centreY + rayonMax));
+
+    for (let y = minY; y <= maxY; y += 1) {
+      for (let x = minX; x <= maxX; x += 1) {
+        const dist = Math.hypot(x - centreX, y - centreY);
+        if (dist >= rayonMin && dist <= rayonMax && this.estCaseRoutiere(x, y)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  public segmentPassePresPoint(
+    depart: CoordonneesGrille,
+    arrivee: CoordonneesGrille,
+    point: CoordonneesGrille,
+    distanceMax: number,
+  ): boolean {
+    const dx = arrivee.x - depart.x;
+    const dy = arrivee.y - depart.y;
+    const longueurCarre = dx * dx + dy * dy;
+
+    let t = 0;
+    if (longueurCarre > CONFIG_ENTITES.seuilDistanceNulle) {
+      const proj = ((point.x - depart.x) * dx + (point.y - depart.y) * dy) / longueurCarre;
+      t = Math.max(0, Math.min(1, proj));
+    }
+
+    const projX = depart.x + t * dx;
+    const projY = depart.y + t * dy;
+    return Math.hypot(point.x - projX, point.y - projY) <= distanceMax;
+  }
+
+  public estIntersection(x: number, y: number): boolean {
+    if (!this.estCaseRoutiere(x, y)) {
+      return false;
+    }
+    const voisins = this.connexions.get(this.cleCellule(x, y));
+    if (voisins === undefined) {
+      return false;
+    }
+    return voisins.size >= CONFIG_ROUTES.seuilDegreCarrefour;
+  }
+
+  public estIntersectionNonRegulee(x: number, y: number): boolean {
+    if (!this.estIntersection(x, y)) {
+      return false;
+    }
+    if (this.obtenirFeuCirculation(x, y) !== null) {
+      return false;
+    }
+    if (this.estRondPoint(x, y)) {
+      return false;
+    }
+    return true;
+  }
+
   private trouverProchainNumeroAutoroute(): number {
     let numero = 1;
     while (this.autoroutes.some((a) => a.numero === numero)) {

@@ -869,8 +869,28 @@ export const RAYON_QUARTIER_MIN = 1;
 export const RAYON_QUARTIER_MAX = 2;
 export const RAYON_MIN_QUARTIER_MAISON = RAYON_QUARTIER_MIN;
 export const RAYON_MAX_QUARTIER_MAISON = RAYON_QUARTIER_MAX;
-export const DISTANCE_MIN_USINE_QUARTIER_MEME_COULEUR = 6;
+export const DISTANCE_MIN_USINE_MEME_COULEUR = 7;
+export const DISTANCE_MIN_USINE_QUARTIER_MEME_COULEUR =
+  DISTANCE_MIN_USINE_MEME_COULEUR;
 export const PROBABILITE_USINE_OUTRE_OBSTACLE = 0.65;
+export const RAYON_MIN_PROXIMITE_AUTRE_COULEUR = 2;
+export const RAYON_MAX_PROXIMITE_AUTRE_COULEUR = 4;
+export const BONUS_PROXIMITE_MAISON_AUTRE_COULEUR = 45;
+export const BONUS_PROXIMITE_ROUTE_AUTRE_COULEUR = 25;
+export const BONUS_SEPARATION_OBSTACLE_USINE = 50;
+export const BONUS_TRAVERSEE_TERRITOIRE_AUTRE_COULEUR = 35;
+export const POIDS_ELOIGNEMENT_MEME_COULEUR = 1.5;
+export const PLAFOND_DISTANCE_SCORE_USINE = 14;
+export const AMPLITUDE_ALEA_SCORE_PLACEMENT = 4;
+export const NB_CANDIDATS_USINE_A_EVALUER = 24;
+export const SEUIL_MAISONS_PREMIER_QUARTIER = 3;
+export const PROBABILITE_NOUVEAU_QUARTIER_DISTANT = 0.55;
+export const DISTANCE_MIN_SECOND_QUARTIER_CASES = 7;
+export const RAYON_DETECTION_ILOT_QUARTIER = 3;
+export const NB_CANDIDATS_QUARTIER_DISTANT_A_EVALUER = 24;
+export const BONUS_QUARTIER_DISTANT_DERRIERE_AUTRE_USINE = 40;
+export const BONUS_QUARTIER_DISTANT_OUTRE_OBSTACLE = 45;
+export const BONUS_QUARTIER_DISTANT_SECTEUR_OPPOSE = 35;
 export const NB_TENTATIVES_PLACEMENT_QUARTIER = 45;
 export const ALPHA_ROUTE_FANTOME = 0.42;
 export const COULEUR_TIRETS_FANTOME = COULEUR_POINTILLES_BLANCS;
@@ -904,12 +924,12 @@ export const SEUIL_SEMAINES_SANS_OBSTACLE = 2;
 export const MARGE_COURONNE_EXPANSION_CASES = 3;
 export const RAYON_RECHERCHE_DEPART_QUARTIER = 8;
 
-export const STOCK_ROUTES_INITIAL = 20;
-export const ROUTES_BONUS_LOT_PONT = 10;
-export const ROUTES_BONUS_LOT_TUNNEL = 10;
-export const ROUTES_BONUS_LOT_FEU = 12;
-export const ROUTES_BONUS_LOT_ROND_POINT = 10;
-export const ROUTES_BONUS_LOT_AUTOROUTE = 10;
+export const STOCK_ROUTES_INITIAL = 15;
+export const ROUTES_BONUS_LOT_PONT = 8;
+export const ROUTES_BONUS_LOT_TUNNEL = 8;
+export const ROUTES_BONUS_LOT_FEU = 10;
+export const ROUTES_BONUS_LOT_ROND_POINT = 8;
+export const ROUTES_BONUS_LOT_AUTOROUTE = 8;
 
 export const QUANTITE_BONUS_PONT = 1;
 export const QUANTITE_BONUS_TUNNEL = 1;
@@ -982,8 +1002,28 @@ export const CONFIG_PROGRESSION = {
   probabiliteQuartierMaison: PROBABILITE_QUARTIER_MAISON,
   rayonMinQuartierMaison: RAYON_QUARTIER_MIN,
   rayonMaxQuartierMaison: RAYON_QUARTIER_MAX,
+  distanceMinUsineMemeCouleur: DISTANCE_MIN_USINE_MEME_COULEUR,
   distanceMinUsineQuartierMemeCouleur: DISTANCE_MIN_USINE_QUARTIER_MEME_COULEUR,
   probabiliteUsineOutreObstacle: PROBABILITE_USINE_OUTRE_OBSTACLE,
+  rayonMinProximiteAutreCouleur: RAYON_MIN_PROXIMITE_AUTRE_COULEUR,
+  rayonMaxProximiteAutreCouleur: RAYON_MAX_PROXIMITE_AUTRE_COULEUR,
+  bonusProximiteMaisonAutreCouleur: BONUS_PROXIMITE_MAISON_AUTRE_COULEUR,
+  bonusProximiteRouteAutreCouleur: BONUS_PROXIMITE_ROUTE_AUTRE_COULEUR,
+  bonusSeparationObstacleUsine: BONUS_SEPARATION_OBSTACLE_USINE,
+  bonusTraverseeTerritoireAutreCouleur: BONUS_TRAVERSEE_TERRITOIRE_AUTRE_COULEUR,
+  poidsEloignementMemeCouleur: POIDS_ELOIGNEMENT_MEME_COULEUR,
+  plafondDistanceScoreUsine: PLAFOND_DISTANCE_SCORE_USINE,
+  amplitudeAleaScorePlacement: AMPLITUDE_ALEA_SCORE_PLACEMENT,
+  nbCandidatsUsineAEvaluer: NB_CANDIDATS_USINE_A_EVALUER,
+  seuilMaisonsPremierQuartier: SEUIL_MAISONS_PREMIER_QUARTIER,
+  probabiliteNouveauQuartierDistant: PROBABILITE_NOUVEAU_QUARTIER_DISTANT,
+  distanceMinSecondQuartierCases: DISTANCE_MIN_SECOND_QUARTIER_CASES,
+  rayonDetectionIlotQuartier: RAYON_DETECTION_ILOT_QUARTIER,
+  nbCandidatsQuartierDistantAEvaluer: NB_CANDIDATS_QUARTIER_DISTANT_A_EVALUER,
+  bonusQuartierDistantDerriereAutreUsine:
+    BONUS_QUARTIER_DISTANT_DERRIERE_AUTRE_USINE,
+  bonusQuartierDistantOutreObstacle: BONUS_QUARTIER_DISTANT_OUTRE_OBSTACLE,
+  bonusQuartierDistantSecteurOppose: BONUS_QUARTIER_DISTANT_SECTEUR_OPPOSE,
   nbTentativesPlacementQuartier: NB_TENTATIVES_PLACEMENT_QUARTIER,
   seuilSemaineEvolutionUsine: SEMAINE_MIN_EVOLUTION_USINE,
   probabiliteEvolutionUsine: PROBABILITE_EVOLUTION_USINE,
@@ -1009,7 +1049,7 @@ export const CONFIG_TEMPS_ET_RECOMPENSES = {
   offresHebdomadaires: [
     {
       id: 'lot_pont',
-      titre: '1 Pont + 10 Routes',
+      titre: `${QUANTITE_BONUS_PONT} Pont + ${ROUTES_BONUS_LOT_PONT} Routes`,
       description: 'Permet de franchir les rivières et bras de mer.',
       routesBonus: ROUTES_BONUS_LOT_PONT,
       typeBonus: 'PONT',
@@ -1017,7 +1057,7 @@ export const CONFIG_TEMPS_ET_RECOMPENSES = {
     },
     {
       id: 'lot_tunnel',
-      titre: '1 Tunnel + 10 Routes',
+      titre: `${QUANTITE_BONUS_TUNNEL} Tunnel + ${ROUTES_BONUS_LOT_TUNNEL} Routes`,
       description: 'Permet de traverser les massifs montagneux.',
       routesBonus: ROUTES_BONUS_LOT_TUNNEL,
       typeBonus: 'TUNNEL',
@@ -1025,7 +1065,7 @@ export const CONFIG_TEMPS_ET_RECOMPENSES = {
     },
     {
       id: 'lot_feu',
-      titre: '2 Feux + 12 Routes',
+      titre: `${QUANTITE_BONUS_FEU} Feux + ${ROUTES_BONUS_LOT_FEU} Routes`,
       description: 'Régule les carrefours à fort trafic.',
       routesBonus: ROUTES_BONUS_LOT_FEU,
       typeBonus: 'FEU_CIRCULATION',
@@ -1033,7 +1073,7 @@ export const CONFIG_TEMPS_ET_RECOMPENSES = {
     },
     {
       id: 'lot_rond_point',
-      titre: '1 Rond-point + 10 Routes',
+      titre: `${QUANTITE_BONUS_ROND_POINT} Rond-point + ${ROUTES_BONUS_LOT_ROND_POINT} Routes`,
       description: 'Fluidifie les croisements sans arrêt.',
       routesBonus: ROUTES_BONUS_LOT_ROND_POINT,
       typeBonus: 'ROND_POINT',
@@ -1041,7 +1081,7 @@ export const CONFIG_TEMPS_ET_RECOMPENSES = {
     },
     {
       id: 'lot_autoroute',
-      titre: '1 Autoroute + 10 Routes',
+      titre: `${QUANTITE_BONUS_AUTOROUTE} Autoroute + ${ROUTES_BONUS_LOT_AUTOROUTE} Routes`,
       description: 'Liaison rapide point-à-point au-dessus de la ville.',
       routesBonus: ROUTES_BONUS_LOT_AUTOROUTE,
       typeBonus: 'AUTOROUTE',
@@ -1236,6 +1276,15 @@ export const CONFIG_ROUTES = {
   alphaTiretsFantome: ALPHA_TIRETS_FANTOME,
 } as const;
 
+export const FACTEUR_RALENTISSEMENT_INTERSECTION = 0.45;
+export const FACTEUR_VITESSE_ROND_POINT = 0.9;
+export const FACTEUR_VITESSE_FEU_VERT = 0.95;
+export const DISTANCE_APPROCHE_INTERSECTION_CASES = 0.85;
+export const RAYON_CONFLIT_INTERSECTION_CASES = 0.42;
+export const SEUIL_CONFLIT_BRANCHE_INTERSECTION = 0.65;
+export const FACTEUR_RAYON_ENGAGEMENT_INTERSECTION = 0.5;
+export const DUREE_MAX_ARRET_CONFLIT_INTERSECTION_SEC = 0.75;
+
 export const CONFIG_ENTITES = {
   voituresParMaison: VOITURES_PAR_MAISON,
   vitesseVoitureCasesParSec: 3.4,
@@ -1250,6 +1299,15 @@ export const CONFIG_ENTITES = {
   distanceArretTraficCases: 0.42,
   facteurRalentissementTrafic: 0.35,
   seuilMemeSensProduitScalaire: 0.5,
+  facteurRalentissementIntersection: FACTEUR_RALENTISSEMENT_INTERSECTION,
+  facteurVitesseRondPoint: FACTEUR_VITESSE_ROND_POINT,
+  facteurVitesseFeuVert: FACTEUR_VITESSE_FEU_VERT,
+  distanceApprocheIntersectionCases: DISTANCE_APPROCHE_INTERSECTION_CASES,
+  rayonConflitIntersectionCases: RAYON_CONFLIT_INTERSECTION_CASES,
+  seuilConflitBrancheIntersection: SEUIL_CONFLIT_BRANCHE_INTERSECTION,
+  facteurRayonEngagementIntersection: FACTEUR_RAYON_ENGAGEMENT_INTERSECTION,
+  dureeMaxArretConflitIntersectionSec:
+    DUREE_MAX_ARRET_CONFLIT_INTERSECTION_SEC,
   seuilArriveeEtapeCases: 0.05,
   seuilDistanceNulle: 0.0001,
   rayonTrajectoireRondPointCases: 0.42,
