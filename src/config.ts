@@ -84,7 +84,7 @@ export const COULEURS_RESEAU: Record<CouleurReseau, DefinitionCouleurReseau> = {
 
 export type IdentifiantTheme = 'creme_sauge' | 'corail_lagon' | 'mode_nuit';
 
-export type IdentifiantCarte = 'orleans' | 'zurich' | 'manila' | 'rio_de_janeiro';
+export type IdentifiantCarte = 'orleans';
 
 export interface ThemeVisuel {
   readonly id: IdentifiantTheme;
@@ -203,9 +203,6 @@ export interface DefinitionCarte {
 
 export const ORDRE_CARTES_CARROUSEL: readonly IdentifiantCarte[] = [
   'orleans',
-  'zurich',
-  'manila',
-  'rio_de_janeiro',
 ];
 
 export const ORDRE_COULEURS_RESEAU: readonly CouleurReseau[] = [
@@ -254,150 +251,6 @@ export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
         rayonY: 2.4,
         facteurOndulation: 0.18,
         phase: 1.7,
-      },
-    ],
-  },
-  zurich: {
-    id: 'zurich',
-    nom: 'Zurich',
-    description:
-      'Naviguez entre les rives de la Limmat, le lac au sud et les contreforts alpins.',
-    couleurEnteteCss: '#7B2CBF',
-    themeParDefaut: 'creme_sauge',
-    variantesThemes: ['creme_sauge', 'mode_nuit', 'corail_lagon'],
-    rivieres: [
-      {
-        axe: 'vertical',
-        positionBase: 15.5,
-        amplitude: 2.2,
-        frequence: 0.25,
-        phase: 1.1,
-        demiLargeur: 1.3,
-        debut: 0,
-        fin: 22,
-      },
-    ],
-    bassins: [
-      {
-        centreX: 19,
-        centreY: 25,
-        rayonX: 5.5,
-        rayonY: 3.8,
-      },
-    ],
-    massifs: [
-      {
-        centreX: 4,
-        centreY: 6,
-        rayonX: 3.6,
-        rayonY: 3.2,
-        facteurOndulation: 0.25,
-        phase: 0.2,
-      },
-      {
-        centreX: 25,
-        centreY: 11,
-        rayonX: 3.2,
-        rayonY: 3.8,
-        facteurOndulation: 0.2,
-        phase: 2.1,
-      },
-    ],
-  },
-  manila: {
-    id: 'manila',
-    nom: 'Manila',
-    description:
-      'Organisez un réseau dense autour de la baie et du fleuve Pasig malgré les reliefs côtiers.',
-    couleurEnteteCss: '#FF6B00',
-    themeParDefaut: 'creme_sauge',
-    variantesThemes: ['creme_sauge', 'mode_nuit', 'corail_lagon'],
-    rivieres: [
-      {
-        axe: 'horizontal',
-        positionBase: 15.0,
-        amplitude: 3.1,
-        frequence: 0.26,
-        phase: 0.9,
-        demiLargeur: 1.4,
-        debut: 5,
-        fin: 29,
-      },
-    ],
-    bassins: [
-      {
-        centreX: 2,
-        centreY: 15,
-        rayonX: 4.5,
-        rayonY: 7.5,
-      },
-    ],
-    massifs: [
-      {
-        centreX: 23,
-        centreY: 6,
-        rayonX: 3.2,
-        rayonY: 2.6,
-        facteurOndulation: 0.2,
-        phase: 1.3,
-      },
-      {
-        centreX: 22,
-        centreY: 24,
-        rayonX: 3.8,
-        rayonY: 2.8,
-        facteurOndulation: 0.24,
-        phase: 0.7,
-      },
-    ],
-  },
-  rio_de_janeiro: {
-    id: 'rio_de_janeiro',
-    nom: 'Rio de Janeiro',
-    description:
-      'Contournez les célèbres pains de sucre ou percez des tunnels face à la baie de Guanabara.',
-    couleurEnteteCss: '#00B8C4',
-    themeParDefaut: 'creme_sauge',
-    variantesThemes: ['creme_sauge', 'mode_nuit', 'corail_lagon'],
-    rivieres: [],
-    bassins: [
-      {
-        centreX: 26,
-        centreY: 20,
-        rayonX: 6.5,
-        rayonY: 8.5,
-      },
-      {
-        centreX: 16,
-        centreY: 27,
-        rayonX: 7.5,
-        rayonY: 3.2,
-      },
-    ],
-    massifs: [
-      {
-        centreX: 8,
-        centreY: 8,
-        rayonX: 4.0,
-        rayonY: 3.4,
-        facteurOndulation: 0.26,
-        phase: 0.4,
-      },
-      {
-        centreX: 17,
-        centreY: 14,
-        rayonX: 2.8,
-        rayonY: 2.8,
-        facteurOndulation: 0.15,
-        phase: 1.9,
-      },
-      {
-        centreX: 7,
-        centreY: 21,
-        rayonX: 3.2,
-        rayonY: 2.6,
-        facteurOndulation: 0.22,
-        phase: 2.6,
       },
     ],
   },
@@ -506,9 +359,16 @@ export const FACTEUR_CADENCE_USINE_NIVEAU_2 = 0.72;
 export const SEUIL_ALERTE_SATURATION_USINE_NIVEAU_2 = 9;
 export const SEUIL_CRITIQUE_SATURATION_USINE_NIVEAU_2 = 10;
 export const SEUIL_DEFAITE_USINE_NIVEAU_2 = 12;
-export const PROBABILITE_QUARTIER_MAISON = 0.75;
-export const RAYON_MIN_QUARTIER_MAISON = 2;
-export const RAYON_MAX_QUARTIER_MAISON = 4;
+export const MAX_MAISONS_PAR_USINE = 3;
+export const NB_MAISONS_SEUIL_COULEUR_2 = 3;
+export const NB_MAISONS_INITIALES_NOUVELLE_COULEUR = 2;
+export const NB_MAISONS_INITIALES_USINE_EXISTANTE = 1;
+export const SEMAINES_INTRODUCTION_COULEURS: readonly number[] = [1, 2, 3, 4, 5];
+export const PROBABILITE_QUARTIER_MAISON = 0.85;
+export const RAYON_QUARTIER_MIN = 1;
+export const RAYON_QUARTIER_MAX = 2;
+export const RAYON_MIN_QUARTIER_MAISON = RAYON_QUARTIER_MIN;
+export const RAYON_MAX_QUARTIER_MAISON = RAYON_QUARTIER_MAX;
 export const DISTANCE_MIN_USINE_QUARTIER_MEME_COULEUR = 6;
 export const PROBABILITE_USINE_OUTRE_OBSTACLE = 0.65;
 export const NB_TENTATIVES_PLACEMENT_QUARTIER = 45;
@@ -614,9 +474,14 @@ export const CONFIG_PROGRESSION = {
   margeVisibleAutourSpawnCases: 3,
   rayonZoneJouableInitialCases: RAYON_ZONE_JOUABLE_INITIAL,
   margeZoneJouableAutourSpawnCases: MARGE_ZONE_JOUABLE_AUTOUR_SPAWN,
+  maxMaisonsParUsine: MAX_MAISONS_PAR_USINE,
+  nbMaisonsSeuilCouleur2: NB_MAISONS_SEUIL_COULEUR_2,
+  nbMaisonsInitialesNouvelleCouleur: NB_MAISONS_INITIALES_NOUVELLE_COULEUR,
+  nbMaisonsInitialesUsineExistante: NB_MAISONS_INITIALES_USINE_EXISTANTE,
+  semainesIntroductionCouleurs: SEMAINES_INTRODUCTION_COULEURS,
   probabiliteQuartierMaison: PROBABILITE_QUARTIER_MAISON,
-  rayonMinQuartierMaison: RAYON_MIN_QUARTIER_MAISON,
-  rayonMaxQuartierMaison: RAYON_MAX_QUARTIER_MAISON,
+  rayonMinQuartierMaison: RAYON_QUARTIER_MIN,
+  rayonMaxQuartierMaison: RAYON_QUARTIER_MAX,
   distanceMinUsineQuartierMemeCouleur: DISTANCE_MIN_USINE_QUARTIER_MEME_COULEUR,
   probabiliteUsineOutreObstacle: PROBABILITE_USINE_OUTRE_OBSTACLE,
   nbTentativesPlacementQuartier: NB_TENTATIVES_PLACEMENT_QUARTIER,

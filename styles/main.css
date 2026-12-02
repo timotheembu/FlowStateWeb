@@ -56,94 +56,129 @@ body {
   padding: 24px;
 }
 
-.carte-accueil {
-  background: #ffffff;
-  border: 2.5px solid #1e222b;
-  border-radius: 28px;
-  padding: 28px 40px 32px;
-  max-width: 520px;
+.ecran-accueil-panoramique {
+  padding: 0;
+  overflow: hidden;
+  background-color: #faf8f5;
+  background-image: none;
+}
+
+.decor-accueil-svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.vehicule-accueil {
+  offset-rotate: auto;
+  animation-name: circulation-accueil;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.trajet-accueil-boucle-nord {
+  offset-path: path('M 465 112 L 540 112 L 540 195 L 1270 195 L 1270 154');
+  animation-duration: 9.5s;
+}
+
+.trajet-accueil-boucle-sud {
+  offset-path: path('M 1110 112 L 1165 112 L 1165 195 L 170 195 L 170 652');
+  animation-duration: 13s;
+  animation-delay: -3.2s;
+}
+
+.trajet-accueil-ouest {
+  offset-path: path('M 275 510 L 340 510 L 340 590 L 170 590 L 170 154');
+  animation-duration: 8.8s;
+  animation-delay: -1.8s;
+}
+
+.trajet-accueil-est {
+  offset-path: path('M 78 360 L 170 360 L 170 590 L 1270 590 L 1270 652');
+  animation-duration: 11.4s;
+  animation-delay: -5.4s;
+}
+
+.trajet-accueil-rond-point {
+  offset-path: path('M 625 675 L 720 675 L 720 590 L 364 590 A 24 24 0 1 1 316 590 L 170 590 L 170 652');
+  animation-duration: 9.2s;
+  animation-delay: -2.1s;
+}
+
+.trajet-accueil-pont-nord {
+  offset-path: path('M 1270 195 L 540 195 L 540 112 L 465 112');
+  animation-duration: 8.4s;
+  animation-delay: -4.1s;
+}
+
+.trajet-accueil-autoroute-aller {
+  offset-path: path('M 310 195 Q 720 65 1130 195');
+  animation-duration: 5.2s;
+}
+
+.trajet-accueil-autoroute-retour {
+  offset-path: path('M 1130 195 Q 720 65 310 195');
+  animation-duration: 5.8s;
+  animation-delay: -2.6s;
+}
+
+@keyframes circulation-accueil {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vehicule-accueil {
+    animation: none;
+    offset-distance: 50%;
+  }
+}
+
+.contenu-central-accueil {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  box-shadow: 0 18px 42px rgba(30, 34, 43, 0.14);
-}
-
-.illustration-accueil {
-  width: 245px;
-  height: 230px;
-  margin-bottom: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.svg-logo-flowstate {
-  width: 100%;
-  height: 100%;
-  overflow: visible;
+  padding: 28px 42px;
+  border-radius: 36px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(250, 248, 245, 0.96) 52%,
+    rgba(250, 248, 245, 0.72) 78%,
+    rgba(250, 248, 245, 0) 100%
+  );
 }
 
 .titre-accueil {
-  font-size: 2.8rem;
+  font-size: clamp(3.1rem, 6.2vw, 4.9rem);
   font-weight: 900;
-  letter-spacing: -0.02em;
-  color: #1e222b;
-}
-
-.sous-titre-accueil {
-  margin-top: 8px;
-  font-size: 0.96rem;
-  line-height: 1.5;
-  color: #565d6b;
-  max-width: 420px;
-}
-
-.bandeau-stats-accueil {
-  margin-top: 20px;
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-}
-
-.pastille-stat-accueil {
-  background: #faf8f5;
-  border: 2px solid #1e222b;
-  border-radius: 16px;
-  padding: 11px 14px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-.libelle-stat-accueil {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: #565d6b;
-}
-
-.valeur-stat-accueil {
-  font-size: 1.45rem;
-  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1;
   color: #1e222b;
 }
 
 .btn-accueil-jouer {
-  margin-top: 22px;
-  width: 100%;
-  padding: 15px 26px;
+  margin-top: 24px;
+  min-width: 240px;
+  padding: 15px 34px;
   border: 2.5px solid #1e222b;
   border-radius: 16px;
   background: #ff1493;
   color: #ffffff;
-  font-size: 1.15rem;
+  font-size: 1.18rem;
   font-weight: 900;
   letter-spacing: 0.03em;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 12px;
@@ -157,6 +192,11 @@ body {
   box-shadow: 0 8px 0 #1e222b, 0 16px 28px rgba(255, 20, 147, 0.34);
 }
 
+.btn-accueil-jouer:active {
+  transform: translateY(2px);
+  box-shadow: 0 3px 0 #1e222b, 0 6px 14px rgba(255, 20, 147, 0.24);
+}
+
 .indice-touche-accueil {
   font-size: 0.72rem;
   font-weight: 800;
@@ -165,6 +205,42 @@ body {
   background: rgba(30, 34, 43, 0.25);
   padding: 3px 8px;
   border-radius: 8px;
+}
+
+.record-accueil-pilule {
+  margin-top: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: 2px solid #1e222b;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 12px rgba(30, 34, 43, 0.08);
+}
+
+.libelle-record-accueil {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #565d6b;
+}
+
+.valeur-record-accueil {
+  font-size: 1rem;
+  font-weight: 900;
+  color: #1e222b;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .contenu-central-accueil {
+    padding: 20px 24px;
+  }
+
+  .btn-accueil-jouer {
+    min-width: 200px;
+    padding: 13px 26px;
+  }
 }
 
 .entete-menu {

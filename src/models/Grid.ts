@@ -555,6 +555,99 @@ export class Grille {
     return candidats[indexChoisi];
   }
 
+  private melangerTableauEnPlace<T>(elements: T[]): void {
+    for (let i = elements.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = elements[i];
+      elements[i] = elements[j];
+      elements[j] = tmp;
+    }
+  }
+
+  /**
+   * Liste les emplacements vides autour d'un groupe de maisons de référence
+   * en donnant la priorité aux cases directement adjacentes ou séparées d'au plus 1 case vide.
+   */
+  public listerCandidatsQuartierCompacts(
+    references: readonly CoordonneesGrille[],
+    rayonMin: number,
+    rayonMax: number,
+    margeBord: number,
+  ): CoordonneesGrille[] {
+    const prioriteParCle = new Map<string, number>();
+    const coordParCle = new Map<string, CoordonneesGrille>();
+
+    for (const ref of references) {
+      for (let dy = -rayonMax; dy <= rayonMax; dy += 1) {
+        for (let dx = -rayonMax; dx <= rayonMax; dx += 1) {
+          if (dx === 0 && dy === 0) {
+            continue;
+          }
+          const distChebyshev = Math.max(Math.abs(dx), Math.abs(dy));
+          if (distChebyshev < rayonMin || distChebyshev > rayonMax) {
+            continue;
+          }
+
+          const x = ref.x + dx;
+          const y = ref.y + dy;
+          if (
+            x < margeBord ||
+            x > this.largeur - 1 - margeBord ||
+            y < margeBord ||
+            y > this.hauteur - 1 - margeBord
+          ) {
+            continue;
+          }
+          if (!this.estDansZoneJouable(x, y)) {
+            continue;
+          }
+          if (this.obtenirCase(x, y) !== CASE_VIDE) {
+            continue;
+          }
+
+          const distManhattan = Math.abs(dx) + Math.abs(dy);
+          let priorite = 2;
+          if (distManhattan === rayonMin) {
+            priorite = 0;
+          } else if (distManhattan <= rayonMax) {
+            priorite = 1;
+          }
+
+          const cle = this.cleCellule(x, y);
+          const existante = prioriteParCle.get(cle);
+          if (existante === undefined || priorite < existante) {
+            prioriteParCle.set(cle, priorite);
+            coordParCle.set(cle, { x, y });
+          }
+        }
+      }
+    }
+
+    const niveau0: CoordonneesGrille[] = [];
+    const niveau1: CoordonneesGrille[] = [];
+    const niveau2: CoordonneesGrille[] = [];
+
+    for (const [cle, priorite] of prioriteParCle.entries()) {
+      const coord = coordParCle.get(cle);
+      if (coord === undefined) {
+        continue;
+      }
+      if (priorite === 0) {
+        niveau0.push(coord);
+      } else if (priorite === 1) {
+        niveau1.push(coord);
+      } else {
+        niveau2.push(coord);
+      }
+    }
+
+    this.melangerTableauEnPlace(niveau0);
+    this.melangerTableauEnPlace(niveau1);
+    this.melangerTableauEnPlace(niveau2);
+
+    return [...niveau0, ...niveau1, ...niveau2];
+  }
+
   public estTraversableParRouteSimple(x: number, y: number): boolean {
     if (!this.estDansGrille(x, y)) {
       return false;

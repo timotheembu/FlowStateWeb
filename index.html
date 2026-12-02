@@ -10,203 +10,367 @@
     <main id="zone-jeu" aria-label="Carte du jeu"></main>
 
     <!-- Page d'accueil FlowState -->
-    <section id="ecran-accueil" class="overlay-ecran" aria-label="Page d'accueil FlowState">
-      <div class="carte-accueil">
-        <div class="illustration-accueil" aria-hidden="true">
-          <svg viewBox="0 0 320 300" class="svg-logo-flowstate">
-            <!-- Bâtiments périphériques du logo (Usine en haut à gauche + Maisons colorées) -->
-            <g transform="translate(86, 68) rotate(-38)">
-              <rect x="-24" y="2" width="44" height="22" rx="3" fill="#8d95a5" stroke="#1e222b" stroke-width="2" />
-              <line x1="-18" y1="8" x2="-18" y2="20" stroke="#ffffff" stroke-width="1.5" />
-              <line x1="-10" y1="8" x2="-10" y2="20" stroke="#ffffff" stroke-width="1.5" />
-              <line x1="-2" y1="8" x2="-2" y2="20" stroke="#ffffff" stroke-width="1.5" />
-              <line x1="6" y1="8" x2="6" y2="20" stroke="#ffffff" stroke-width="1.5" />
-              <polygon points="-16,4 -16,-12 -4,-4 -4,-12 8,-4 8,-12 18,-4 18,4" fill="#c5cbd8" stroke="#1e222b" stroke-width="2" stroke-linejoin="round" />
-              <rect x="4" y="-24" width="6" height="14" rx="1" fill="#c5cbd8" stroke="#1e222b" stroke-width="2" />
-              <rect x="12" y="-20" width="5" height="11" rx="1" fill="#c5cbd8" stroke="#1e222b" stroke-width="2" />
-            </g>
+    <section id="ecran-accueil" class="overlay-ecran ecran-accueil-panoramique" aria-label="Page d'accueil FlowState">
+      <svg
+        class="decor-accueil-svg"
+        viewBox="0 0 1440 820"
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+      >
+        <defs>
+          <pattern id="grille-accueil" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#e3ded3" stroke-width="1" opacity="0.65" />
+          </pattern>
+        </defs>
 
-            <!-- Maisons périphériques -->
-            <g transform="translate(198, 66) rotate(28)">
-              <rect x="-9" y="-6" width="18" height="12" rx="2" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
-              <rect x="-10" y="-11" width="20" height="6" rx="1.5" fill="#ff6b00" stroke="#1e222b" stroke-width="2" />
-            </g>
-            <g transform="translate(226, 98) rotate(58)">
-              <rect x="-9" y="-6" width="18" height="12" rx="2" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
-              <rect x="-10" y="-11" width="20" height="6" rx="1.5" fill="#7b2cbf" stroke="#1e222b" stroke-width="2" />
-            </g>
-            <g transform="translate(92, 184) rotate(-122)">
-              <rect x="-9" y="-6" width="18" height="12" rx="2" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
-              <rect x="-10" y="-11" width="20" height="6" rx="1.5" fill="#00f0ff" stroke="#1e222b" stroke-width="2" />
-            </g>
-            <g transform="translate(116, 214) rotate(-148)">
-              <rect x="-9" y="-6" width="18" height="12" rx="2" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
-              <rect x="-10" y="-11" width="20" height="6" rx="1.5" fill="#39ff14" stroke="#1e222b" stroke-width="2" />
-            </g>
-            <g transform="translate(206, 204) rotate(132)">
-              <rect x="-9" y="-6" width="18" height="12" rx="2" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
-              <rect x="-10" y="-11" width="20" height="6" rx="1.5" fill="#ff1493" stroke="#1e222b" stroke-width="2" />
-            </g>
-            <g transform="translate(224, 182) rotate(118)">
-              <rect x="-8" y="-5" width="16" height="10" rx="2" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
-              <rect x="-9" y="-9" width="18" height="5" rx="1.5" fill="#ff6b00" stroke="#1e222b" stroke-width="2" />
-            </g>
+        <!-- Fond terrain & grille douce -->
+        <rect x="0" y="0" width="1440" height="820" fill="#faf8f5" />
+        <rect x="0" y="0" width="1440" height="820" fill="url(#grille-accueil)" />
 
-            <!-- Boucles entrelacées aux 5 couleurs tropicales FlowState -->
-            <!-- Boucle Orange -->
-            <circle cx="160" cy="140" r="64" fill="none" stroke="#1e222b" stroke-width="16" />
-            <circle cx="160" cy="140" r="64" fill="none" stroke="#ff6b00" stroke-width="11" />
-            <circle cx="160" cy="140" r="64" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="6 6" opacity="0.7" />
+        <!-- Reliefs montagneux doux en bordure -->
+        <path
+          d="M -20 190 Q 45 215 35 280 Q 25 320 -20 330 Z"
+          fill="#b9bed6"
+          stroke="#9ea5c4"
+          stroke-width="3"
+        />
+        <path
+          d="M 1460 470 Q 1390 490 1395 555 Q 1400 610 1460 620 Z"
+          fill="#b9bed6"
+          stroke="#9ea5c4"
+          stroke-width="3"
+        />
 
-            <!-- Boucle Magenta (Haut-Gauche) -->
-            <path
-              d="M 74 140 C 74 102, 118 118, 128 84 C 136 52, 184 52, 188 86"
-              fill="none"
-              stroke="#1e222b"
-              stroke-width="16"
-              stroke-linecap="round"
-            />
-            <path
-              d="M 74 140 C 74 102, 118 118, 128 84 C 136 52, 184 52, 188 86"
-              fill="none"
-              stroke="#ff1493"
-              stroke-width="11"
-              stroke-linecap="round"
-            />
+        <!-- Rivière lavande pastel serpentant côté est -->
+        <path
+          d="M 1110 -30 C 1070 90, 975 135, 1005 225 C 1035 315, 1135 350, 1085 460 C 1040 555, 945 570, 920 850"
+          fill="none"
+          stroke="#8a90d6"
+          stroke-width="86"
+          stroke-linecap="round"
+        />
+        <path
+          d="M 1110 -30 C 1070 90, 975 135, 1005 225 C 1035 315, 1135 350, 1085 460 C 1040 555, 945 570, 920 850"
+          fill="none"
+          stroke="#a3a8e8"
+          stroke-width="74"
+          stroke-linecap="round"
+        />
 
-            <!-- Boucle Vert Lime (Bas-Droite) -->
-            <path
-              d="M 206 112 C 254 112, 254 168, 206 168 C 180 168, 186 226, 152 226"
-              fill="none"
-              stroke="#1e222b"
-              stroke-width="16"
-              stroke-linecap="round"
-            />
-            <path
-              d="M 206 112 C 254 112, 254 168, 206 168 C 180 168, 186 226, 152 226"
-              fill="none"
-              stroke="#39ff14"
-              stroke-width="11"
-              stroke-linecap="round"
-            />
+        <!-- Ombres portées du réseau routier -->
+        <g opacity="0.16" stroke="#2b2e36" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(3, 4)">
+          <line x1="170" y1="195" x2="1270" y2="195" stroke-width="26" />
+          <line x1="170" y1="590" x2="1270" y2="590" stroke-width="26" />
+          <line x1="170" y1="195" x2="170" y2="590" stroke-width="26" />
+          <line x1="1270" y1="195" x2="1270" y2="590" stroke-width="26" />
+          <circle cx="340" cy="590" r="30" fill="#2b2e36" stroke="none" />
+        </g>
 
-            <!-- Boucle Violette (Bas-Gauche) -->
-            <path
-              d="M 74 140 C 74 176, 114 164, 134 188 C 146 204, 132 226, 160 226"
-              fill="none"
-              stroke="#1e222b"
-              stroke-width="16"
-              stroke-linecap="round"
-            />
-            <path
-              d="M 74 140 C 74 176, 114 164, 134 188 C 146 204, 132 226, 160 226"
-              fill="none"
-              stroke="#7b2cbf"
-              stroke-width="11"
-              stroke-linecap="round"
-            />
+        <!-- Allées de quartiers et rues secondaires (contour vectoriel) -->
+        <g fill="none" stroke="#1e222b" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">
+          <!-- Axe principal en boucle -->
+          <line x1="170" y1="195" x2="1270" y2="195" />
+          <line x1="170" y1="590" x2="1270" y2="590" />
+          <line x1="170" y1="195" x2="170" y2="590" />
+          <line x1="1270" y1="195" x2="1270" y2="590" />
+          <!-- Desserte quartiers Turquoise (haut gauche-centre) -->
+          <path d="M 465 112 L 540 112 L 540 195" />
+          <!-- Desserte quartiers Orange (haut droite) -->
+          <path d="M 1110 112 L 1165 112 L 1165 195" />
+          <!-- Desserte quartiers Violet (gauche) -->
+          <path d="M 78 360 L 170 360" />
+          <!-- Desserte quartiers Magenta (bas gauche-intérieur) -->
+          <path d="M 275 510 L 340 510 L 340 590" />
+          <!-- Desserte quartiers Vert Lime (bas centre) -->
+          <path d="M 625 675 L 720 675 L 720 590" />
+          <!-- Raccordements usines aux angles -->
+          <line x1="170" y1="154" x2="170" y2="195" />
+          <line x1="1270" y1="154" x2="1270" y2="195" />
+          <line x1="170" y1="590" x2="170" y2="652" />
+          <line x1="1270" y1="590" x2="1270" y2="652" />
+        </g>
+        <circle cx="340" cy="590" r="29" fill="#1e222b" />
 
-            <!-- Boucle Turquoise Électrique -->
-            <path
-              d="M 96 140 A 64 64 0 0 1 160 76 M 224 140 A 64 64 0 0 1 160 204"
-              fill="none"
-              stroke="#1e222b"
-              stroke-width="16"
-              stroke-linecap="round"
-            />
-            <path
-              d="M 96 140 A 64 64 0 0 1 160 76 M 224 140 A 64 64 0 0 1 160 204"
-              fill="none"
-              stroke="#00f0ff"
-              stroke-width="11"
-              stroke-linecap="round"
-            />
+        <!-- Bordures claires des routes -->
+        <g fill="none" stroke="#8d95a5" stroke-width="21" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="170" y1="195" x2="1270" y2="195" />
+          <line x1="170" y1="590" x2="1270" y2="590" />
+          <line x1="170" y1="195" x2="170" y2="590" />
+          <line x1="1270" y1="195" x2="1270" y2="590" />
+          <path d="M 465 112 L 540 112 L 540 195" />
+          <path d="M 1110 112 L 1165 112 L 1165 195" />
+          <path d="M 78 360 L 170 360" />
+          <path d="M 275 510 L 340 510 L 340 590" />
+          <path d="M 625 675 L 720 675 L 720 590" />
+          <line x1="170" y1="154" x2="170" y2="195" />
+          <line x1="1270" y1="154" x2="1270" y2="195" />
+          <line x1="170" y1="590" x2="170" y2="652" />
+          <line x1="1270" y1="590" x2="1270" y2="652" />
+        </g>
+        <circle cx="340" cy="590" r="27" fill="#8d95a5" />
 
-            <!-- Échangeur routier central en gris ardoise #2B2E36 -->
-            <!-- Axe vertical et axe horizontal -->
-            <line x1="160" y1="36" x2="160" y2="244" stroke="#1e222b" stroke-width="24" />
-            <line x1="56" y1="140" x2="264" y2="140" stroke="#1e222b" stroke-width="24" />
-            <circle cx="160" cy="140" r="38" fill="none" stroke="#1e222b" stroke-width="24" />
+        <!-- Tabliers des deux ponts sur la rivière -->
+        <g>
+          <!-- Pont Nord -->
+          <rect x="955" y="176" width="90" height="38" rx="6" fill="#9aa2b4" stroke="#1e222b" stroke-width="2.5" />
+          <rect x="974" y="172" width="8" height="46" rx="2" fill="#7a8294" stroke="#1e222b" stroke-width="2" />
+          <rect x="1018" y="172" width="8" height="46" rx="2" fill="#7a8294" stroke="#1e222b" stroke-width="2" />
+          <!-- Pont Sud -->
+          <rect x="945" y="571" width="94" height="38" rx="6" fill="#9aa2b4" stroke="#1e222b" stroke-width="2.5" />
+          <rect x="966" y="567" width="8" height="46" rx="2" fill="#7a8294" stroke="#1e222b" stroke-width="2" />
+          <rect x="1010" y="567" width="8" height="46" rx="2" fill="#7a8294" stroke="#1e222b" stroke-width="2" />
+        </g>
 
-            <line x1="160" y1="36" x2="160" y2="244" stroke="#2b2e36" stroke-width="19" />
-            <line x1="56" y1="140" x2="264" y2="140" stroke="#2b2e36" stroke-width="19" />
-            <circle cx="160" cy="140" r="38" fill="none" stroke="#2b2e36" stroke-width="19" />
+        <!-- Chaussée ardoise continue #2B2E36 -->
+        <g fill="none" stroke="#2b2e36" stroke-width="17.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="170" y1="195" x2="1270" y2="195" />
+          <line x1="170" y1="590" x2="1270" y2="590" />
+          <line x1="170" y1="195" x2="170" y2="590" />
+          <line x1="1270" y1="195" x2="1270" y2="590" />
+          <path d="M 465 112 L 540 112 L 540 195" />
+          <path d="M 1110 112 L 1165 112 L 1165 195" />
+          <path d="M 78 360 L 170 360" />
+          <path d="M 275 510 L 340 510 L 340 590" />
+          <path d="M 625 675 L 720 675 L 720 590" />
+          <line x1="170" y1="154" x2="170" y2="195" />
+          <line x1="1270" y1="154" x2="1270" y2="195" />
+          <line x1="170" y1="590" x2="170" y2="652" />
+          <line x1="1270" y1="590" x2="1270" y2="652" />
+        </g>
+        <!-- Rond-point central bas-gauche -->
+        <circle cx="340" cy="590" r="24" fill="#2b2e36" />
+        <circle cx="340" cy="590" r="10.5" fill="#d5d9e2" stroke="#1e222b" stroke-width="2" />
+        <circle cx="340" cy="590" r="6" fill="#faf8f5" />
 
-            <!-- Marquages blancs centraux des axes et de l'anneau -->
-            <line x1="160" y1="38" x2="160" y2="96" stroke="#ffffff" stroke-width="1.8" />
-            <line x1="160" y1="184" x2="160" y2="242" stroke="#ffffff" stroke-width="1.8" />
-            <line x1="58" y1="140" x2="116" y2="140" stroke="#ffffff" stroke-width="1.8" />
-            <line x1="204" y1="140" x2="262" y2="140" stroke="#ffffff" stroke-width="1.8" />
-            <circle cx="160" cy="140" r="38" fill="none" stroke="#ffffff" stroke-width="1.6" />
+        <!-- Usine 1 : Haut-Gauche Magenta (#FF1493) -->
+        <g transform="translate(110, 74)">
+          <rect x="4" y="5" width="120" height="76" rx="8" fill="#2b2e36" opacity="0.2" />
+          <rect x="0" y="0" width="120" height="76" rx="8" fill="#2b2e36" stroke="#1e222b" stroke-width="2.5" />
+          <line x1="22" y1="48" x2="22" y2="69" stroke="#ffffff" stroke-width="1.6" opacity="0.88" stroke-linecap="round" />
+          <line x1="38" y1="48" x2="38" y2="69" stroke="#ffffff" stroke-width="1.6" opacity="0.88" stroke-linecap="round" />
+          <line x1="54" y1="48" x2="54" y2="69" stroke="#ffffff" stroke-width="1.6" opacity="0.88" stroke-linecap="round" />
+          <line x1="70" y1="48" x2="70" y2="69" stroke="#ffffff" stroke-width="1.6" opacity="0.88" stroke-linecap="round" />
+          <line x1="86" y1="48" x2="86" y2="69" stroke="#ffffff" stroke-width="1.6" opacity="0.88" stroke-linecap="round" />
+          <rect x="6" y="49" width="12" height="20" fill="none" stroke="#ffb703" stroke-width="1.5" />
+          <line x1="6" y1="56" x2="18" y2="52" stroke="#ffb703" stroke-width="1.4" />
+          <line x1="6" y1="63" x2="18" y2="59" stroke="#ffb703" stroke-width="1.4" />
+          <rect x="0" y="0" width="120" height="38" rx="8" fill="#ff1493" stroke="#1e222b" stroke-width="2.5" />
+          <polygon points="0,0 30,7 30,28 0,28" fill="#ff5cb5" stroke="#1e222b" stroke-width="1.5" />
+          <polygon points="30,0 60,7 60,28 30,28" fill="#ff1493" stroke="#1e222b" stroke-width="1.5" />
+          <polygon points="60,0 90,7 90,28 60,28" fill="#ff5cb5" stroke="#1e222b" stroke-width="1.5" />
+          <circle cx="94" cy="15" r="6.5" fill="#c90d72" stroke="#1e222b" stroke-width="1.6" />
+          <circle cx="94" cy="13" r="4.2" fill="#ff5cb5" stroke="#1e222b" stroke-width="1.4" />
+          <circle cx="94" cy="13" r="2.2" fill="#1e222b" />
+        </g>
 
-            <!-- Bretelles aériennes diagonales en S -->
-            <path
-              d="M 122 140 C 122 106, 192 108, 232 68"
-              fill="none"
-              stroke="#1e222b"
-              stroke-width="20"
-              stroke-linecap="square"
-            />
-            <path
-              d="M 122 140 C 122 106, 192 108, 232 68"
-              fill="none"
-              stroke="#2b2e36"
-              stroke-width="15"
-              stroke-linecap="square"
-            />
-            <path
-              d="M 124 138 C 124 106, 192 108, 230 70"
-              fill="none"
-              stroke="#ffffff"
-              stroke-width="1.6"
-            />
+        <!-- Usine 2 : Haut-Droite Turquoise (#00F0FF) -->
+        <g transform="translate(1210, 74)">
+          <rect x="4" y="5" width="120" height="76" rx="8" fill="#2b2e36" opacity="0.2" />
+          <rect x="0" y="0" width="120" height="76" rx="8" fill="#2b2e36" stroke="#1e222b" stroke-width="2.5" />
+          <line x1="22" y1="48" x2="22" y2="69" stroke="#ffffff" stroke-width="1.6" opacity="0.88" stroke-linecap="round" />
+          <line x1="38" y1="48" x2="38" y2="69" stroke="#ffffff" stroke-width="1.6" opacity="0.88" stroke-linecap="round" />
+          <line x1="54" y1="48" x2="54" y2="69" stroke="#ffffff" stroke-width="1.6" opacity="0.88" stroke-linecap="round" />
+          <line x1="70" y1="48" x2="70" y2="69" stroke="#ffffff" stroke-width="1.6" opacity="0.88" stroke-linecap="round" />
+          <line x1="86" y1="48" x2="86" y2="69" stroke="#ffffff" stroke-width="1.6" opacity="0.88" stroke-linecap="round" />
+          <rect x="6" y="49" width="12" height="20" fill="none" stroke="#ffb703" stroke-width="1.5" />
+          <line x1="6" y1="56" x2="18" y2="52" stroke="#ffb703" stroke-width="1.4" />
+          <line x1="6" y1="63" x2="18" y2="59" stroke="#ffb703" stroke-width="1.4" />
+          <rect x="0" y="0" width="120" height="38" rx="8" fill="#00f0ff" stroke="#1e222b" stroke-width="2.5" />
+          <polygon points="0,0 30,7 30,28 0,28" fill="#75f8ff" stroke="#1e222b" stroke-width="1.5" />
+          <polygon points="30,0 60,7 60,28 30,28" fill="#00f0ff" stroke="#1e222b" stroke-width="1.5" />
+          <polygon points="60,0 90,7 90,28 60,28" fill="#75f8ff" stroke="#1e222b" stroke-width="1.5" />
+          <circle cx="94" cy="15" r="6.5" fill="#00b8c4" stroke="#1e222b" stroke-width="1.6" />
+          <circle cx="94" cy="13" r="4.2" fill="#75f8ff" stroke="#1e222b" stroke-width="1.4" />
+          <circle cx="94" cy="13" r="2.2" fill="#1e222b" />
+        </g>
 
-            <path
-              d="M 198 140 C 198 174, 128 172, 88 212"
-              fill="none"
-              stroke="#1e222b"
-              stroke-width="20"
-              stroke-linecap="square"
-            />
-            <path
-              d="M 198 140 C 198 174, 128 172, 88 212"
-              fill="none"
-              stroke="#2b2e36"
-              stroke-width="15"
-              stroke-linecap="square"
-            />
-            <path
-              d="M 196 142 C 196 174, 128 172, 90 210"
-              fill="none"
-              stroke="#ffffff"
-              stroke-width="1.6"
-            />
+        <!-- Usine 3 : Bas-Gauche Orange (#FF6B00) -->
+        <g transform="translate(110, 650)">
+          <rect x="4" y="5" width="120" height="76" rx="8" fill="#2b2e36" opacity="0.2" />
+          <rect x="0" y="0" width="120" height="76" rx="8" fill="#2b2e36" stroke="#1e222b" stroke-width="2.5" />
+          <line x1="22" y1="48" x2="22" y2="69" stroke="#ffffff" stroke-width="1.6" opacity="0.88" stroke-linecap="round" />
+          <line x1="38" y1="48" x2="38" y2="69" stroke="#ffffff" stroke-width="1.6" opacity="0.88" stroke-linecap="round" />
+          <line x1="54" y1="48" x2="54" y2="69" stroke="#ffffff" stroke-width="1.6" opacity="0.88" stroke-linecap="round" />
+          <line x1="70" y1="48" x2="70" y2="69" stroke="#ffffff" stroke-width="1.6" opacity="0.88" stroke-linecap="round" />
+          <line x1="86" y1="48" x2="86" y2="69" stroke="#ffffff" stroke-width="1.6" opacity="0.88" stroke-linecap="round" />
+          <rect x="6" y="49" width="12" height="20" fill="none" stroke="#ffb703" stroke-width="1.5" />
+          <line x1="6" y1="56" x2="18" y2="52" stroke="#ffb703" stroke-width="1.4" />
+          <line x1="6" y1="63" x2="18" y2="59" stroke="#ffb703" stroke-width="1.4" />
+          <rect x="0" y="0" width="120" height="38" rx="8" fill="#ff6b00" stroke="#1e222b" stroke-width="2.5" />
+          <polygon points="0,0 30,7 30,28 0,28" fill="#ff9447" stroke="#1e222b" stroke-width="1.5" />
+          <polygon points="30,0 60,7 60,28 30,28" fill="#ff6b00" stroke="#1e222b" stroke-width="1.5" />
+          <polygon points="60,0 90,7 90,28 60,28" fill="#ff9447" stroke="#1e222b" stroke-width="1.5" />
+          <circle cx="94" cy="15" r="6.5" fill="#cc5500" stroke="#1e222b" stroke-width="1.6" />
+          <circle cx="94" cy="13" r="4.2" fill="#ff9447" stroke="#1e222b" stroke-width="1.4" />
+          <circle cx="94" cy="13" r="2.2" fill="#1e222b" />
+        </g>
 
-            <!-- Îlot central blanc cassé #FAF8F5 -->
-            <circle cx="160" cy="140" r="26" fill="#faf8f5" stroke="#1e222b" stroke-width="3" />
-          </svg>
-        </div>
+        <!-- Usine 4 : Bas-Droite Violet (#7B2CBF) -->
+        <g transform="translate(1210, 650)">
+          <rect x="4" y="5" width="120" height="76" rx="8" fill="#2b2e36" opacity="0.2" />
+          <rect x="0" y="0" width="120" height="76" rx="8" fill="#2b2e36" stroke="#1e222b" stroke-width="2.5" />
+          <line x1="22" y1="48" x2="22" y2="69" stroke="#ffffff" stroke-width="1.6" opacity="0.88" stroke-linecap="round" />
+          <line x1="38" y1="48" x2="38" y2="69" stroke="#ffffff" stroke-width="1.6" opacity="0.88" stroke-linecap="round" />
+          <line x1="54" y1="48" x2="54" y2="69" stroke="#ffffff" stroke-width="1.6" opacity="0.88" stroke-linecap="round" />
+          <line x1="70" y1="48" x2="70" y2="69" stroke="#ffffff" stroke-width="1.6" opacity="0.88" stroke-linecap="round" />
+          <line x1="86" y1="48" x2="86" y2="69" stroke="#ffffff" stroke-width="1.6" opacity="0.88" stroke-linecap="round" />
+          <rect x="6" y="49" width="12" height="20" fill="none" stroke="#ffb703" stroke-width="1.5" />
+          <line x1="6" y1="56" x2="18" y2="52" stroke="#ffb703" stroke-width="1.4" />
+          <line x1="6" y1="63" x2="18" y2="59" stroke="#ffb703" stroke-width="1.4" />
+          <rect x="0" y="0" width="120" height="38" rx="8" fill="#7b2cbf" stroke="#1e222b" stroke-width="2.5" />
+          <polygon points="0,0 30,7 30,28 0,28" fill="#9f59e0" stroke="#1e222b" stroke-width="1.5" />
+          <polygon points="30,0 60,7 60,28 30,28" fill="#7b2cbf" stroke="#1e222b" stroke-width="1.5" />
+          <polygon points="60,0 90,7 90,28 60,28" fill="#9f59e0" stroke="#1e222b" stroke-width="1.5" />
+          <circle cx="94" cy="15" r="6.5" fill="#5a1e91" stroke="#1e222b" stroke-width="1.6" />
+          <circle cx="94" cy="13" r="4.2" fill="#9f59e0" stroke="#1e222b" stroke-width="1.4" />
+          <circle cx="94" cy="13" r="2.2" fill="#1e222b" />
+        </g>
 
+        <!-- Quartiers de petites maisons réparties autour du réseau -->
+        <!-- Quartier Turquoise (Haut-Centre-Gauche) -->
+        <g>
+          <g transform="translate(462, 78)">
+            <rect x="-12" y="-10" width="24" height="22" rx="4" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
+            <rect x="-13" y="-12" width="26" height="12" rx="3" fill="#00f0ff" stroke="#1e222b" stroke-width="2" />
+          </g>
+          <g transform="translate(500, 78)">
+            <rect x="-12" y="-10" width="24" height="22" rx="4" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
+            <rect x="-13" y="-12" width="26" height="12" rx="3" fill="#00f0ff" stroke="#1e222b" stroke-width="2" />
+          </g>
+          <g transform="translate(462, 146)">
+            <rect x="-12" y="-10" width="24" height="22" rx="4" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
+            <rect x="-13" y="-12" width="26" height="12" rx="3" fill="#00f0ff" stroke="#1e222b" stroke-width="2" />
+          </g>
+        </g>
+
+        <!-- Quartier Orange (Haut-Droite) -->
+        <g>
+          <g transform="translate(1108, 78)">
+            <rect x="-12" y="-10" width="24" height="22" rx="4" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
+            <rect x="-13" y="-12" width="26" height="12" rx="3" fill="#ff6b00" stroke="#1e222b" stroke-width="2" />
+          </g>
+          <g transform="translate(1148, 78)">
+            <rect x="-12" y="-10" width="24" height="22" rx="4" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
+            <rect x="-13" y="-12" width="26" height="12" rx="3" fill="#ff6b00" stroke="#1e222b" stroke-width="2" />
+          </g>
+          <g transform="translate(1108, 146)">
+            <rect x="-12" y="-10" width="24" height="22" rx="4" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
+            <rect x="-13" y="-12" width="26" height="12" rx="3" fill="#ff6b00" stroke="#1e222b" stroke-width="2" />
+          </g>
+        </g>
+
+        <!-- Quartier Violet (Bordure Gauche) -->
+        <g>
+          <g transform="translate(76, 326)">
+            <rect x="-12" y="-10" width="24" height="22" rx="4" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
+            <rect x="-13" y="-12" width="26" height="12" rx="3" fill="#7b2cbf" stroke="#1e222b" stroke-width="2" />
+          </g>
+          <g transform="translate(76, 396)">
+            <rect x="-12" y="-10" width="24" height="22" rx="4" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
+            <rect x="-13" y="-12" width="26" height="12" rx="3" fill="#7b2cbf" stroke="#1e222b" stroke-width="2" />
+          </g>
+          <g transform="translate(114, 396)">
+            <rect x="-12" y="-10" width="24" height="22" rx="4" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
+            <rect x="-13" y="-12" width="26" height="12" rx="3" fill="#7b2cbf" stroke="#1e222b" stroke-width="2" />
+          </g>
+        </g>
+
+        <!-- Quartier Magenta (Bas-Gauche intérieur) -->
+        <g>
+          <g transform="translate(272, 474)">
+            <rect x="-12" y="-10" width="24" height="22" rx="4" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
+            <rect x="-13" y="-12" width="26" height="12" rx="3" fill="#ff1493" stroke="#1e222b" stroke-width="2" />
+          </g>
+          <g transform="translate(310, 474)">
+            <rect x="-12" y="-10" width="24" height="22" rx="4" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
+            <rect x="-13" y="-12" width="26" height="12" rx="3" fill="#ff1493" stroke="#1e222b" stroke-width="2" />
+          </g>
+          <g transform="translate(272, 542)">
+            <rect x="-12" y="-10" width="24" height="22" rx="4" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
+            <rect x="-13" y="-12" width="26" height="12" rx="3" fill="#ff1493" stroke="#1e222b" stroke-width="2" />
+          </g>
+        </g>
+
+        <!-- Quartier Vert Lime (Bas-Centre) -->
+        <g>
+          <g transform="translate(624, 708)">
+            <rect x="-12" y="-10" width="24" height="22" rx="4" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
+            <rect x="-13" y="-12" width="26" height="12" rx="3" fill="#39ff14" stroke="#1e222b" stroke-width="2" />
+          </g>
+          <g transform="translate(662, 708)">
+            <rect x="-12" y="-10" width="24" height="22" rx="4" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
+            <rect x="-13" y="-12" width="26" height="12" rx="3" fill="#39ff14" stroke="#1e222b" stroke-width="2" />
+          </g>
+          <g transform="translate(700, 642)">
+            <rect x="-12" y="-10" width="24" height="22" rx="4" fill="#faf8f5" stroke="#1e222b" stroke-width="2" />
+            <rect x="-13" y="-12" width="26" height="12" rx="3" fill="#39ff14" stroke="#1e222b" stroke-width="2" />
+          </g>
+        </g>
+
+        <!-- Capsules de véhicules au sol animées en CSS -->
+        <g>
+          <g class="vehicule-accueil trajet-accueil-boucle-nord">
+            <rect x="-8" y="-4.5" width="16" height="9" rx="4.2" fill="#00f0ff" stroke="#1e222b" stroke-width="1.6" />
+          </g>
+          <g class="vehicule-accueil trajet-accueil-boucle-sud">
+            <rect x="-8" y="-4.5" width="16" height="9" rx="4.2" fill="#ff6b00" stroke="#1e222b" stroke-width="1.6" />
+          </g>
+          <g class="vehicule-accueil trajet-accueil-ouest">
+            <rect x="-8" y="-4.5" width="16" height="9" rx="4.2" fill="#ff1493" stroke="#1e222b" stroke-width="1.6" />
+          </g>
+          <g class="vehicule-accueil trajet-accueil-est">
+            <rect x="-8" y="-4.5" width="16" height="9" rx="4.2" fill="#7b2cbf" stroke="#1e222b" stroke-width="1.6" />
+          </g>
+          <g class="vehicule-accueil trajet-accueil-rond-point">
+            <rect x="-8" y="-4.5" width="16" height="9" rx="4.2" fill="#39ff14" stroke="#1e222b" stroke-width="1.6" />
+          </g>
+          <g class="vehicule-accueil trajet-accueil-pont-nord">
+            <rect x="-8" y="-4.5" width="16" height="9" rx="4.2" fill="#ff6b00" stroke="#1e222b" stroke-width="1.6" />
+          </g>
+        </g>
+
+        <!-- Bretelle d'autoroute aérienne courbe -->
+        <g opacity="0.16">
+          <path d="M 310 206 Q 720 76 1130 206" fill="none" stroke="#2b2e36" stroke-width="22" stroke-linecap="round" />
+        </g>
+        <g opacity="0.52">
+          <!-- Piles d'autoroute -->
+          <rect x="515" y="136" width="8" height="24" rx="2" fill="#9aa2b4" stroke="#1e222b" stroke-width="1.6" />
+          <rect x="716" y="118" width="8" height="24" rx="2" fill="#9aa2b4" stroke="#1e222b" stroke-width="1.6" />
+          <rect x="915" y="136" width="8" height="24" rx="2" fill="#9aa2b4" stroke="#1e222b" stroke-width="1.6" />
+          <!-- Tablier courbe de l'autoroute -->
+          <path d="M 310 195 Q 720 65 1130 195" fill="none" stroke="#1e222b" stroke-width="22" stroke-linecap="round" />
+          <path d="M 310 195 Q 720 65 1130 195" fill="none" stroke="#d8dde6" stroke-width="18.5" stroke-linecap="round" />
+          <path d="M 310 195 Q 720 65 1130 195" fill="none" stroke="#2b2e36" stroke-width="15" stroke-linecap="round" />
+        </g>
+
+        <!-- Véhicules au-dessus du tablier d'autoroute -->
+        <g>
+          <g class="vehicule-accueil trajet-accueil-autoroute-aller">
+            <rect x="-8" y="-4.5" width="16" height="9" rx="4.2" fill="#ff1493" stroke="#1e222b" stroke-width="1.6" />
+          </g>
+          <g class="vehicule-accueil trajet-accueil-autoroute-retour">
+            <rect x="-8" y="-4.5" width="16" height="9" rx="4.2" fill="#00f0ff" stroke="#1e222b" stroke-width="1.6" />
+          </g>
+        </g>
+
+        <!-- Badge numéroté de l'autoroute -->
+        <g transform="translate(720, 130)">
+          <circle cx="0" cy="0" r="13" fill="#2b2e36" stroke="#ffffff" stroke-width="2.2" />
+          <text x="0" y="4.5" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="800" font-family="Inter, Segoe UI, sans-serif">1</text>
+        </g>
+      </svg>
+
+      <div class="contenu-central-accueil">
         <h1 class="titre-accueil">FlowState</h1>
-        <p class="sous-titre-accueil">
-          Concevez des réseaux routiers fluides et accompagnez la croissance organique de chaque métropole.
-        </p>
-
-        <div class="bandeau-stats-accueil" aria-label="Statistiques globales">
-          <div class="pastille-stat-accueil">
-            <span class="libelle-stat-accueil">Record global</span>
-            <strong id="record-global-accueil" class="valeur-stat-accueil">0</strong>
-          </div>
-          <div class="pastille-stat-accueil">
-            <span class="libelle-stat-accueil">Trajets cumulés (Best)</span>
-            <strong id="score-cumule-accueil" class="valeur-stat-accueil">0</strong>
-          </div>
-        </div>
-
         <button id="btn-accueil-jouer" class="btn-accueil-jouer" type="button">
           <span>Jouer</span>
           <span class="indice-touche-accueil">Entrée</span>
         </button>
+        <div class="record-accueil-pilule" aria-label="Meilleur score sur Orléans">
+          <span class="libelle-record-accueil">Meilleur score Orléans</span>
+          <strong id="record-orleans-accueil" class="valeur-record-accueil">0</strong>
+        </div>
       </div>
     </section>
 

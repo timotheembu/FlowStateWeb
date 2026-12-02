@@ -357,8 +357,10 @@ export class GameEngine {
     this.mettreAJourZoneJouable(true);
 
     const premiereCouleur = this.obtenirProchaineCouleurReseau();
-    this.faireApparaitreUsineEtMaisonAssociee(premiereCouleur);
-    this.faireApparaitreMaisonPourCouleur(premiereCouleur);
+    this.faireApparaitreUsineEtMaisonAssociee(
+      premiereCouleur,
+      CONFIG_PROGRESSION.nbMaisonsInitialesNouvelleCouleur,
+    );
 
     this.notifierCadrageCamera();
     this.callbacks.surMiseAJourReseau();
@@ -419,6 +421,17 @@ export class GameEngine {
       if (this.jourIndex === 0) {
         this.numeroSemaine += 1;
         this.elargirRayonHebdomadaire();
+        const couleurForcee = this.obtenirProchaineCouleurAIntroduireForcee();
+        if (couleurForcee !== null) {
+          if (
+            this.faireApparaitreUsineEtMaisonAssociee(
+              couleurForcee,
+              CONFIG_PROGRESSION.nbMaisonsInitialesNouvelleCouleur,
+            )
+          ) {
+            this.callbacks.surMiseAJourReseau();
+          }
+        }
         if (
           this.numeroSemaine %
             CONFIG_TEMPS_ET_RECOMPENSES.frequenceBonusSemaines ===
@@ -681,7 +694,118 @@ export class GameEngine {
     );
   }
 
+  private compterUsinesParCouleur(couleur: CouleurReseau): number {
+    let compteur = 0;
+    for (const usine of this.usines) {
+      if (usine.couleur === couleur) {
+        compteur += 1;
+      }
+    }
+    return compteur;
+  }
+
+  private compterMaisonsParCouleur(couleur: CouleurReseau): number {
+    let compteur = 0;
+    for (const maison of this.maisons) {
+      if (maison.couleur === couleur) {
+        compteur += 1;
+      }
+    }
+    return compteur;
+  }
+
+  private obtenirCouleursActives(): Set<CouleurReseau> {
+    const actives = new Set<CouleurReseau>();
+    for (const usine of this.usines) {
+      actives.add(usine.couleur);
+    }
+    return actives;
+  }
+
+  private peutAjouterMaisonPourCouleur(couleur: CouleurReseau): boolean {
+    const nbUsines = this.compterUsinesParCouleur(couleur);
+    if (nbUsines <= 0) {
+      return false;
+    }
+    const nbMaisons = this.compterMaisonsParCouleur(couleur);
+    return nbMaisons < nbUsines * CONFIG_PROGRESSION.maxMaisonsParUsine;
+  }
+
+  private obtenirProchaineCouleurAIntroduireForcee(): CouleurReseau | null {
+    if (this.usines.length >= CONFIG_PROGRESSION.nbMaxUsines) {
+      return null;
+    }
+
+    let nbCouleursAttendues = 0;
+    for (const semaineSeuil of CONFIG_PROGRESSION.semainesIntroductionCouleurs) {
+      if (semaineSeuil <= this.numeroSemaine) {
+        nbCouleursAttendues += 1;
+      }
+    }
+
+    if (
+      this.maisons.length >= CONFIG_PROGRESSION.nbMaisonsSeuilCouleur2 &&
+      nbCouleursAttendues < CONFIG_PROGRESSION.nbMaisonsInitialesNouvelleCouleur
+    ) {
+      nbCouleursAttendues =
+        CONFIG_PROGRESSION.nbMaisonsInitialesNouvelleCouleur;
+    }
+
+    const actives = this.obtenirCouleursActives();
+    if (actives.size >= nbCouleursAttendues) {
+      return null;
+    }
+
+    for (const couleur of ORDRE_COULEURS_RESEAU) {
+      if (!actives.has(couleur)) {
+        return couleur;
+      }
+    }
+    return null;
+  }
+
+  private choisirCouleurMaisonEquilibree(): CouleurReseau | null {
+    const actives = this.obtenirCouleursActives();
+    let meilleurRatio = Number.POSITIVE_INFINITY;
+    const meilleuresCouleurs: CouleurReseau[] = [];
+
+    for (const couleur of actives) {
+      if (!this.peutAjouterMaisonPourCouleur(couleur)) {
+        continue;
+      }
+      const nbUsines = this.compterUsinesParCouleur(couleur);
+      const nbMaisons = this.compterMaisonsParCouleur(couleur);
+      const ratio = nbMaisons / nbUsines;
+      if (ratio < meilleurRatio) {
+        meilleurRatio = ratio;
+        meilleuresCouleurs.length = 0;
+        meilleuresCouleurs.push(couleur);
+      } else if (ratio === meilleurRatio) {
+        meilleuresCouleurs.push(couleur);
+      }
+    }
+
+    if (meilleuresCouleurs.length === 0) {
+      return null;
+    }
+    const idx = Math.floor(Math.random() * meilleuresCouleurs.length);
+    return meilleuresCouleurs[idx];
+  }
+
   private declencherApparitionProcedurale(): void {
+    const couleurForcee = this.obtenirProchaineCouleurAIntroduireForcee();
+    if (couleurForcee !== null) {
+      if (
+        this.faireApparaitreUsineEtMaisonAssociee(
+          couleurForcee,
+          CONFIG_PROGRESSION.nbMaisonsInitialesNouvelleCouleur,
+        )
+      ) {
+        this.callbacks.surMiseAJourReseau();
+        return;
+      }
+    }
+
     const doitTraiterBrancheUsine =
       Math.random() < CONFIG_PROGRESSION.probabiliteNouvelleUsine;
 
@@ -698,8 +822,17 @@ export class GameEngine {
         }
 
         const couleur = this.obtenirProchaineCouleurReseau();
-        this.faireApparaitreUsineEtMaisonAssociee(couleur);
-        this.callbacks.surMiseAJourReseau();
+        let nbMaisonsInitiales: number =
+          CONFIG_PROGRESSION.nbMaisonsInitialesUsineExistante;
+        if (!this.obtenirCouleursActives().has(couleur)) {
+          nbMaisonsInitiales =
+            CONFIG_PROGRESSION.nbMaisonsInitialesNouvelleCouleur;
+        }
+        if (
+          this.faireApparaitreUsineEtMaisonAssociee(couleur, nbMaisonsInitiales)
+        ) {
+          this.callbacks.surMiseAJourReseau();
+        }
         return;
       }
     }
@@ -708,11 +841,41 @@ export class GameEngine {
       this.maisons.length < CONFIG_PROGRESSION.nbMaxMaisons &&
       this.usines.length > 0
     ) {
-      const usineExistante =
-        this.usines[Math.floor(Math.random() * this.usines.length)];
-      if (this.faireApparaitreMaisonPourCouleur(usineExistante.couleur)) {
+      const couleurMaison = this.choisirCouleurMaisonEquilibree();
+      if (
+        couleurMaison !== null &&
+        this.faireApparaitreMaisonPourCouleur(couleurMaison)
+      ) {
         this.callbacks.surMiseAJourReseau();
+        return;
       }
+    }
+
+    if (this.usines.length < CONFIG_PROGRESSION.nbMaxUsines) {
+      if (this.tenterActivationDoubleUsineDifferee()) {
+        this.callbacks.surMiseAJourReseau();
+        return;
+      }
+      const couleurSecours = this.obtenirProchaineCouleurReseau();
+      let nbMaisonsSecours: number =
+        CONFIG_PROGRESSION.nbMaisonsInitialesUsineExistante;
+      if (!this.obtenirCouleursActives().has(couleurSecours)) {
+        nbMaisonsSecours =
+          CONFIG_PROGRESSION.nbMaisonsInitialesNouvelleCouleur;
+      }
+      if (
+        this.faireApparaitreUsineEtMaisonAssociee(
+          couleurSecours,
+          nbMaisonsSecours,
+        )
+      ) {
+        this.callbacks.surMiseAJourReseau();
+        return;
+      }
+    }
+
+    if (this.tenterEvolutionUsineExistante()) {
+      this.callbacks.surMiseAJourReseau();
     }
   }
 
@@ -839,7 +1002,10 @@ export class GameEngine {
     return true;
   }
 
-  private faireApparaitreUsineEtMaisonAssociee(couleur: CouleurReseau): void {
+  private faireApparaitreUsineEtMaisonAssociee(
+    couleur: CouleurReseau,
+    nbMaisonsAssociees: number = CONFIG_PROGRESSION.nbMaisonsInitialesUsineExistante,
+  ): boolean {
     const tenterDouble =
       Math.random() < CONFIG_PROGRESSION.probabiliteDoubleUsine;
 
@@ -867,7 +1033,7 @@ export class GameEngine {
     }
 
     if (posUsine === null) {
-      return;
+      return false;
     }
 
     const acces = this.grille.trouverSortiePerimetreRectangle(
@@ -877,7 +1043,7 @@ export class GameEngine {
       HAUTEUR_USINE_CASES,
     );
     if (acces === null) {
-      return;
+      return false;
     }
 
     this.compteurEntites += 1;
@@ -895,7 +1061,7 @@ export class GameEngine {
         acces.sortie,
       )
     ) {
-      return;
+      return false;
     }
 
     this.compteurOrdreUsines += 1;
@@ -932,10 +1098,16 @@ export class GameEngine {
       });
     }
 
-    this.faireApparaitreMaisonPourCouleur(couleur);
+    for (let i = 0; i < nbMaisonsAssociees; i += 1) {
+      this.faireApparaitreMaisonPourCouleur(couleur);
+    }
+    return true;
   }
 
   private faireApparaitreMaisonPourCouleur(couleur: CouleurReseau): boolean {
+    if (!this.peutAjouterMaisonPourCouleur(couleur)) {
+      return false;
+    }
     const posMaison = this.trouverEmplacementMaisonValide(couleur);
     if (posMaison === null) {
       return false;
@@ -1206,30 +1378,20 @@ export class GameEngine {
     maisonsMemeCouleur: readonly Maison[],
     couleurCible: CouleurReseau,
   ): CoordonneesGrille | null {
-    const rayonMin = CONFIG_PROGRESSION.rayonMinQuartierMaison;
-    const rayonMax = CONFIG_PROGRESSION.rayonMaxQuartierMaison;
-    const plage = rayonMax * CONFIG_RENDU.diviseurDemiCase + 1;
+    const references: CoordonneesGrille[] = maisonsMemeCouleur.map((maison) => ({
+      x: maison.x,
+      y: maison.y,
+    }));
+    const candidats = this.grille.listerCandidatsQuartierCompacts(
+      references,
+      CONFIG_PROGRESSION.rayonMinQuartierMaison,
+      CONFIG_PROGRESSION.rayonMaxQuartierMaison,
+      CONFIG_PROGRESSION.margeBordGrilleSpawn,
+    );
 
-    for (
-      let tentative = 0;
-      tentative < CONFIG_PROGRESSION.nbTentativesPlacementQuartier;
-      tentative += 1
-    ) {
-      const ref =
-        maisonsMemeCouleur[
-          Math.floor(Math.random() * maisonsMemeCouleur.length)
-        ];
-      const dx = Math.floor(Math.random() * plage) - rayonMax;
-      const dy = Math.floor(Math.random() * plage) - rayonMax;
-      const distance = Math.hypot(dx, dy);
-      if (distance < rayonMin || distance > rayonMax) {
-        continue;
-      }
-
-      const x = ref.x + dx;
-      const y = ref.y + dy;
-      if (this.estEmplacementMaisonValide(x, y, couleurCible)) {
-        return { x, y };
+    for (const candidat of candidats) {
+      if (this.estEmplacementMaisonValide(candidat.x, candidat.y, couleurCible)) {
+        return candidat;
       }
     }
     return null;
@@ -1313,12 +1475,33 @@ export class GameEngine {
   }
 
   private obtenirProchaineCouleurReseau(): CouleurReseau {
-    const couleur =
+    const actives = this.obtenirCouleursActives();
+    for (const couleur of ORDRE_COULEURS_RESEAU) {
+      if (!actives.has(couleur)) {
+        return couleur;
+      }
+    }
+
+    let minUsines = Number.POSITIVE_INFINITY;
+    let couleurChoisie =
       ORDRE_COULEURS_RESEAU[
         this.indiceCouleurSuivante % ORDRE_COULEURS_RESEAU.length
       ];
+
+    for (let offset = 0; offset < ORDRE_COULEURS_RESEAU.length; offset += 1) {
+      const couleur =
+        ORDRE_COULEURS_RESEAU[
+          (this.indiceCouleurSuivante + offset) % ORDRE_COULEURS_RESEAU.length
+        ];
+      const nbUsines = this.compterUsinesParCouleur(couleur);
+      if (nbUsines < minUsines) {
+        minUsines = nbUsines;
+        couleurChoisie = couleur;
+      }
+    }
+
     this.indiceCouleurSuivante += 1;
-    return couleur;
+    return couleurChoisie;
   }
 
   private trouverOffreParType(

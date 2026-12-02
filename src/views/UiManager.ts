@@ -65,8 +65,7 @@ export class UiManager {
   private readonly themesChoisisParCarte: Map<IdentifiantCarte, IdentifiantTheme>;
 
   private readonly ecranAccueil: HTMLElement;
-  private readonly recordGlobalAccueil: HTMLElement;
-  private readonly scoreCumuleAccueil: HTMLElement;
+  private readonly recordOrleansAccueil: HTMLElement;
   private readonly ecranMenu: HTMLElement;
   private readonly pisteCarrousel: HTMLElement;
   private readonly hudJeu: HTMLElement;
@@ -114,8 +113,7 @@ export class UiManager {
     }
 
     this.ecranAccueil = this.obtenirElement('ecran-accueil');
-    this.recordGlobalAccueil = this.obtenirElement('record-global-accueil');
-    this.scoreCumuleAccueil = this.obtenirElement('score-cumule-accueil');
+    this.recordOrleansAccueil = this.obtenirElement('record-orleans-accueil');
     this.ecranMenu = this.obtenirElement('ecran-menu');
     this.pisteCarrousel = this.obtenirElement('piste-carrousel');
     this.hudJeu = this.obtenirElement('hud-jeu');
@@ -269,17 +267,9 @@ export class UiManager {
   }
 
   private mettreAJourStatistiquesAccueil(): void {
-    let recordGlobal = 0;
-    let totalCumule = 0;
-    for (const id of ORDRE_CARTES_CARROUSEL) {
-      const meilleur = this.scoreManager.obtenirMeilleurScore(id);
-      totalCumule += meilleur;
-      if (meilleur > recordGlobal) {
-        recordGlobal = meilleur;
-      }
-    }
-    this.recordGlobalAccueil.textContent = String(recordGlobal);
-    this.scoreCumuleAccueil.textContent = String(totalCumule);
+    const cartePrincipale = ORDRE_CARTES_CARROUSEL[0];
+    const meilleurOrleans = this.scoreManager.obtenirMeilleurScore(cartePrincipale);
+    this.recordOrleansAccueil.textContent = String(meilleurOrleans);
   }
 
   public mettreAJourHud(
@@ -490,6 +480,14 @@ export class UiManager {
 
     const btnPrec = this.obtenirElement('btn-carrousel-prec');
     const btnSuiv = this.obtenirElement('btn-carrousel-suiv');
+
+    if (ORDRE_CARTES_CARROUSEL.length <= 1) {
+      btnPrec.classList.add('masque');
+      btnSuiv.classList.add('masque');
+    } else {
+      btnPrec.classList.remove('masque');
+      btnSuiv.classList.remove('masque');
+    }
 
     btnPrec.addEventListener('click', () => {
       this.indexCarteActive =
