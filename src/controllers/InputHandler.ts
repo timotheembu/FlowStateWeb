@@ -1,6 +1,6 @@
 import {
   CASE_MAISON,
-  CASE_ROUTE,
+  CASE_PARKING,
   CASE_USINE,
   CONFIG_CONTROLES,
   OutilEdition,
@@ -426,7 +426,7 @@ export class InputHandler {
 
     const valideDepart =
       this.grille.obtenirStockAutoroutes() > 0 &&
-      this.grille.obtenirCase(cellule.x, cellule.y) === CASE_ROUTE;
+      this.grille.peutPlacerExtremiteAutoroute(cellule.x, cellule.y);
     this.rendu.definirApercuAutoroute({
       depart: cellule,
       arrivee: null,
@@ -970,8 +970,10 @@ export class InputHandler {
         if (
           celluleDepart !== null &&
           this.grille.obtenirStockAutoroutes() > 0 &&
-          this.grille.obtenirCase(celluleDepart.x, celluleDepart.y) ===
-            CASE_ROUTE
+          this.grille.peutPlacerExtremiteAutoroute(
+            celluleDepart.x,
+            celluleDepart.y,
+          )
         ) {
           this.departAutoroute = celluleDepart;
           this.rendu.definirApercuAutoroute({
@@ -1055,7 +1057,11 @@ export class InputHandler {
   private gererClicGaucheDebut(cellule: CoordonneesGrille): void {
     if (this.outilActif === 'ROUTE') {
       const typeCase = this.grille.obtenirCase(cellule.x, cellule.y);
-      if (typeCase === CASE_MAISON || typeCase === CASE_USINE) {
+      if (
+        typeCase === CASE_MAISON ||
+        typeCase === CASE_USINE ||
+        typeCase === CASE_PARKING
+      ) {
         this.batimentEnReorientation = cellule;
         return;
       }
@@ -1113,7 +1119,7 @@ export class InputHandler {
       }
       if (
         this.grille.obtenirStockAutoroutes() > 0 &&
-        this.grille.obtenirCase(cellule.x, cellule.y) === CASE_ROUTE
+        this.grille.peutPlacerExtremiteAutoroute(cellule.x, cellule.y)
       ) {
         this.departAutoroute = cellule;
         this.enTrainDeTracerAutoroute = true;

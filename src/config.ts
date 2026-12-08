@@ -15,6 +15,7 @@ export const CASE_USINE = 5;
 export const CASE_RESERVEE_USINE = 6;
 export const CASE_PONT = 7;
 export const CASE_TUNNEL = 8;
+export const CASE_PARKING = 9;
 
 export type TypeCase =
   | typeof CASE_VIDE
@@ -25,7 +26,8 @@ export type TypeCase =
   | typeof CASE_USINE
   | typeof CASE_RESERVEE_USINE
   | typeof CASE_PONT
-  | typeof CASE_TUNNEL;
+  | typeof CASE_TUNNEL
+  | typeof CASE_PARKING;
 
 export const COULEUR_FOND_PRINCIPAL = 0xfaf8f5;
 export const COULEUR_EAU_LAVANDE = 0xa3a8e8;
@@ -1441,6 +1443,9 @@ export const LARGEUR_BANDE_SUIVI = 11;
 export const SEUIL_ALIGNEMENT_SUIVI = 0.88;
 export const DECALAGE_LONGITUDINAL_GARAGE_MAISON_PX = 12.5;
 export const DECALAGE_LATERAL_GARAGE_MAISON_PX = 5.4;
+export const DECALAGE_SEUIL_ENTREE_GARAGE_PX = 22;
+export const DECELERATION_MANOEUVRE_PARKING = 5.2;
+export const DUREE_DEPOT_USINE = 1.4;
 export const RAYON_COURBURE_VIRAGE_CASES = 0.34;
 export const NB_SOUS_SEGMENTS_VIRAGE = 4;
 export const SEUIL_ANGLE_VIRAGE_LISSAGE_RAD = 0.25;
@@ -1461,12 +1466,21 @@ export const CONFIG_ENTITES = {
     DECALAGE_LONGITUDINAL_GARAGE_MAISON_PX / TAILLE_CASE_PX,
   decalageLateralGarageMaisonCases:
     DECALAGE_LATERAL_GARAGE_MAISON_PX / TAILLE_CASE_PX,
+  decalageSeuilEntreeGarageCases:
+    DECALAGE_SEUIL_ENTREE_GARAGE_PX / TAILLE_CASE_PX,
+  distanceDecelerationEntreeMaisonCases: 1.4,
+  vitesseEntreeGarageMaisonCasesParSec: 1.45,
+  vitesseMinAccostageGarageCasesParSec: 0.55,
+  vitesseSortieReculGarageCasesParSec: 1.35,
+  angleDemiTourRad: Math.PI,
+  facteurAlignementSortieMaisonDebut: 0.45,
   rayonCourbureVirageCases: RAYON_COURBURE_VIRAGE_CASES,
   nbSousSegmentsVirage: NB_SOUS_SEGMENTS_VIRAGE,
   seuilAngleVirageLissageRad: SEUIL_ANGLE_VIRAGE_LISSAGE_RAD,
   facteurMaxCoupeVirage: FACTEUR_MAX_COUPE_VIRAGE,
   deportVoieAutorouteCases: DEPORT_VOIE_AUTOROUTE / TAILLE_CASE_PX,
-  dureeArretUsineSec: 1.5,
+  dureeArretUsineSec: DUREE_DEPOT_USINE,
+  dureeDepotUsineSec: DUREE_DEPOT_USINE,
   dureeReposMaisonSec: DUREE_REPOS_MAISON,
   intervalleDemandeUsineSec: 6.2,
   facteurCadenceUsineNiv2: FACTEUR_CADENCE_USINE_NIV2,
@@ -1502,39 +1516,45 @@ export const CONFIG_PARKING_USINE = {
   nombrePlacesSimple: NOMBRE_PLACES_PARKING_USINE,
   nombrePlacesSimpleNiveau2: NOMBRE_PLACES_PARKING_USINE_NIV2,
   nombrePlacesDouble: NOMBRE_PLACES_PARKING_DOUBLE_USINE,
-  decalageYAlleeParkingCases: 0.72,
+  decalageYAlleeParkingCases: 0.68,
   placesSimpleDepuisOrigineCases: [
-    { decalageX: 0.12, decalageY: 1.15 },
-    { decalageX: 0.47, decalageY: 1.15 },
-    { decalageX: 0.82, decalageY: 1.15 },
-    { decalageX: 1.18, decalageY: 1.15 },
-    { decalageX: 1.53, decalageY: 1.15 },
-    { decalageX: 1.88, decalageY: 1.15 },
+    { decalageX: 0.12, decalageY: 1.05 },
+    { decalageX: 0.47, decalageY: 1.05 },
+    { decalageX: 0.82, decalageY: 1.05 },
+    { decalageX: 1.18, decalageY: 1.05 },
+    { decalageX: 1.53, decalageY: 1.05 },
+    { decalageX: 1.88, decalageY: 1.05 },
   ] as readonly DecalagePlaceParking[],
   placesSimpleNiveau2DepuisOrigineCases: [
-    { decalageX: 0.06, decalageY: 1.18 },
-    { decalageX: 0.33, decalageY: 1.18 },
-    { decalageX: 0.6, decalageY: 1.18 },
-    { decalageX: 0.87, decalageY: 1.18 },
-    { decalageX: 1.13, decalageY: 1.18 },
-    { decalageX: 1.4, decalageY: 1.18 },
-    { decalageX: 1.67, decalageY: 1.18 },
-    { decalageX: 1.94, decalageY: 1.18 },
+    { decalageX: 0.06, decalageY: 1.07 },
+    { decalageX: 0.33, decalageY: 1.07 },
+    { decalageX: 0.6, decalageY: 1.07 },
+    { decalageX: 0.87, decalageY: 1.07 },
+    { decalageX: 1.13, decalageY: 1.07 },
+    { decalageX: 1.4, decalageY: 1.07 },
+    { decalageX: 1.67, decalageY: 1.07 },
+    { decalageX: 1.94, decalageY: 1.07 },
   ] as readonly DecalagePlaceParking[],
   placesDoubleDepuisOrigineCases: [
-    { decalageX: 0.12, decalageY: 1.15 },
-    { decalageX: 0.51, decalageY: 1.15 },
-    { decalageX: 0.9, decalageY: 1.15 },
-    { decalageX: 1.29, decalageY: 1.15 },
-    { decalageX: 1.71, decalageY: 1.15 },
-    { decalageX: 2.1, decalageY: 1.15 },
-    { decalageX: 2.49, decalageY: 1.15 },
-    { decalageX: 2.88, decalageY: 1.15 },
+    { decalageX: 0.12, decalageY: 1.05 },
+    { decalageX: 0.51, decalageY: 1.05 },
+    { decalageX: 0.9, decalageY: 1.05 },
+    { decalageX: 1.29, decalageY: 1.05 },
+    { decalageX: 1.71, decalageY: 1.05 },
+    { decalageX: 2.1, decalageY: 1.05 },
+    { decalageX: 2.49, decalageY: 1.05 },
+    { decalageX: 2.88, decalageY: 1.05 },
   ] as readonly DecalagePlaceParking[],
   demiLargeurPlaceCases: 0.18,
   demiLargeurPlaceNiveau2Cases: 0.135,
-  angleOrientationRad: -Math.PI / 2,
+  angleOrientationRad: Math.PI / 2,
+  angleStationnementRad: Math.PI / 2,
   vitesseManoeuvreCasesParSec: 2.6,
+  decelerationManoeuvreParking: DECELERATION_MANOEUVRE_PARKING,
+  vitesseMarcheArriereCasesParSec: 1.5,
+  vitesseMinApprocheCasesParSec: 0.55,
+  distanceFreinagePlaceCases: 0.55,
+  rayonVirageEntreePlaceCases: 0.16,
   hauteurLigneParkingPx: 20,
   margeParkingBasPx: 6,
 } as const;
@@ -1607,8 +1627,9 @@ export const CONFIG_RENDU_ENTITES = {
   hauteurLunetteArrierePx: 5.4,
   rayonPareBrisePx: 1.4,
   surplusHauteurToitNiveau2Px: 7,
-  extensionLargeurVisuelleNiveau2Px: 7,
-  extensionHauteurVisuelleNiveau2Px: 7,
+  extensionLargeurVisuelleNiveau2Px: 2,
+  extensionHauteurVisuelleNiveau2Px: 2,
+  profondeurOuvertureAccesParkingPx: 8,
   espacementPastillesNiveau2Px: 9.5,
   margePastillesHautNiveau2Px: 8.5,
   hauteurModuleSecondaireNiveau2Px: 10,

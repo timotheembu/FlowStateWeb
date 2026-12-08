@@ -1999,6 +1999,8 @@ export class PixiRenderer {
         .fill({ color: palettePrincipale.principal });
     }
 
+    this.dessinerOuvertureAccesParking(usine, x0, y0, largeur, hauteur, demiCase);
+
     let places = CONFIG_PARKING_USINE.placesSimpleDepuisOrigineCases;
     let demiLargeurPlaceCases: number =
       CONFIG_PARKING_USINE.demiLargeurPlaceCases;
@@ -2183,6 +2185,61 @@ export class PixiRenderer {
         );
       }
     }
+  }
+
+  private dessinerOuvertureAccesParking(
+    usine: Usine,
+    x0: number,
+    y0: number,
+    largeur: number,
+    hauteur: number,
+    demiCase: number,
+  ): void {
+    const dx = usine.caseSortie.x - usine.caseAncrageSortie.x;
+    const dy = usine.caseSortie.y - usine.caseAncrageSortie.y;
+    if (dx === 0 && dy === 0) {
+      return;
+    }
+
+    const ax = usine.caseAncrageSortie.x * TAILLE_CASE_PX + demiCase;
+    const ay = usine.caseAncrageSortie.y * TAILLE_CASE_PX + demiCase;
+
+    let bordX = ax;
+    let bordY = y0 + hauteur;
+    if (dy < 0) {
+      bordY = y0;
+    } else if (dx < 0) {
+      bordX = x0;
+      bordY = ay;
+    } else if (dx > 0) {
+      bordX = x0 + largeur;
+      bordY = ay;
+    }
+
+    const angle = Math.atan2(dy, dx);
+    const cosAngle = Math.cos(angle);
+    const sinAngle = Math.sin(angle);
+    const demiProfondeur =
+      CONFIG_RENDU_ENTITES.profondeurOuvertureAccesParkingPx /
+      CONFIG_RENDU_ENTITES.diviseurMoitie;
+    const demiLargeurAsphalte =
+      CONFIG_ROUTES.largeurChausseePx / CONFIG_RENDU_ENTITES.diviseurMoitie;
+
+    const polyOuverture = this.projeterPolygoneLocal(
+      bordX,
+      bordY,
+      cosAngle,
+      sinAngle,
+      [
+        { x: -demiProfondeur, y: -demiLargeurAsphalte },
+        { x: demiProfondeur, y: -demiLargeurAsphalte },
+        { x: demiProfondeur, y: demiLargeurAsphalte },
+        { x: -demiProfondeur, y: demiLargeurAsphalte },
+      ],
+    );
+    this.calqueBatiments
+      .poly(polyOuverture)
+      .fill({ color: this.obtenirCouleurAsphalte() });
   }
 
   private dessinerChemineeUsine(
@@ -2624,7 +2681,7 @@ export class PixiRenderer {
         const posGarage = voiture.maisonOrigine.obtenirPositionPlaceGarage(
           voiture.indicePlaceGarage,
         );
-        const angleGarage = voiture.maisonOrigine.obtenirAngleSortie();
+        const angleGarage = voiture.obtenirAngleAuGarage();
         const px = posGarage.x * TAILLE_CASE_PX + demiCase;
         const py = posGarage.y * TAILLE_CASE_PX + demiCase;
         gfx.position.set(px, py);

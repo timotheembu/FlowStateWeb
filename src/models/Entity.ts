@@ -336,6 +336,8 @@ export class Voiture {
   private indicePlaceParking: number | null;
   private chronoArretUsine: number;
   private chronoReposMaison: number;
+  private estGareeNezDedans: boolean;
+  private enSortieReculGarage: boolean;
 
   constructor(
     id: string,
@@ -347,6 +349,8 @@ export class Voiture {
     this.couleur = couleur;
     this.maisonOrigine = maisonOrigine;
     this.indicePlaceGarage = indicePlaceGarage;
+    this.estGareeNezDedans = false;
+    this.enSortieReculGarage = false;
     const placeGarage =
       maisonOrigine.obtenirPositionPlaceGarage(indicePlaceGarage);
     const angleSortie = maisonOrigine.obtenirAngleSortie();
@@ -384,6 +388,14 @@ export class Voiture {
     return this.etat === 'A_LA_MAISON' || this.etat === 'REPOS_MAISON';
   }
 
+  public obtenirAngleAuGarage(): number {
+    const angleSortie = this.maisonOrigine.obtenirAngleSortie();
+    if (this.estGareeNezDedans) {
+      return angleSortie + CONFIG_ENTITES.angleDemiTourRad;
+    }
+    return angleSortie;
+  }
+
   public estEnCirculationRoutiere(): boolean {
     return (
       this.etat === 'ALLER_USINE' ||
@@ -401,39 +413,65 @@ export class Voiture {
       return 0;
     }
 
-    if (this.etat === 'ALLER_USINE' && this.indexEtape === 1 && this.itineraire.length > 1) {
-      const p0 = this.itineraire[0];
-      const p1 = this.itineraire[1];
-      const segX = p1.x - p0.x;
-      const segY = p1.y - p0.y;
-      const distSq = segX * segX + segY * segY;
-      if (distSq <= CONFIG_ENTITES.seuilDistanceNulle) {
-        return 1;
+    if (this.etat === 'ALLER_USINE' && this.itineraire.length > 2) {
+      const origineEstMaison =
+        this.itineraire[0].caseGrille.x === this.maisonOrigine.x &&
+        this.itineraire[0].caseGrille.y === this.maisonOrigine.y;
+      if (origineEstMaison) {
+        if (this.indexEtape <= 1) {
+          return 0;
+        }
+        if (this.indexEtape === CONFIG_RENDU.diviseurDemiCase) {
+          const p0 = this.itineraire[1];
+          const p1 = this.itineraire[CONFIG_RENDU.diviseurDemiCase];
+          const segX = p1.x - p0.x;
+          const segY = p1.y - p0.y;
+          const distSq = segX * segX + segY * segY;
+          if (distSq <= CONFIG_ENTITES.seuilDistanceNulle) {
+            return 1;
+          }
+          return Math.max(
+            0,
+            Math.min(
+              1,
+              ((this.x - p0.x) * segX + (this.y - p0.y) * segY) / distSq,
+            ),
+          );
+        }
       }
-      return Math.max(
-        0,
-        Math.min(1, ((this.x - p0.x) * segX + (this.y - p0.y) * segY) / distSq),
-      );
     }
 
     if (
       this.etat === 'RETOUR_MAISON' &&
-      this.indexEtape === this.itineraire.length - 1 &&
-      this.itineraire.length >= CONFIG_RENDU.diviseurDemiCase
+      this.itineraire.length >= 3
     ) {
-      const p0 = this.itineraire[this.itineraire.length - 2];
-      const p1 = this.itineraire[this.itineraire.length - 1];
-      const segX = p1.x - p0.x;
-      const segY = p1.y - p0.y;
-      const distSq = segX * segX + segY * segY;
-      if (distSq <= CONFIG_ENTITES.seuilDistanceNulle) {
-        return 0;
+      const dernierIdx = this.itineraire.length - 1;
+      const finEstMaison =
+        this.itineraire[dernierIdx].caseGrille.x === this.maisonOrigine.x &&
+        this.itineraire[dernierIdx].caseGrille.y === this.maisonOrigine.y;
+      if (finEstMaison) {
+        if (this.indexEtape === dernierIdx) {
+          return 0;
+        }
+        if (this.indexEtape === dernierIdx - 1) {
+          const p0 = this.itineraire[dernierIdx - CONFIG_RENDU.diviseurDemiCase];
+          const p1 = this.itineraire[dernierIdx - 1];
+          const segX = p1.x - p0.x;
+          const segY = p1.y - p0.y;
+          const distSq = segX * segX + segY * segY;
+          if (distSq <= CONFIG_ENTITES.seuilDistanceNulle) {
+            return 0;
+          }
+          const t = Math.max(
+            0,
+            Math.min(
+              1,
+              ((this.x - p0.x) * segX + (this.y - p0.y) * segY) / distSq,
+            ),
+          );
+          return 1 - t;
+        }
       }
-      const t = Math.max(
-        0,
-        Math.min(1, ((this.x - p0.x) * segX + (this.y - p0.y) * segY) / distSq),
-      );
-      return 1 - t;
     }
 
     return 1;
@@ -522,6 +560,7 @@ export class Voiture {
     this.x = placeGarage.x;
     this.y = placeGarage.y;
     this.reinitialiserSegmentAutoroute();
+    this.enSortieReculGarage = this.estGareeNezDedans;
     if (this.indexEtape < this.itineraire.length) {
       const premiereCible = this.itineraire[this.indexEtape];
       const dx = premiereCible.x - this.x;
@@ -533,7 +572,10 @@ export class Voiture {
       }
     }
     this.vitesseActuelle = 0;
-    this.angleActuel = Math.atan2(this.dirY, this.dirX);
+    if (!this.estGareeNezDedans) {
+      this.angleActuel = Math.atan2(this.dirY, this.dirX);
+    }
+    this.estGareeNezDedans = false;
     this.etat = 'ALLER_USINE';
     this.chronoArretUsine = 0;
   }
@@ -625,8 +667,20 @@ export class Voiture {
           (grille.estRondPoint(precedente.x, precedente.y) ||
             grille.estRondPoint(suivante.x, suivante.y));
 
+        const estSortieMaisonDirecte =
+          (i === 1 &&
+            precedente.x === this.maisonOrigine.x &&
+            precedente.y === this.maisonOrigine.y) ||
+          (i === cheminGrille.length - CONFIG_RENDU.diviseurDemiCase &&
+            suivante.x === this.maisonOrigine.x &&
+            suivante.y === this.maisonOrigine.y);
+
         let virageLisse = false;
-        if (!sautAutorouteAdj && !adjacentRondPoint) {
+        if (
+          !sautAutorouteAdj &&
+          !adjacentRondPoint &&
+          !estSortieMaisonDirecte
+        ) {
           const inX = courante.x - precedente.x;
           const inY = courante.y - precedente.y;
           const distIn = Math.hypot(inX, inY);
@@ -709,6 +763,9 @@ export class Voiture {
       const placeGarage = this.maisonOrigine.obtenirPositionPlaceGarage(
         this.indicePlaceGarage,
       );
+      const seuilGarage = this.maisonOrigine.obtenirPositionSeuilGarage(
+        this.indicePlaceGarage,
+      );
       const premier = points[0];
       if (
         premier.caseGrille.x === this.maisonOrigine.x &&
@@ -719,6 +776,13 @@ export class Voiture {
           x: placeGarage.x,
           y: placeGarage.y,
         };
+        points.splice(1, 0, {
+          x: seuilGarage.x,
+          y: seuilGarage.y,
+          caseGrille: premier.caseGrille,
+          estSurAnneauRondPoint: false,
+          estDansVirage: false,
+        });
       }
       const dernierIdx = points.length - 1;
       const dernier = points[dernierIdx];
@@ -731,6 +795,13 @@ export class Voiture {
           x: placeGarage.x,
           y: placeGarage.y,
         };
+        points.splice(dernierIdx, 0, {
+          x: seuilGarage.x,
+          y: seuilGarage.y,
+          caseGrille: dernier.caseGrille,
+          estSurAnneauRondPoint: false,
+          estDansVirage: false,
+        });
       }
     }
 
@@ -776,7 +847,6 @@ export class Voiture {
 
     if (this.etat === 'MANOEUVRE_ENTREE_PARKING') {
       this.reinitialiserSegmentAutoroute();
-      this.vitesseActuelle = CONFIG_PARKING_USINE.vitesseManoeuvreCasesParSec;
       this.mettreAJourManoeuvreEntree(dtSecondes);
       return;
     }
@@ -785,7 +855,7 @@ export class Voiture {
       this.reinitialiserSegmentAutoroute();
       this.vitesseActuelle = 0;
       this.chronoArretUsine += dtSecondes;
-      if (this.chronoArretUsine >= CONFIG_ENTITES.dureeArretUsineSec) {
+      if (this.chronoArretUsine >= CONFIG_ENTITES.dureeDepotUsineSec) {
         if (this.usineCible !== null) {
           this.usineCible.libererPlaceParking(this);
         }
@@ -798,7 +868,6 @@ export class Voiture {
 
     if (this.etat === 'MANOEUVRE_SORTIE_PARKING') {
       this.reinitialiserSegmentAutoroute();
-      this.vitesseActuelle = CONFIG_PARKING_USINE.vitesseManoeuvreCasesParSec;
       this.mettreAJourManoeuvreSortie(dtSecondes, grille);
       return;
     }
@@ -817,12 +886,12 @@ export class Voiture {
     const placeGarage = this.maisonOrigine.obtenirPositionPlaceGarage(
       this.indicePlaceGarage,
     );
-    const angleSortie = this.maisonOrigine.obtenirAngleSortie();
+    const angleGarage = this.obtenirAngleAuGarage();
     this.x = placeGarage.x;
     this.y = placeGarage.y;
-    this.dirX = Math.cos(angleSortie);
-    this.dirY = Math.sin(angleSortie);
-    this.angleActuel = angleSortie;
+    this.dirX = Math.cos(angleGarage);
+    this.dirY = Math.sin(angleGarage);
+    this.angleActuel = angleGarage;
   }
 
   private itineraireDoitIntegrerRondPoint(grille: Grille): boolean {
@@ -1006,6 +1075,9 @@ export class Voiture {
     if (distance <= CONFIG_ENTITES.seuilArriveeEtapeCases) {
       this.x = cible.x;
       this.y = cible.y;
+      if (this.etat === 'ALLER_USINE' && this.indexEtape === 1) {
+        this.enSortieReculGarage = false;
+      }
       this.indexEtape += 1;
 
       if (this.etat === 'ALLER_USINE' && this.estArriveeASortieUsine()) {
@@ -1041,9 +1113,15 @@ export class Voiture {
       vitesseMax,
       toutesLesVoitures,
     );
-    const contrainteFinale = this.combinerContraintesDeplacement(
+    const contrainteGarage =
+      this.evaluerContrainteApprocheGarageMaison(vitesseMax);
+    const contrainteIntermediaire = this.combinerContraintesDeplacement(
       contrainteFeu,
       contrainteSuivi,
+    );
+    const contrainteFinale = this.combinerContraintesDeplacement(
+      contrainteIntermediaire,
+      contrainteGarage,
     );
 
     this.mettreAJourVitesseProgressive(contrainteFinale.vitesseCible, dtSecondes);
@@ -1072,7 +1150,8 @@ export class Voiture {
       this.y += this.dirY * deplacement;
     }
 
-    this.interpolerAngleVers(Math.atan2(this.dirY, this.dirX), dtSecondes);
+    const angleCible = this.calculerAngleCibleRoute(vx, vy);
+    this.interpolerAngleVers(angleCible, dtSecondes);
   }
 
   private obtenirProchainesCasesItineraire(
@@ -1241,14 +1320,58 @@ export class Voiture {
     const origine = this.usineCible.obtenirOrigineComplexe();
     const ancrage = this.usineCible.caseAncrageSortie;
     const yAllee = origine.y + CONFIG_PARKING_USINE.decalageYAlleeParkingCases;
+    const dxVersPlace = place.x - ancrage.x;
+    const rayonVirage = CONFIG_PARKING_USINE.rayonVirageEntreePlaceCases;
 
-    this.etapesManoeuvreParking = [
-      { x: ancrage.x, y: yAllee },
-      { x: place.x, y: yAllee },
-      { x: place.x, y: place.y },
-    ];
+    const etapes: CoordonneesGrille[] = [{ x: ancrage.x, y: yAllee }];
+    if (Math.abs(dxVersPlace) > rayonVirage) {
+      etapes.push({
+        x: place.x - Math.sign(dxVersPlace) * rayonVirage,
+        y: yAllee,
+      });
+    }
+    etapes.push({ x: place.x, y: yAllee });
+    etapes.push({ x: place.x, y: place.y });
+
+    this.etapesManoeuvreParking = etapes;
     this.indexEtapeManoeuvre = 0;
     this.etat = 'MANOEUVRE_ENTREE_PARKING';
+  }
+
+  private mettreAJourVitesseManoeuvre(
+    vitesseCible: number,
+    dtSecondes: number,
+  ): void {
+    if (this.vitesseActuelle < vitesseCible) {
+      this.vitesseActuelle = Math.min(
+        vitesseCible,
+        this.vitesseActuelle + CONFIG_ENTITES.accelerationVoiture * dtSecondes,
+      );
+    } else if (this.vitesseActuelle > vitesseCible) {
+      this.vitesseActuelle = Math.max(
+        vitesseCible,
+        this.vitesseActuelle -
+          CONFIG_PARKING_USINE.decelerationManoeuvreParking * dtSecondes,
+      );
+    }
+  }
+
+  private calculerDistanceRestanteManoeuvre(): number {
+    if (this.indexEtapeManoeuvre >= this.etapesManoeuvreParking.length) {
+      return 0;
+    }
+    const cible = this.etapesManoeuvreParking[this.indexEtapeManoeuvre];
+    let total = Math.hypot(cible.x - this.x, cible.y - this.y);
+    for (
+      let i = this.indexEtapeManoeuvre;
+      i < this.etapesManoeuvreParking.length - 1;
+      i += 1
+    ) {
+      const a = this.etapesManoeuvreParking[i];
+      const b = this.etapesManoeuvreParking[i + 1];
+      total += Math.hypot(b.x - a.x, b.y - a.y);
+    }
+    return total;
   }
 
   private preparerManoeuvreSortieParking(): void {
@@ -1266,6 +1389,7 @@ export class Voiture {
       departX = this.dernierePlaceStationnee.x;
     }
 
+    this.vitesseActuelle = 0;
     this.etapesManoeuvreParking = [
       { x: departX, y: yAllee },
       { x: ancrage.x, y: yAllee },
@@ -1281,14 +1405,21 @@ export class Voiture {
       return;
     }
 
-    if (this.indexEtapeManoeuvre >= this.etapesManoeuvreParking.length) {
-      this.dirX = Math.cos(CONFIG_PARKING_USINE.angleOrientationRad);
-      this.dirY = Math.sin(CONFIG_PARKING_USINE.angleOrientationRad);
-      this.angleActuel = CONFIG_PARKING_USINE.angleOrientationRad;
+    const finaliserStationnement = (): void => {
+      const angleFinal = CONFIG_PARKING_USINE.angleStationnementRad;
+      this.dirX = Math.cos(angleFinal);
+      this.dirY = Math.sin(angleFinal);
+      this.angleActuel = angleFinal;
       this.vitesseActuelle = 0;
-      this.usineCible.livrerDemande();
+      if (this.usineCible !== null) {
+        this.usineCible.livrerDemande();
+      }
       this.etat = 'A_L_USINE';
       this.chronoArretUsine = 0;
+    };
+
+    if (this.indexEtapeManoeuvre >= this.etapesManoeuvreParking.length) {
+      finaliserStationnement();
       return;
     }
 
@@ -1302,13 +1433,7 @@ export class Voiture {
       this.y = cible.y;
       this.indexEtapeManoeuvre += 1;
       if (this.indexEtapeManoeuvre >= this.etapesManoeuvreParking.length) {
-        this.dirX = Math.cos(CONFIG_PARKING_USINE.angleOrientationRad);
-        this.dirY = Math.sin(CONFIG_PARKING_USINE.angleOrientationRad);
-        this.angleActuel = CONFIG_PARKING_USINE.angleOrientationRad;
-        this.vitesseActuelle = 0;
-        this.usineCible.livrerDemande();
-        this.etat = 'A_L_USINE';
-        this.chronoArretUsine = 0;
+        finaliserStationnement();
       }
       return;
     }
@@ -1316,11 +1441,36 @@ export class Voiture {
     if (distance > CONFIG_ENTITES.seuilDistanceNulle) {
       this.dirX = vx / distance;
       this.dirY = vy / distance;
-      this.interpolerAngleVers(Math.atan2(this.dirY, this.dirX), dtSecondes);
+      let angleCible = Math.atan2(this.dirY, this.dirX);
+      if (
+        this.indexEtapeManoeuvre ===
+        this.etapesManoeuvreParking.length - 1
+      ) {
+        angleCible = CONFIG_PARKING_USINE.angleStationnementRad;
+      }
+      this.interpolerAngleVers(angleCible, dtSecondes);
     }
 
-    const deplacement =
-      CONFIG_PARKING_USINE.vitesseManoeuvreCasesParSec * dtSecondes;
+    const distanceRestante = this.calculerDistanceRestanteManoeuvre();
+    let vitesseCible: number =
+      CONFIG_PARKING_USINE.vitesseManoeuvreCasesParSec;
+    if (distanceRestante < CONFIG_PARKING_USINE.distanceFreinagePlaceCases) {
+      const ratio = Math.max(
+        0,
+        Math.min(
+          1,
+          distanceRestante / CONFIG_PARKING_USINE.distanceFreinagePlaceCases,
+        ),
+      );
+      vitesseCible =
+        CONFIG_PARKING_USINE.vitesseMinApprocheCasesParSec +
+        (CONFIG_PARKING_USINE.vitesseManoeuvreCasesParSec -
+          CONFIG_PARKING_USINE.vitesseMinApprocheCasesParSec) *
+          ratio;
+    }
+    this.mettreAJourVitesseManoeuvre(vitesseCible, dtSecondes);
+
+    const deplacement = this.vitesseActuelle * dtSecondes;
     if (deplacement >= distance) {
       this.x = cible.x;
       this.y = cible.y;
@@ -1356,14 +1506,41 @@ export class Voiture {
       return;
     }
 
+    const enMarcheArriere = this.indexEtapeManoeuvre === 0;
     if (distance > CONFIG_ENTITES.seuilDistanceNulle) {
       this.dirX = vx / distance;
       this.dirY = vy / distance;
-      this.interpolerAngleVers(Math.atan2(this.dirY, this.dirX), dtSecondes);
+
+      let angleCible = Math.atan2(this.dirY, this.dirX);
+      if (enMarcheArriere && this.etapesManoeuvreParking.length > 1) {
+        const prochaine = this.etapesManoeuvreParking[1];
+        const dxAllee = prochaine.x - cible.x;
+        const dyAllee = prochaine.y - cible.y;
+        if (Math.hypot(dxAllee, dyAllee) > CONFIG_ENTITES.seuilDistanceNulle) {
+          angleCible = Math.atan2(dyAllee, dxAllee);
+        } else if (this.etapesManoeuvreParking.length > CONFIG_RENDU.diviseurDemiCase) {
+          const sortiePt =
+            this.etapesManoeuvreParking[CONFIG_RENDU.diviseurDemiCase];
+          const dxSortie = sortiePt.x - cible.x;
+          const dySortie = sortiePt.y - cible.y;
+          if (
+            Math.hypot(dxSortie, dySortie) > CONFIG_ENTITES.seuilDistanceNulle
+          ) {
+            angleCible = Math.atan2(dySortie, dxSortie);
+          }
+        }
+      }
+      this.interpolerAngleVers(angleCible, dtSecondes);
     }
 
-    const deplacement =
-      CONFIG_PARKING_USINE.vitesseManoeuvreCasesParSec * dtSecondes;
+    let vitesseCible: number =
+      CONFIG_PARKING_USINE.vitesseManoeuvreCasesParSec;
+    if (enMarcheArriere) {
+      vitesseCible = CONFIG_PARKING_USINE.vitesseMarcheArriereCasesParSec;
+    }
+    this.mettreAJourVitesseManoeuvre(vitesseCible, dtSecondes);
+
+    const deplacement = this.vitesseActuelle * dtSecondes;
     if (deplacement >= distance) {
       this.x = cible.x;
       this.y = cible.y;
@@ -1371,6 +1548,128 @@ export class Voiture {
       this.x += this.dirX * deplacement;
       this.y += this.dirY * deplacement;
     }
+  }
+
+  private calculerAngleCibleRoute(vx: number, vy: number): number {
+    let angleCible = Math.atan2(this.dirY, this.dirX);
+    if (Math.hypot(vx, vy) > CONFIG_ENTITES.seuilDistanceNulle) {
+      angleCible = Math.atan2(vy, vx);
+    }
+
+    if (this.etat === 'ALLER_USINE' && this.itineraire.length > 2) {
+      const origineEstMaison =
+        this.itineraire[0].caseGrille.x === this.maisonOrigine.x &&
+        this.itineraire[0].caseGrille.y === this.maisonOrigine.y;
+      if (origineEstMaison && this.indexEtape === 1 && this.enSortieReculGarage) {
+        const pSortie = this.itineraire[CONFIG_RENDU.diviseurDemiCase];
+        const pSeuil = this.itineraire[1];
+        const dx = pSortie.x - pSeuil.x;
+        const dy = pSortie.y - pSeuil.y;
+        if (Math.hypot(dx, dy) > CONFIG_ENTITES.seuilDistanceNulle) {
+          return Math.atan2(dy, dx);
+        }
+      }
+      if (
+        origineEstMaison &&
+        this.indexEtape === CONFIG_RENDU.diviseurDemiCase &&
+        this.itineraire.length > 3
+      ) {
+        const pSeuil = this.itineraire[1];
+        const pSortie = this.itineraire[CONFIG_RENDU.diviseurDemiCase];
+        const pRoute = this.itineraire[3];
+        const segX = pSortie.x - pSeuil.x;
+        const segY = pSortie.y - pSeuil.y;
+        const distSq = segX * segX + segY * segY;
+        const rx = pRoute.x - pSortie.x;
+        const ry = pRoute.y - pSortie.y;
+        if (
+          distSq > CONFIG_ENTITES.seuilDistanceNulle &&
+          Math.hypot(rx, ry) > CONFIG_ENTITES.seuilDistanceNulle
+        ) {
+          const t = Math.max(
+            0,
+            Math.min(
+              1,
+              ((this.x - pSeuil.x) * segX + (this.y - pSeuil.y) * segY) /
+                distSq,
+            ),
+          );
+          if (t >= CONFIG_ENTITES.facteurAlignementSortieMaisonDebut) {
+            return Math.atan2(ry, rx);
+          }
+        }
+      }
+    }
+
+    return angleCible;
+  }
+
+  private evaluerContrainteApprocheGarageMaison(
+    vitesseMax: number,
+  ): ContrainteDeplacement {
+    if (this.etat === 'ALLER_USINE' && this.enSortieReculGarage && this.indexEtape === 1) {
+      return {
+        vitesseCible: Math.min(
+          vitesseMax,
+          CONFIG_ENTITES.vitesseSortieReculGarageCasesParSec,
+        ),
+        distanceArretStrict: null,
+      };
+    }
+
+    if (this.etat !== 'RETOUR_MAISON' || this.itineraire.length < 3) {
+      return {
+        vitesseCible: vitesseMax,
+        distanceArretStrict: null,
+      };
+    }
+
+    const dernierIdx = this.itineraire.length - 1;
+    const dernier = this.itineraire[dernierIdx];
+    const finEstMaison =
+      dernier.caseGrille.x === this.maisonOrigine.x &&
+      dernier.caseGrille.y === this.maisonOrigine.y;
+    if (!finEstMaison) {
+      return {
+        vitesseCible: vitesseMax,
+        distanceArretStrict: null,
+      };
+    }
+
+    if (this.indexEtape === dernierIdx) {
+      return {
+        vitesseCible: Math.min(
+          vitesseMax,
+          CONFIG_ENTITES.vitesseMinAccostageGarageCasesParSec,
+        ),
+        distanceArretStrict: null,
+      };
+    }
+
+    const distAuGarage = Math.hypot(dernier.x - this.x, dernier.y - this.y);
+    if (distAuGarage < CONFIG_ENTITES.distanceDecelerationEntreeMaisonCases) {
+      const ratio = Math.max(
+        0,
+        Math.min(
+          1,
+          distAuGarage / CONFIG_ENTITES.distanceDecelerationEntreeMaisonCases,
+        ),
+      );
+      const vitesseDouce =
+        CONFIG_ENTITES.vitesseMinAccostageGarageCasesParSec +
+        (CONFIG_ENTITES.vitesseEntreeGarageMaisonCasesParSec -
+          CONFIG_ENTITES.vitesseMinAccostageGarageCasesParSec) *
+          ratio;
+      return {
+        vitesseCible: Math.min(vitesseMax, vitesseDouce),
+        distanceArretStrict: null,
+      };
+    }
+
+    return {
+      vitesseCible: vitesseMax,
+      distanceArretStrict: null,
+    };
   }
 
   private evaluerContrainteFeu(
@@ -1603,7 +1902,6 @@ export class Voiture {
     } else {
       this.indexEtape = 0;
     }
-    this.vitesseActuelle = 0;
     this.etat = 'RETOUR_MAISON';
   }
 
@@ -1622,6 +1920,8 @@ export class Voiture {
       this.dernierePlaceStationnee = null;
       this.usineCible = null;
       this.indicePlaceParking = null;
+      this.estGareeNezDedans = true;
+      this.enSortieReculGarage = false;
       this.synchroniserPositionAuGarage();
     }
   }
@@ -1673,6 +1973,22 @@ export class Maison {
       signeLateral = 1;
     }
     const lx = CONFIG_ENTITES.decalageLongitudinalGarageMaisonCases;
+    const ly = signeLateral * CONFIG_ENTITES.decalageLateralGarageMaisonCases;
+    return {
+      x: this.x + lx * cosAngle - ly * sinAngle,
+      y: this.y + lx * sinAngle + ly * cosAngle,
+    };
+  }
+
+  public obtenirPositionSeuilGarage(indicePlace: number): CoordonneesGrille {
+    const angle = this.obtenirAngleSortie();
+    const cosAngle = Math.cos(angle);
+    const sinAngle = Math.sin(angle);
+    let signeLateral = -1;
+    if (indicePlace % CONFIG_RENDU.diviseurDemiCase === 1) {
+      signeLateral = 1;
+    }
+    const lx = CONFIG_ENTITES.decalageSeuilEntreeGarageCases;
     const ly = signeLateral * CONFIG_ENTITES.decalageLateralGarageMaisonCases;
     return {
       x: this.x + lx * cosAngle - ly * sinAngle,

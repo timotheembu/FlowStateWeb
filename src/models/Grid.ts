@@ -3,6 +3,7 @@ import {
   CASE_EAU,
   CASE_MAISON,
   CASE_MONTAGNE,
+  CASE_PARKING,
   CASE_PONT,
   CASE_RESERVEE_USINE,
   CASE_ROUTE,
@@ -569,17 +570,11 @@ export class Grille {
       sortie: { x: origineX + largeurCases, y: ligneBasInterne },
     });
 
-    for (let dx = 0; dx < largeurCases; dx += 1) {
-      candidats.push({
-        ancrage: { x: origineX + dx, y: origineY },
-        sortie: { x: origineX + dx, y: origineY - 1 },
-      });
-    }
-
     for (const candidat of candidats) {
       if (
         this.estDansZoneJouable(candidat.sortie.x, candidat.sortie.y) &&
-        this.obtenirCase(candidat.sortie.x, candidat.sortie.y) === CASE_VIDE
+        this.obtenirCase(candidat.sortie.x, candidat.sortie.y) === CASE_VIDE &&
+        !this.estDansEmpriseRondPoint(candidat.sortie.x, candidat.sortie.y)
       ) {
         return candidat;
       }
@@ -998,6 +993,14 @@ export class Grille {
     this.cellules[y][x] = typeCase;
   }
 
+  public estCaseUsineOuParking(x: number, y: number): boolean {
+    if (!this.estDansGrille(x, y)) {
+      return false;
+    }
+    const typeActuel = this.obtenirCase(x, y);
+    return typeActuel === CASE_USINE || typeActuel === CASE_PARKING;
+  }
+
   public estCaseRoutiere(x: number, y: number): boolean {
     if (!this.estDansGrille(x, y)) {
       return false;
@@ -1024,6 +1027,7 @@ export class Grille {
     if (
       typeActuel === CASE_MAISON ||
       typeActuel === CASE_USINE ||
+      typeActuel === CASE_PARKING ||
       typeActuel === CASE_EAU ||
       typeActuel === CASE_MONTAGNE
     ) {
@@ -1194,6 +1198,17 @@ export class Grille {
     ) {
       return false;
     }
+    if (
+      typeBatiment === CASE_USINE &&
+      !this.sontOrthogonalementAdjacentes(
+        ancrage.x,
+        ancrage.y,
+        sortie.x,
+        sortie.y,
+      )
+    ) {
+      return false;
+    }
 
     const typeCaseSortie = this.obtenirCase(sortie.x, sortie.y);
     if (
@@ -1201,12 +1216,20 @@ export class Grille {
       typeCaseSortie === CASE_MONTAGNE ||
       typeCaseSortie === CASE_MAISON ||
       typeCaseSortie === CASE_USINE ||
-      typeCaseSortie === CASE_RESERVEE_USINE
+      typeCaseSortie === CASE_PARKING ||
+      typeCaseSortie === CASE_PONT ||
+      typeCaseSortie === CASE_TUNNEL ||
+      typeCaseSortie === CASE_RESERVEE_USINE ||
+      this.estDansEmpriseRondPoint(sortie.x, sortie.y)
     ) {
       return false;
     }
 
-    const cellulesOccupes: CoordonneesGrille[] = [];
+    const cellulesOccupes: Array<{
+      readonly x: number;
+      readonly y: number;
+      readonly typeCellule: TypeCase;
+    }> = [];
     for (let dy = 0; dy < hauteurCases; dy += 1) {
       for (let dx = 0; dx < largeurCases; dx += 1) {
         const cx = origineX + dx;
@@ -1221,15 +1244,25 @@ export class Grille {
         if (this.estDansEmpriseRondPoint(cx, cy)) {
           return false;
         }
-        cellulesOccupes.push({ x: cx, y: cy });
+        let typeCellule: TypeCase = typeBatiment;
+        if (
+          typeBatiment === CASE_USINE &&
+          hauteurCases > 1 &&
+          dy === hauteurCases - 1
+        ) {
+          typeCellule = CASE_PARKING;
+        }
+        cellulesOccupes.push({ x: cx, y: cy, typeCellule });
       }
     }
 
+    const coordsBatiment: CoordonneesGrille[] = [];
     for (const c of cellulesOccupes) {
-      this.definirCase(c.x, c.y, typeBatiment);
+      this.definirCase(c.x, c.y, c.typeCellule);
       this.identifiantBatimentParCase.set(this.cleCellule(c.x, c.y), idBatiment);
+      coordsBatiment.push({ x: c.x, y: c.y });
     }
-    this.cellulesParBatiment.set(idBatiment, cellulesOccupes);
+    this.cellulesParBatiment.set(idBatiment, coordsBatiment);
 
     const cleSortie = this.cleCellule(sortie.x, sortie.y);
     if (typeCaseSortie === CASE_VIDE) {
@@ -1301,7 +1334,11 @@ export class Grille {
       for (let dx = 0; dx < largeurExt; dx += 1) {
         const cx = origineExtX + dx;
         const cy = origineExtY + dy;
-        this.definirCase(cx, cy, CASE_USINE);
+        let typeCellule: TypeCase = CASE_USINE;
+        if (hauteurExt > 1 && dy === hauteurExt - 1) {
+          typeCellule = CASE_PARKING;
+        }
+        this.definirCase(cx, cy, typeCellule);
         this.identifiantBatimentParCase.set(
           this.cleCellule(cx, cy),
           idBatimentPrincipal,
@@ -1356,15 +1393,47 @@ export class Grille {
 
     const typeNouvelleSortie = this.obtenirCase(nouvelleSortieX, nouvelleSortieY);
     if (
-      typeNouvelleSortie !== CASE_VIDE &&
-      typeNouvelleSortie !== CASE_ROUTE &&
-      typeNouvelleSortie !== CASE_RESERVEE_USINE
+      (typeNouvelleSortie !== CASE_VIDE &&
+        typeNouvelleSortie !== CASE_ROUTE &&
+        typeNouvelleSortie !== CASE_RESERVEE_USINE) ||
+      this.estDansEmpriseRondPoint(nouvelleSortieX, nouvelleSortieY)
     ) {
       return false;
     }
 
+    const estUsine = cellulesBatiment.some((c) =>
+      this.estCaseUsineOuParking(c.x, c.y),
+    );
+
     let nouvelAncrage: CoordonneesGrille | null = null;
-    if (
+    if (estUsine) {
+      if (
+        this.obtenirCase(batimentX, batimentY) === CASE_PARKING &&
+        this.sontOrthogonalementAdjacentes(
+          batimentX,
+          batimentY,
+          nouvelleSortieX,
+          nouvelleSortieY,
+        )
+      ) {
+        nouvelAncrage = { x: batimentX, y: batimentY };
+      } else {
+        for (const c of cellulesBatiment) {
+          if (
+            this.obtenirCase(c.x, c.y) === CASE_PARKING &&
+            this.sontOrthogonalementAdjacentes(
+              c.x,
+              c.y,
+              nouvelleSortieX,
+              nouvelleSortieY,
+            )
+          ) {
+            nouvelAncrage = c;
+            break;
+          }
+        }
+      }
+    } else if (
       this.sontAdjacentes(batimentX, batimentY, nouvelleSortieX, nouvelleSortieY)
     ) {
       nouvelAncrage = { x: batimentX, y: batimentY };
@@ -1482,6 +1551,14 @@ export class Grille {
     const typeA = this.obtenirCase(ax, ay);
     const typeB = this.obtenirCase(bx, by);
 
+    const aEstBatiment =
+      typeA === CASE_MAISON || typeA === CASE_USINE || typeA === CASE_PARKING;
+    const bEstBatiment =
+      typeB === CASE_MAISON || typeB === CASE_USINE || typeB === CASE_PARKING;
+    if (aEstBatiment || bEstBatiment) {
+      return false;
+    }
+
     if (!this.respecteRegleSortieBatiment(ax, ay, bx, by, typeA)) {
       return false;
     }
@@ -1497,22 +1574,15 @@ export class Grille {
       return this.demarrerOuvrageProvisoire(ax, ay, bx, by, typeB);
     }
 
-    const aEstBatiment = typeA === CASE_MAISON || typeA === CASE_USINE;
-    const bEstBatiment = typeB === CASE_MAISON || typeB === CASE_USINE;
-
-    if (!aEstBatiment && !this.peutPlacerRoute(ax, ay)) {
+    if (!this.peutPlacerRoute(ax, ay)) {
       return false;
     }
-    if (!bEstBatiment && !this.peutPlacerRoute(bx, by)) {
+    if (!this.peutPlacerRoute(bx, by)) {
       return false;
     }
 
-    if (!aEstBatiment) {
-      this.placerRoute(ax, ay);
-    }
-    if (!bEstBatiment) {
-      this.placerRoute(bx, by);
-    }
+    this.placerRoute(ax, ay);
+    this.placerRoute(bx, by);
 
     this.annulerSuppressionFantome(ax, ay);
     this.annulerSuppressionFantome(bx, by);
@@ -2154,6 +2224,7 @@ export class Grille {
         if (
           typeVoisin === CASE_MAISON ||
           typeVoisin === CASE_USINE ||
+          typeVoisin === CASE_PARKING ||
           typeVoisin === CASE_RESERVEE_USINE ||
           typeVoisin === CASE_EAU ||
           typeVoisin === CASE_MONTAGNE ||
@@ -2274,23 +2345,27 @@ export class Grille {
     return resultat;
   }
 
+  public peutPlacerExtremiteAutoroute(x: number, y: number): boolean {
+    if (!this.estDansZoneJouable(x, y)) {
+      return false;
+    }
+    if (this.estCaseUsineOuParking(x, y)) {
+      return false;
+    }
+    return this.obtenirCase(x, y) === CASE_ROUTE;
+  }
+
   public peutPlacerAutoroute(
     depart: CoordonneesGrille,
     arrivee: CoordonneesGrille,
     idAutorouteAIgnorer?: string,
   ): boolean {
-    if (
-      !this.estDansZoneJouable(depart.x, depart.y) ||
-      !this.estDansZoneJouable(arrivee.x, arrivee.y)
-    ) {
-      return false;
-    }
     if (depart.x === arrivee.x && depart.y === arrivee.y) {
       return false;
     }
     if (
-      this.obtenirCase(depart.x, depart.y) !== CASE_ROUTE ||
-      this.obtenirCase(arrivee.x, arrivee.y) !== CASE_ROUTE
+      !this.peutPlacerExtremiteAutoroute(depart.x, depart.y) ||
+      !this.peutPlacerExtremiteAutoroute(arrivee.x, arrivee.y)
     ) {
       return false;
     }
@@ -2565,7 +2640,11 @@ export class Grille {
     autreY: number,
     typeCellule: TypeCase,
   ): boolean {
-    if (typeCellule !== CASE_MAISON && typeCellule !== CASE_USINE) {
+    if (
+      typeCellule !== CASE_MAISON &&
+      typeCellule !== CASE_USINE &&
+      typeCellule !== CASE_PARKING
+    ) {
       return true;
     }
 
@@ -2613,22 +2692,39 @@ export class Grille {
     bx: number,
     by: number,
   ): boolean {
-    if (!this.aCroisementDiagonalInvalide(ax, ay, bx, by)) {
-      return false;
-    }
     const dx = bx - ax;
     const dy = by - ay;
+    if (Math.abs(dx) !== 1 || Math.abs(dy) !== 1) {
+      return false;
+    }
+
     const typeDiag1 = this.obtenirCase(ax + dx, ay);
     const typeDiag2 = this.obtenirCase(ax, ay + dy);
     if (
-      typeDiag1 === CASE_MAISON ||
       typeDiag1 === CASE_USINE ||
-      typeDiag2 === CASE_MAISON ||
-      typeDiag2 === CASE_USINE
+      typeDiag1 === CASE_PARKING ||
+      typeDiag2 === CASE_USINE ||
+      typeDiag2 === CASE_PARKING
     ) {
       return true;
     }
+
+    if (!this.aCroisementDiagonalInvalide(ax, ay, bx, by)) {
+      return false;
+    }
+    if (typeDiag1 === CASE_MAISON || typeDiag2 === CASE_MAISON) {
+      return true;
+    }
     return false;
+  }
+
+  private sontOrthogonalementAdjacentes(
+    ax: number,
+    ay: number,
+    bx: number,
+    by: number,
+  ): boolean {
+    return Math.abs(ax - bx) + Math.abs(ay - by) === 1;
   }
 
   private sontAdjacentes(ax: number, ay: number, bx: number, by: number): boolean {
