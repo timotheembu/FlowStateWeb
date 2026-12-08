@@ -15,6 +15,7 @@ import {
   ORDRE_CARTES_CARROUSEL,
   OffreHebdomadaire,
   OutilEdition,
+  PALETTE_NUIT,
   TAILLE_GRILLE,
   THEMES_VISUELS,
   TypeBonusHebdomadaire,
@@ -40,6 +41,8 @@ export interface CallbacksUiManager {
   readonly surBasculePause: () => void;
   readonly surDefinirVitesse: (vitesse: VitesseSimulation) => void;
   readonly surBasculeAudioMuet?: () => void;
+  readonly surBasculeModeNuit?: () => void;
+  readonly surBasculeModeDaltonien?: () => void;
   readonly surDebutGlisserRondPoint?: (
     clientX: number,
     clientY: number,
@@ -75,13 +78,18 @@ export class UiManager {
   private tutorielPhase: 'INACTIF' | 'LIAISON' | 'GOMME' | 'TERMINE';
   private chronoTutorielSec: number;
   private chronoGommeTutorielSec: number;
+  private modeNuitActif: boolean;
   private readonly themesChoisisParCarte: Map<IdentifiantCarte, IdentifiantTheme>;
 
   private readonly ecranAccueil: HTMLElement;
   private readonly recordGlobalAccueil: HTMLElement;
   private readonly ecranMenu: HTMLElement;
   private readonly recordGlobalMenu: HTMLElement;
+  private readonly btnModeDaltonienMenu: HTMLElement;
+  private readonly btnModeNuitMenu: HTMLElement;
   private readonly btnAudioMenu: HTMLElement;
+  private readonly totalTrajetsCumulesMenu: HTMLElement;
+  private readonly corpsTableauRecords: HTMLElement;
   private readonly apercuTopographiqueSvg: HTMLElement;
   private readonly ressourcesDepartVille: HTMLElement;
   private readonly pastillesThemesVille: HTMLElement;
@@ -105,6 +113,8 @@ export class UiManager {
   private readonly btnVitesseX1: HTMLElement;
   private readonly btnVitesseX2: HTMLElement;
   private readonly btnVitesseX3: HTMLElement;
+  private readonly btnModeDaltonienHud: HTMLElement;
+  private readonly btnModeNuitHud: HTMLElement;
   private readonly btnAudioHud: HTMLElement;
   private readonly overlayTutorielVisuel: HTMLElement;
   private readonly svgTutorielVisuel: HTMLElement;
@@ -132,6 +142,8 @@ export class UiManager {
   private readonly joursTenusGameOver: HTMLElement;
   private readonly scoreFinalGameOver: HTMLElement;
   private readonly meilleurScoreGameOver: HTMLElement;
+  private readonly banniereDeblocageGameOver: HTMLElement;
+  private readonly texteDeblocageGameOver: HTMLElement;
 
   constructor(scoreManager: ScoreManager, callbacks: CallbacksUiManager) {
     this.scoreManager = scoreManager;
@@ -145,6 +157,7 @@ export class UiManager {
     this.tutorielPhase = 'INACTIF';
     this.chronoTutorielSec = 0;
     this.chronoGommeTutorielSec = 0;
+    this.modeNuitActif = false;
     this.themesChoisisParCarte = new Map<IdentifiantCarte, IdentifiantTheme>();
 
     for (const id of ORDRE_CARTES_CARROUSEL) {
@@ -158,7 +171,13 @@ export class UiManager {
     this.recordGlobalAccueil = this.obtenirElement('record-global-accueil');
     this.ecranMenu = this.obtenirElement('ecran-menu');
     this.recordGlobalMenu = this.obtenirElement('record-global-menu');
+    this.btnModeDaltonienMenu = this.obtenirElement('btn-mode-daltonien-menu');
+    this.btnModeNuitMenu = this.obtenirElement('btn-mode-nuit-menu');
     this.btnAudioMenu = this.obtenirElement('btn-audio-menu');
+    this.totalTrajetsCumulesMenu = this.obtenirElement(
+      'total-trajets-cumules-menu',
+    );
+    this.corpsTableauRecords = this.obtenirElement('corps-tableau-records');
     this.apercuTopographiqueSvg = this.obtenirElement('apercu-topographique-svg');
     this.ressourcesDepartVille = this.obtenirElement('ressources-depart-ville');
     this.pastillesThemesVille = this.obtenirElement('pastilles-themes-ville');
@@ -198,6 +217,8 @@ export class UiManager {
     this.btnVitesseX1 = this.obtenirElement('btn-vitesse-x1');
     this.btnVitesseX2 = this.obtenirElement('btn-vitesse-x2');
     this.btnVitesseX3 = this.obtenirElement('btn-vitesse-x3');
+    this.btnModeDaltonienHud = this.obtenirElement('btn-mode-daltonien-hud');
+    this.btnModeNuitHud = this.obtenirElement('btn-mode-nuit-hud');
     this.btnAudioHud = this.obtenirElement('btn-audio-hud');
     this.overlayTutorielVisuel = this.obtenirElement('overlay-tutoriel-visuel');
     this.svgTutorielVisuel = this.obtenirElement('svg-tutoriel-visuel');
@@ -235,6 +256,12 @@ export class UiManager {
     this.joursTenusGameOver = this.obtenirElement('jours-tenus-gameover');
     this.scoreFinalGameOver = this.obtenirElement('score-final-gameover');
     this.meilleurScoreGameOver = this.obtenirElement('meilleur-score-gameover');
+    this.banniereDeblocageGameOver = this.obtenirElement(
+      'banniere-deblocage-gameover',
+    );
+    this.texteDeblocageGameOver = this.obtenirElement(
+      'texte-deblocage-gameover',
+    );
 
     this.attacherEvenementsStatiques();
     this.mettreAJourStatistiquesAccueil();
@@ -283,6 +310,31 @@ export class UiManager {
         bouton.classList.add('est-muet');
       } else {
         bouton.classList.remove('est-muet');
+      }
+    }
+  }
+
+  public mettreAJourEtatModeNuit(actif: boolean): void {
+    this.modeNuitActif = actif;
+    document.body.classList.toggle('mode-nuit', actif);
+    const boutons = [this.btnModeNuitMenu, this.btnModeNuitHud];
+    for (const bouton of boutons) {
+      if (actif) {
+        bouton.classList.add('actif');
+      } else {
+        bouton.classList.remove('actif');
+      }
+    }
+    this.mettreAJourPanneauVilleActive();
+  }
+
+  public mettreAJourEtatModeDaltonien(actif: boolean): void {
+    const boutons = [this.btnModeDaltonienMenu, this.btnModeDaltonienHud];
+    for (const bouton of boutons) {
+      if (actif) {
+        bouton.classList.add('actif');
+      } else {
+        bouton.classList.remove('actif');
       }
     }
   }
@@ -691,6 +743,7 @@ export class UiManager {
     joursTenus: number,
     trajetsEffectues: number,
     meilleurScore: number,
+    villesDebloquees: readonly IdentifiantCarte[] = [],
   ): void {
     let libelleJours = 'jours';
     if (joursTenus <= 1) {
@@ -704,6 +757,21 @@ export class UiManager {
     this.joursTenusGameOver.textContent = String(joursTenus);
     this.scoreFinalGameOver.textContent = String(trajetsEffectues);
     this.meilleurScoreGameOver.textContent = String(meilleurScore);
+
+    if (villesDebloquees.length > 0) {
+      const nomsVilles = villesDebloquees.map(
+        (id) => CARTES_DISPONIBLES[id].nom,
+      );
+      let prefixe = 'Nouvelle ville débloquée :';
+      if (nomsVilles.length > 1) {
+        prefixe = 'Nouvelles villes débloquées :';
+      }
+      this.texteDeblocageGameOver.textContent = `${prefixe} ${nomsVilles.join(', ')}`;
+      this.banniereDeblocageGameOver.classList.remove('masque');
+    } else {
+      this.banniereDeblocageGameOver.classList.add('masque');
+    }
+
     this.modaleGameOver.classList.remove('masque');
   }
 
@@ -882,6 +950,27 @@ export class UiManager {
       });
     }
 
+    const boutonsModeNuit = [this.btnModeNuitMenu, this.btnModeNuitHud];
+    for (const btnNuit of boutonsModeNuit) {
+      btnNuit.addEventListener('click', () => {
+        if (this.callbacks.surBasculeModeNuit !== undefined) {
+          this.callbacks.surBasculeModeNuit();
+        }
+      });
+    }
+
+    const boutonsModeDaltonien = [
+      this.btnModeDaltonienMenu,
+      this.btnModeDaltonienHud,
+    ];
+    for (const btnDaltonien of boutonsModeDaltonien) {
+      btnDaltonien.addEventListener('click', () => {
+        if (this.callbacks.surBasculeModeDaltonien !== undefined) {
+          this.callbacks.surBasculeModeDaltonien();
+        }
+      });
+    }
+
     const boutonsModes =
       this.selecteurModeJeu.querySelectorAll<HTMLElement>('.btn-mode-jeu');
     for (const btnMode of boutonsModes) {
@@ -911,10 +1000,17 @@ export class UiManager {
 
   private lancerVilleActive(): void {
     const carteId = ORDRE_CARTES_CARROUSEL[this.indexCarteActive];
+    if (!this.scoreManager.estCarteDebloquee(carteId)) {
+      return;
+    }
     const definition = CARTES_DISPONIBLES[carteId];
     const themeChoisi =
       this.themesChoisisParCarte.get(carteId) ?? definition.themeParDefaut;
     this.callbacks.surLancerPartie(carteId, themeChoisi, this.modeSelectionne);
+  }
+
+  private obtenirSvgCadenas(): string {
+    return '<svg viewBox="0 0 24 24" class="icone-svg-cadenas" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="2" /></svg>';
   }
 
   private rendreSelectionVilles(): void {
@@ -923,6 +1019,7 @@ export class UiManager {
     for (let i = 0; i < ORDRE_CARTES_CARROUSEL.length; i += 1) {
       const carteId = ORDRE_CARTES_CARROUSEL[i];
       const definition = CARTES_DISPONIBLES[carteId];
+      const estDebloquee = this.scoreManager.estCarteDebloquee(carteId);
 
       const bouton = document.createElement('button');
       bouton.type = 'button';
@@ -930,7 +1027,16 @@ export class UiManager {
       if (i === this.indexCarteActive) {
         bouton.classList.add('actif');
       }
-      bouton.innerHTML = `<svg viewBox="0 0 24 24" class="fleche-ville-editorial" aria-hidden="true"><path d="M4 12H19M13 6L19 12L13 18" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" /></svg><span>${definition.nom}</span>`;
+      if (!estDebloquee) {
+        bouton.classList.add('verrouillee');
+      }
+
+      let badgeVerrouHtml = '';
+      if (!estDebloquee) {
+        badgeVerrouHtml = `<span class="badge-verrou-ville">${this.obtenirSvgCadenas()}<span>${definition.scoreDeblocage}</span></span>`;
+      }
+
+      bouton.innerHTML = `<svg viewBox="0 0 24 24" class="fleche-ville-editorial" aria-hidden="true"><path d="M4 12H19M13 6L19 12L13 18" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" /></svg><span>${definition.nom}</span>${badgeVerrouHtml}`;
 
       bouton.addEventListener('mouseenter', () => {
         if (this.indexCarteActive !== i) {
@@ -953,6 +1059,7 @@ export class UiManager {
       this.listeVillesEditoriale.appendChild(bouton);
     }
 
+    this.rendreTableauRecordsVilles();
     this.mettreAJourPanneauVilleActive();
   }
 
@@ -972,6 +1079,7 @@ export class UiManager {
   private mettreAJourPanneauVilleActive(): void {
     const carteId = ORDRE_CARTES_CARROUSEL[this.indexCarteActive];
     const definition = CARTES_DISPONIBLES[carteId];
+    const estDebloquee = this.scoreManager.estCarteDebloquee(carteId);
     const themeActif =
       this.themesChoisisParCarte.get(carteId) ?? definition.themeParDefaut;
 
@@ -983,12 +1091,101 @@ export class UiManager {
     this.rendrePastillesThemesVille(definition, themeActif);
 
     this.titreVilleSelectionnee.textContent = definition.nom;
-    const meilleur = this.scoreManager.obtenirMeilleurScore(
+    const record = this.scoreManager.obtenirRecordDetaille(
       carteId,
       this.modeSelectionne,
     );
-    this.meilleurScoreVille.textContent = `Record : ${meilleur}`;
+    let libelleTrajets = 'trajets';
+    if (record.trajets <= 1) {
+      libelleTrajets = 'trajet';
+    }
+    let libelleJours = 'jours';
+    if (record.jours <= 1) {
+      libelleJours = 'jour';
+    }
+    if (record.trajets > 0 || record.jours > 0) {
+      this.meilleurScoreVille.textContent = `Record : ${record.trajets} ${libelleTrajets} (${record.jours} ${libelleJours})`;
+    } else {
+      this.meilleurScoreVille.textContent = 'Record : 0 trajet';
+    }
     this.descriptionVilleSelectionnee.textContent = definition.description;
+
+    if (this.btnLancerVille instanceof HTMLButtonElement) {
+      this.btnLancerVille.disabled = !estDebloquee;
+    }
+    if (estDebloquee) {
+      this.btnLancerVille.classList.remove('verrouille');
+      this.btnLancerVille.innerHTML =
+        '<span>Jouer</span><svg viewBox="0 0 20 20" class="icone-svg-lecture-bouton" aria-hidden="true"><path d="M6 4.2L15.8 10L6 15.8Z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" /></svg>';
+    } else {
+      const progression = this.scoreManager.obtenirProgressionDeblocage();
+      const seuil = definition.scoreDeblocage;
+      this.btnLancerVille.classList.add('verrouille');
+      this.btnLancerVille.innerHTML = `${this.obtenirSvgCadenas()}<span>${progression} / ${seuil} trajets</span>`;
+    }
+  }
+
+  private rendreTableauRecordsVilles(): void {
+    const totalCumule = this.scoreManager.obtenirTotalTrajetsCumules();
+    let libelleTotal = 'trajets cumulés';
+    if (totalCumule <= 1) {
+      libelleTotal = 'trajet cumulé';
+    }
+    this.totalTrajetsCumulesMenu.textContent = `${totalCumule} ${libelleTotal}`;
+    this.corpsTableauRecords.innerHTML = '';
+
+    for (const carteId of ORDRE_CARTES_CARROUSEL) {
+      const definition = CARTES_DISPONIBLES[carteId];
+      const estDebloquee = this.scoreManager.estCarteDebloquee(carteId);
+      const recordClassique = this.scoreManager.obtenirRecordDetaille(
+        carteId,
+        'classique',
+      );
+      const recordBlitz = this.scoreManager.obtenirRecordDetaille(
+        carteId,
+        'blitz',
+      );
+
+      const ligne = document.createElement('div');
+      ligne.className = 'ligne-record-ville';
+
+      const nom = document.createElement('span');
+      nom.className = 'nom-record-ville';
+      if (estDebloquee) {
+        nom.textContent = definition.nom;
+      } else {
+        nom.classList.add('verrouille');
+        nom.innerHTML = `${this.obtenirSvgCadenas()}<span>${definition.nom}</span>`;
+      }
+
+      const valeurs = document.createElement('span');
+      valeurs.className = 'valeurs-record-ville';
+
+      const pastilleClassique = document.createElement('span');
+      pastilleClassique.className = 'pastille-record-mode';
+      if (recordClassique.trajets > 0) {
+        pastilleClassique.textContent = `C ${recordClassique.trajets} (${recordClassique.jours}j)`;
+      } else {
+        pastilleClassique.textContent = 'C 0';
+      }
+      pastilleClassique.title = `Classique : ${recordClassique.trajets} trajets, ${recordClassique.jours} jours`;
+
+      const pastilleBlitz = document.createElement('span');
+      pastilleBlitz.className = 'pastille-record-mode blitz';
+      if (recordBlitz.trajets > 0) {
+        pastilleBlitz.textContent = `B ${recordBlitz.trajets} (${recordBlitz.jours}j)`;
+      } else {
+        pastilleBlitz.textContent = 'B 0';
+      }
+      pastilleBlitz.title = `Blitz : ${recordBlitz.trajets} trajets, ${recordBlitz.jours} jours`;
+
+      valeurs.appendChild(pastilleClassique);
+      valeurs.appendChild(pastilleBlitz);
+
+      ligne.appendChild(nom);
+      ligne.appendChild(valeurs);
+      this.corpsTableauRecords.appendChild(ligne);
+    }
   }
 
   private rendreRessourcesDepartVille(definition: DefinitionCarte): void {
@@ -1076,12 +1273,30 @@ export class UiManager {
     const grilleApercu = new Grille(carteId);
     const tailleCase = taille / TAILLE_GRILLE;
 
-    const fondCss = nombreVersHexCss(theme.fondTerrain);
-    const grilleCss = nombreVersHexCss(theme.ligneGrille);
-    const eauCss = nombreVersHexCss(theme.eau);
-    const eauProfondeCss = nombreVersHexCss(theme.eauProfonde);
-    const montagneCss = nombreVersHexCss(theme.montagne);
-    const sommetCss = nombreVersHexCss(theme.montagneSommet);
+    let fondTerrainCouleur = theme.fondTerrain;
+    let ligneGrilleCouleur = theme.ligneGrille;
+    let alphaLigneGrille = theme.alphaLigneGrille;
+    let eauCouleur = theme.eau;
+    let eauProfondeCouleur = theme.eauProfonde;
+    let montagneCouleur = theme.montagne;
+    let sommetCouleur = theme.montagneSommet;
+
+    if (this.modeNuitActif) {
+      fondTerrainCouleur = PALETTE_NUIT.fondTerrain;
+      ligneGrilleCouleur = PALETTE_NUIT.ligneGrille;
+      alphaLigneGrille = PALETTE_NUIT.alphaLigneGrille;
+      eauCouleur = PALETTE_NUIT.eau;
+      eauProfondeCouleur = PALETTE_NUIT.eauProfonde;
+      montagneCouleur = PALETTE_NUIT.montagne;
+      sommetCouleur = PALETTE_NUIT.montagneSommet;
+    }
+
+    const fondCss = nombreVersHexCss(fondTerrainCouleur);
+    const grilleCss = nombreVersHexCss(ligneGrilleCouleur);
+    const eauCss = nombreVersHexCss(eauCouleur);
+    const eauProfondeCss = nombreVersHexCss(eauProfondeCouleur);
+    const montagneCss = nombreVersHexCss(montagneCouleur);
+    const sommetCss = nombreVersHexCss(sommetCouleur);
 
     const lignesGrille: string[] = [];
     for (let i = pasGrille; i < TAILLE_GRILLE; i += pasGrille) {
@@ -1134,7 +1349,7 @@ export class UiManager {
 
     return `<svg viewBox="0 0 ${taille} ${taille}" preserveAspectRatio="xMidYMid slice" class="svg-apercu-topographique" aria-hidden="true">
       <rect x="0" y="0" width="${taille}" height="${taille}" fill="${fondCss}" />
-      <g stroke="${grilleCss}" stroke-width="1" opacity="${theme.alphaLigneGrille}">${lignesGrille.join('')}</g>
+      <g stroke="${grilleCss}" stroke-width="1" opacity="${alphaLigneGrille}">${lignesGrille.join('')}</g>
       <g fill="${eauProfondeCss}">${rivesEau.join('')}</g>
       <g fill="${eauCss}">${surfacesEau.join('')}</g>
       <g fill="${montagneCss}">${basesMontagne.join('')}</g>

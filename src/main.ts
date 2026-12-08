@@ -7,6 +7,7 @@ import {
   ModeJeu,
   OffreHebdomadaire,
   OutilEdition,
+  PALETTE_NUIT,
   THEMES_VISUELS,
   VITESSE_SIMULATION_NORMALE,
   VITESSE_SIMULATION_RAPIDE,
@@ -82,6 +83,7 @@ async function demarrer(): Promise<void> {
                 details.joursTenus,
                 details.trajetsEffectues,
                 details.meilleurScore,
+                details.villesDebloquees,
               );
             }
           });
@@ -90,6 +92,7 @@ async function demarrer(): Promise<void> {
             details.joursTenus,
             details.trajetsEffectues,
             details.meilleurScore,
+            details.villesDebloquees,
           );
         }
       },
@@ -123,6 +126,24 @@ async function demarrer(): Promise<void> {
     CONFIG_TEST_ETAPE_1.themeParDefaut,
   );
   await rendu.initialiser(conteneur);
+
+  const modeNuitInitial = scoreManager.obtenirModeNuitActif();
+  const modeDaltonienInitial = scoreManager.obtenirModeDaltonienActif();
+  rendu.definirModeNuit(modeNuitInitial);
+  rendu.definirModeDaltonien(modeDaltonienInitial);
+
+  const appliquerFondSelonEtat = (): void => {
+    if (scoreManager.obtenirModeNuitActif()) {
+      document.body.style.backgroundColor = PALETTE_NUIT.fondExterieurCss;
+      return;
+    }
+    if (moteur.estEnCoursDePartie()) {
+      document.body.style.backgroundColor =
+        THEMES_VISUELS[moteur.obtenirThemeId()].fondExterieurCss;
+      return;
+    }
+    document.body.style.backgroundColor = '';
+  };
 
   entrees = new InputHandler(
     moteur.obtenirGrille(),
@@ -170,11 +191,10 @@ async function demarrer(): Promise<void> {
     themeId: IdentifiantTheme,
     modeJeu: ModeJeu = CONFIG_MODE_BLITZ.modeParDefaut,
   ): void => {
-    const theme = THEMES_VISUELS[themeId];
-    document.body.style.backgroundColor = theme.fondExterieurCss;
     aPosePremiereRoute = false;
 
     moteur.demarrerNouvellePartie(carteId, themeId, modeJeu);
+    appliquerFondSelonEtat();
 
     if (rendu !== null) {
       rendu.annulerAnimationDefaite();
@@ -206,6 +226,7 @@ async function demarrer(): Promise<void> {
     },
     surRetourMenu: () => {
       moteur.arreterPartie();
+      appliquerFondSelonEtat();
       if (rendu !== null) {
         rendu.annulerAnimationDefaite();
       }
@@ -248,6 +269,39 @@ async function demarrer(): Promise<void> {
         ui.mettreAJourEtatAudio(estMuet);
       }
     },
+    surBasculeModeNuit: () => {
+      const nouveauModeNuit = !scoreManager.obtenirModeNuitActif();
+      scoreManager.definirModeNuitActif(nouveauModeNuit);
+      appliquerFondSelonEtat();
+      if (rendu !== null) {
+        rendu.definirModeNuit(nouveauModeNuit);
+        if (moteur.estEnCoursDePartie()) {
+          rendu.rafraichirReseau(
+            moteur.obtenirMaisons(),
+            moteur.obtenirUsines(),
+          );
+        }
+      }
+      if (ui !== null) {
+        ui.mettreAJourEtatModeNuit(nouveauModeNuit);
+      }
+    },
+    surBasculeModeDaltonien: () => {
+      const nouveauModeDaltonien = !scoreManager.obtenirModeDaltonienActif();
+      scoreManager.definirModeDaltonienActif(nouveauModeDaltonien);
+      if (rendu !== null) {
+        rendu.definirModeDaltonien(nouveauModeDaltonien);
+        if (moteur.estEnCoursDePartie()) {
+          rendu.rafraichirReseau(
+            moteur.obtenirMaisons(),
+            moteur.obtenirUsines(),
+          );
+        }
+      }
+      if (ui !== null) {
+        ui.mettreAJourEtatModeDaltonien(nouveauModeDaltonien);
+      }
+    },
     surDebutGlisserRondPoint: (clientX: number, clientY: number) => {
       if (entrees !== null) {
         entrees.demarrerGlisserDeposerRondPoint(clientX, clientY);
@@ -270,6 +324,9 @@ async function demarrer(): Promise<void> {
     },
   });
   ui.mettreAJourEtatAudio(audioManager.estMuet());
+  ui.mettreAJourEtatModeNuit(modeNuitInitial);
+  ui.mettreAJourEtatModeDaltonien(modeDaltonienInitial);
+  appliquerFondSelonEtat();
 
   if (entrees !== null && ui !== null) {
     const uiRef = ui;

@@ -8,6 +8,7 @@ import {
   CONFIG_CONTROLES,
   CONFIG_ENTITES,
   CONFIG_INFRASTRUCTURES,
+  CONFIG_MODE_DALTONIEN,
   CONFIG_ONDE_APPARITION,
   CONFIG_PARKING_USINE,
   CONFIG_RENDU,
@@ -17,6 +18,8 @@ import {
   COULEURS_RESEAU,
   CouleurReseau,
   NIVEAU_USINE_AGRANDIE,
+  PALETTE_NUIT,
+  SYMBOLES_DALTONIEN,
   TAILLE_CASE_PX,
   THEMES_VISUELS,
   ThemeVisuel,
@@ -124,6 +127,8 @@ export class PixiRenderer {
   private readonly graphiquesVoitures: Map<string, Graphics>;
   private readonly calqueVignettage: Graphics;
   private theme: ThemeVisuel;
+  private modeNuitActif: boolean;
+  private modeDaltonienActif: boolean;
   private grille: Grille;
   private modeEdition: boolean;
   private apercuRondPoint: ApercuRondPoint | null;
@@ -164,6 +169,8 @@ export class PixiRenderer {
     this.calqueVignettage = new Graphics();
     this.grille = grille;
     this.theme = THEMES_VISUELS[themeId];
+    this.modeNuitActif = false;
+    this.modeDaltonienActif = false;
     this.modeEdition = CONFIG_CONTROLES.modeEditionInitial;
     this.apercuRondPoint = null;
     this.apercuFeu = null;
@@ -187,7 +194,7 @@ export class PixiRenderer {
       antialias: true,
       autoDensity: true,
       resolution: window.devicePixelRatio || 1,
-      backgroundColor: this.theme.fondTerrain,
+      backgroundColor: this.obtenirThemeEffectif().fondTerrain,
     });
 
     conteneurHtml.appendChild(this.application.canvas);
@@ -249,13 +256,87 @@ export class PixiRenderer {
     this.calqueApercuEdition.clear();
   }
 
+  public definirModeNuit(actif: boolean): void {
+    if (this.modeNuitActif === actif) {
+      return;
+    }
+    this.modeNuitActif = actif;
+    if (this.application.renderer !== undefined) {
+      this.application.renderer.background.color =
+        this.obtenirThemeEffectif().fondTerrain;
+    }
+    this.dessinerScene();
+    this.dessinerVignettage();
+  }
+
+  public definirModeDaltonien(actif: boolean): void {
+    if (this.modeDaltonienActif === actif) {
+      return;
+    }
+    this.modeDaltonienActif = actif;
+    this.graphiquesVoitures.clear();
+    this.calqueVoitures.removeChildren();
+    this.calqueVoituresAutoroutes.removeChildren();
+  }
+
+  private obtenirThemeEffectif(): ThemeVisuel {
+    if (!this.modeNuitActif) {
+      return this.theme;
+    }
+    return {
+      ...this.theme,
+      fondExterieur: PALETTE_NUIT.fondExterieur,
+      fondExterieurCss: PALETTE_NUIT.fondExterieurCss,
+      fondTerrain: PALETTE_NUIT.fondTerrain,
+      ligneGrille: PALETTE_NUIT.ligneGrille,
+      alphaLigneGrille: PALETTE_NUIT.alphaLigneGrille,
+      eau: PALETTE_NUIT.eau,
+      eauProfonde: PALETTE_NUIT.eauProfonde,
+      montagne: PALETTE_NUIT.montagne,
+      montagneSommet: PALETTE_NUIT.montagneSommet,
+      ombrePortee: PALETTE_NUIT.ombrePortee,
+      alphaOmbrePortee: PALETTE_NUIT.alphaOmbrePortee,
+      vignettageCouleur: PALETTE_NUIT.vignettageCouleur,
+      alphaVignettage: PALETTE_NUIT.alphaVignettage,
+    };
+  }
+
+  private obtenirCouleurAsphalte(): number {
+    if (this.modeNuitActif) {
+      return PALETTE_NUIT.asphalteRoute;
+    }
+    return CONFIG_ROUTES.couleurAsphalte;
+  }
+
+  private obtenirCouleurBordureRoute(): number {
+    if (this.modeNuitActif) {
+      return PALETTE_NUIT.bordureRoute;
+    }
+    return CONFIG_ROUTES.couleurAsphalteBordure;
+  }
+
+  private obtenirCouleurContourRoute(): number {
+    if (this.modeNuitActif) {
+      return PALETTE_NUIT.contourRoute;
+    }
+    return CONFIG_ROUTES.couleurContourVectoriel;
+  }
+
+  private obtenirCouleurIlotRondPoint(): number {
+    if (this.modeNuitActif) {
+      return PALETTE_NUIT.ilotRondPoint;
+    }
+    return CONFIG_RENDU_INFRASTRUCTURES.couleurIlotRondPoint;
+  }
+
   public changerCarteEtTheme(
     nouvelleGrille: Grille,
     nouveauThemeId: keyof typeof THEMES_VISUELS,
   ): void {
     this.grille = nouvelleGrille;
     this.theme = THEMES_VISUELS[nouveauThemeId];
-    this.application.renderer.background.color = this.theme.fondTerrain;
+    this.application.renderer.background.color =
+      this.obtenirThemeEffectif().fondTerrain;
     this.annulerAnimationDefaite();
     this.graphiquesVoitures.clear();
     this.calqueVoitures.removeChildren();
@@ -497,7 +578,7 @@ export class PixiRenderer {
         largeurMonde + margeDecorPx * CONFIG_RENDU.diviseurDemiCase,
         hauteurMonde + margeDecorPx * CONFIG_RENDU.diviseurDemiCase,
       )
-      .fill({ color: this.theme.fondTerrain });
+      .fill({ color: this.obtenirThemeEffectif().fondTerrain });
 
     this.conteneurMonde.addChild(plateau);
 
@@ -629,7 +710,7 @@ export class PixiRenderer {
           .lineTo(seg.bx + ox, seg.by + oy);
       }
       this.calqueRoutes.stroke({
-        color: this.theme.ombrePortee,
+        color: this.obtenirThemeEffectif().ombrePortee,
         width: CONFIG_ROUTES.largeurContourExterieurPx,
         alpha: CONFIG_ROUTES.alphaOmbreRoute,
         cap: 'round',
@@ -647,12 +728,16 @@ export class PixiRenderer {
           CONFIG_RENDU_INFRASTRUCTURES.rayonExterieurContourRondPointPx,
         )
         .fill({
-          color: this.theme.ombrePortee,
+          color: this.obtenirThemeEffectif().ombrePortee,
           alpha: CONFIG_ROUTES.alphaOmbreRoute,
         });
     }
 
-    // PASSE 2 : Contours vectoriels sombres (0x1E222B) et bordures claires
+    // PASSE 2 : Contours vectoriels sombres et bordures claires
+    const couleurContourRoute = this.obtenirCouleurContourRoute();
+    const couleurBordureRoute = this.obtenirCouleurBordureRoute();
+    const couleurAsphalte = this.obtenirCouleurAsphalte();
+
     if (aretes.length > 0) {
       for (const arete of aretes) {
         const ax = arete.a.x * TAILLE_CASE_PX + demiCase;
@@ -662,7 +747,7 @@ export class PixiRenderer {
         this.calqueRoutes.moveTo(ax, ay).lineTo(bx, by);
       }
       this.calqueRoutes.stroke({
-        color: CONFIG_ROUTES.couleurContourVectoriel,
+        color: couleurContourRoute,
         width: CONFIG_ROUTES.largeurContourExterieurPx,
         cap: 'round',
         join: 'round',
@@ -674,7 +759,7 @@ export class PixiRenderer {
         .moveTo(seg.ax, seg.ay)
         .lineTo(seg.bx, seg.by)
         .stroke({
-          color: CONFIG_ROUTES.couleurContourVectoriel,
+          color: couleurContourRoute,
           width: seg.largeurContour,
           cap: 'round',
         });
@@ -689,7 +774,7 @@ export class PixiRenderer {
           cy,
           CONFIG_RENDU_INFRASTRUCTURES.rayonExterieurContourRondPointPx,
         )
-        .fill({ color: CONFIG_ROUTES.couleurContourVectoriel });
+        .fill({ color: couleurContourRoute });
     }
 
     if (aretes.length > 0) {
@@ -701,7 +786,7 @@ export class PixiRenderer {
         this.calqueRoutes.moveTo(ax, ay).lineTo(bx, by);
       }
       this.calqueRoutes.stroke({
-        color: CONFIG_ROUTES.couleurAsphalteBordure,
+        color: couleurBordureRoute,
         width: CONFIG_ROUTES.largeurBordureClairePx,
         cap: 'round',
         join: 'round',
@@ -713,7 +798,7 @@ export class PixiRenderer {
         .moveTo(seg.ax, seg.ay)
         .lineTo(seg.bx, seg.by)
         .stroke({
-          color: CONFIG_ROUTES.couleurAsphalteBordure,
+          color: couleurBordureRoute,
           width: seg.largeurBordure,
           cap: 'round',
         });
@@ -728,10 +813,10 @@ export class PixiRenderer {
           cy,
           CONFIG_RENDU_INFRASTRUCTURES.rayonBordureClaireRondPointPx,
         )
-        .fill({ color: CONFIG_ROUTES.couleurAsphalteBordure });
+        .fill({ color: couleurBordureRoute });
     }
 
-    // PASSE 3 : Remplissage asphalte continu (0x2B2E36) par-dessus tous les contours internes
+    // PASSE 3 : Remplissage asphalte continu par-dessus tous les contours internes
     if (aretes.length > 0) {
       for (const arete of aretes) {
         const ax = arete.a.x * TAILLE_CASE_PX + demiCase;
@@ -741,7 +826,7 @@ export class PixiRenderer {
         this.calqueRoutes.moveTo(ax, ay).lineTo(bx, by);
       }
       this.calqueRoutes.stroke({
-        color: CONFIG_ROUTES.couleurAsphalte,
+        color: couleurAsphalte,
         width: CONFIG_ROUTES.largeurChausseePx,
         cap: 'round',
         join: 'round',
@@ -753,7 +838,7 @@ export class PixiRenderer {
         .moveTo(seg.ax, seg.ay)
         .lineTo(seg.bx, seg.by)
         .stroke({
-          color: CONFIG_ROUTES.couleurAsphalte,
+          color: couleurAsphalte,
           width: seg.largeurAsphalte,
           cap: 'round',
         });
@@ -764,7 +849,7 @@ export class PixiRenderer {
       const cy = rp.y * TAILLE_CASE_PX + demiCase;
       this.calqueRoutes
         .circle(cx, cy, CONFIG_RENDU_INFRASTRUCTURES.rayonRondPointPx)
-        .fill({ color: CONFIG_ROUTES.couleurAsphalte });
+        .fill({ color: couleurAsphalte });
 
       this.calqueRoutes
         .circle(cx, cy, CONFIG_RENDU_INFRASTRUCTURES.rayonIlotRondPointPx)
@@ -776,7 +861,7 @@ export class PixiRenderer {
 
       this.calqueRoutes
         .circle(cx, cy, CONFIG_RENDU_INFRASTRUCTURES.rayonCoeurIlotRondPointPx)
-        .fill({ color: CONFIG_RENDU_INFRASTRUCTURES.couleurIlotRondPoint });
+        .fill({ color: this.obtenirCouleurIlotRondPoint() });
     }
 
     if (aretesFantomes.length > 0) {
@@ -788,7 +873,7 @@ export class PixiRenderer {
         this.calqueRoutes.moveTo(ax, ay).lineTo(bx, by);
       }
       this.calqueRoutes.stroke({
-        color: CONFIG_ROUTES.couleurContourVectoriel,
+        color: couleurContourRoute,
         width: CONFIG_ROUTES.largeurContourExterieurPx,
         alpha: CONFIG_ROUTES.alphaRouteFantome,
         cap: 'round',
@@ -803,7 +888,7 @@ export class PixiRenderer {
         this.calqueRoutes.moveTo(ax, ay).lineTo(bx, by);
       }
       this.calqueRoutes.stroke({
-        color: CONFIG_ROUTES.couleurAsphalte,
+        color: couleurAsphalte,
         width: CONFIG_ROUTES.largeurChausseePx,
         alpha: CONFIG_ROUTES.alphaRouteFantome,
         cap: 'round',
@@ -1345,7 +1430,7 @@ export class PixiRenderer {
           geom.by + oy,
         )
         .stroke({
-          color: this.theme.ombrePortee,
+          color: this.obtenirThemeEffectif().ombrePortee,
           width: CONFIG_RENDU_INFRASTRUCTURES.largeurContourAutoroutePx,
           cap: 'round',
         });
@@ -1365,7 +1450,7 @@ export class PixiRenderer {
         .moveTo(geom.ax, geom.ay)
         .quadraticCurveTo(geom.cx, geom.cy, geom.bx, geom.by)
         .stroke({
-          color: CONFIG_RENDU_INFRASTRUCTURES.couleurContourAutoroute,
+          color: this.obtenirCouleurContourRoute(),
           width: CONFIG_RENDU_INFRASTRUCTURES.largeurContourAutoroutePx,
           cap: 'round',
         });
@@ -1374,7 +1459,7 @@ export class PixiRenderer {
         .moveTo(geom.ax, geom.ay)
         .quadraticCurveTo(geom.cx, geom.cy, geom.bx, geom.by)
         .stroke({
-          color: CONFIG_RENDU_INFRASTRUCTURES.couleurBordureClaireAutoroute,
+          color: this.obtenirCouleurBordureRoute(),
           width: CONFIG_RENDU_INFRASTRUCTURES.largeurBordureClaireAutoroutePx,
           cap: 'round',
         });
@@ -1383,7 +1468,7 @@ export class PixiRenderer {
         .moveTo(geom.ax, geom.ay)
         .quadraticCurveTo(geom.cx, geom.cy, geom.bx, geom.by)
         .stroke({
-          color: CONFIG_RENDU_INFRASTRUCTURES.couleurAutoroute,
+          color: this.obtenirCouleurAsphalte(),
           width: CONFIG_RENDU_INFRASTRUCTURES.largeurAutoroutePx,
           cap: 'round',
         });
@@ -1523,6 +1608,76 @@ export class PixiRenderer {
     }
   }
 
+  private dessinerSymboleDaltonien(
+    gfx: Graphics,
+    couleur: CouleurReseau,
+    cx: number,
+    cy: number,
+    rayon: number,
+  ): void {
+    const symbole = SYMBOLES_DALTONIEN[couleur];
+    if (symbole === 'CERCLE') {
+      gfx.circle(cx, cy, rayon);
+    } else if (symbole === 'TRIANGLE') {
+      const hHaut = rayon * CONFIG_MODE_DALTONIEN.facteurHauteurTriangleHaut;
+      const hBas = rayon * CONFIG_MODE_DALTONIEN.facteurHauteurTriangleBas;
+      const demiBase = rayon * CONFIG_MODE_DALTONIEN.facteurLargeurTriangle;
+      gfx.poly([
+        cx,
+        cy - hHaut,
+        cx + demiBase,
+        cy + hBas,
+        cx - demiBase,
+        cy + hBas,
+      ]);
+    } else if (symbole === 'CARRE') {
+      gfx.rect(
+        cx - rayon,
+        cy - rayon,
+        rayon * CONFIG_RENDU.diviseurDemiCase,
+        rayon * CONFIG_RENDU.diviseurDemiCase,
+      );
+    } else if (symbole === 'LOSANGE') {
+      gfx.poly([cx, cy - rayon, cx + rayon, cy, cx, cy + rayon, cx - rayon, cy]);
+    } else {
+      const demiEp = rayon * CONFIG_MODE_DALTONIEN.facteurEpaisseurCroix;
+      gfx.poly([
+        cx - demiEp,
+        cy - rayon,
+        cx + demiEp,
+        cy - rayon,
+        cx + demiEp,
+        cy - demiEp,
+        cx + rayon,
+        cy - demiEp,
+        cx + rayon,
+        cy + demiEp,
+        cx + demiEp,
+        cy + demiEp,
+        cx + demiEp,
+        cy + rayon,
+        cx - demiEp,
+        cy + rayon,
+        cx - demiEp,
+        cy + demiEp,
+        cx - rayon,
+        cy + demiEp,
+        cx - rayon,
+        cy - demiEp,
+        cx - demiEp,
+        cy - demiEp,
+      ]);
+    }
+
+    gfx
+      .fill({ color: CONFIG_MODE_DALTONIEN.couleurSymbole })
+      .stroke({
+        color: CONFIG_MODE_DALTONIEN.couleurContourSymbole,
+        width: CONFIG_MODE_DALTONIEN.epaisseurContourSymbolePx,
+        join: 'round',
+      });
+  }
+
   private projeterPointLocal(
     cx: number,
     cy: number,
@@ -1581,7 +1736,7 @@ export class PixiRenderer {
       contourLocal,
     );
     this.calqueBatiments.poly(polyOmbre).fill({
-      color: this.theme.ombrePortee,
+      color: this.obtenirThemeEffectif().ombrePortee,
       alpha: CONFIG_RENDU_ENTITES.alphaOmbreEntite,
     });
 
@@ -1704,6 +1859,16 @@ export class PixiRenderer {
       width: CONFIG_RENDU_ENTITES.epaisseurContourVectorielPx,
       join: 'round',
     });
+
+    if (this.modeDaltonienActif) {
+      this.dessinerSymboleDaltonien(
+        this.calqueBatiments,
+        maison.couleur,
+        cx,
+        cy,
+        CONFIG_MODE_DALTONIEN.rayonSymboleMaisonPx,
+      );
+    }
   }
 
   private dessinerUsineVectorielle(usine: Usine, demiCase: number): void {
@@ -1740,13 +1905,13 @@ export class PixiRenderer {
         rayon,
       )
       .fill({
-        color: this.theme.ombrePortee,
+        color: this.obtenirThemeEffectif().ombrePortee,
         alpha: CONFIG_RENDU_ENTITES.alphaOmbreEntite,
       });
 
     this.calqueBatiments
       .roundRect(x0, y0, largeur, hauteur, rayon)
-      .fill({ color: CONFIG_RENDU_ENTITES.couleurParkingUsine })
+      .fill({ color: this.obtenirCouleurAsphalte() })
       .stroke({
         color: CONFIG_RENDU_ENTITES.couleurContourVectoriel,
         width: CONFIG_RENDU_ENTITES.epaisseurContourVectorielPx,
@@ -1871,6 +2036,16 @@ export class PixiRenderer {
           palettePrincipale.clair,
         );
       }
+
+      if (this.modeDaltonienActif) {
+        this.dessinerSymboleDaltonien(
+          this.calqueToitsUsines,
+          usine.couleur,
+          x0 + CONFIG_MODE_DALTONIEN.decalageSymboleUsineXPx,
+          y0 + CONFIG_MODE_DALTONIEN.decalageSymboleUsineYPx,
+          CONFIG_MODE_DALTONIEN.rayonSymboleUsinePx,
+        );
+      }
     } else {
       const ecart = CONFIG_RENDU_ENTITES.ecartToitsDoubleUsinePx;
       const largeurDemiToit =
@@ -1931,6 +2106,26 @@ export class PixiRenderer {
           palettePartenaire.principal,
           palettePartenaire.fonce,
           palettePartenaire.clair,
+        );
+      }
+
+      if (this.modeDaltonienActif) {
+        this.dessinerSymboleDaltonien(
+          this.calqueToitsUsines,
+          usine.couleur,
+          x0 + CONFIG_MODE_DALTONIEN.decalageSymboleUsineXPx,
+          y0 + CONFIG_MODE_DALTONIEN.decalageSymboleUsineYPx,
+          CONFIG_MODE_DALTONIEN.rayonSymboleUsinePx,
+        );
+        this.dessinerSymboleDaltonien(
+          this.calqueToitsUsines,
+          usine.usinePartenaire.couleur,
+          x0 +
+            largeurDemiToit +
+            ecart +
+            CONFIG_MODE_DALTONIEN.decalageSymboleUsineXPx,
+          y0 + CONFIG_MODE_DALTONIEN.decalageSymboleUsineYPx,
+          CONFIG_MODE_DALTONIEN.rayonSymboleUsinePx,
         );
       }
     }
@@ -2411,7 +2606,7 @@ export class PixiRenderer {
         CONFIG_RENDU_ENTITES.rayonVoiturePx,
       )
       .fill({
-        color: this.theme.ombrePortee,
+        color: this.obtenirThemeEffectif().ombrePortee,
         alpha: CONFIG_RENDU_ENTITES.alphaOmbreEntite,
       });
 
@@ -2454,6 +2649,16 @@ export class PixiRenderer {
         color: CONFIG_RENDU_ENTITES.couleurPareBriseVoiture,
         alpha: CONFIG_RENDU_ENTITES.alphaPareBriseVoiture,
       });
+
+    if (this.modeDaltonienActif) {
+      this.dessinerSymboleDaltonien(
+        gfx,
+        voiture.couleur,
+        0,
+        0,
+        CONFIG_MODE_DALTONIEN.rayonSymboleVoiturePx,
+      );
+    }
 
     this.calqueVoitures.addChild(gfx);
     this.graphiquesVoitures.set(voiture.id, gfx);
@@ -2732,10 +2937,11 @@ export class PixiRenderer {
       this.calqueGrille.moveTo(zoneMinXPx, posY).lineTo(zoneMaxXPx, posY);
     }
 
+    const themeEffectif = this.obtenirThemeEffectif();
     this.calqueGrille.stroke({
-      color: this.theme.ligneGrille,
+      color: themeEffectif.ligneGrille,
       width: CONFIG_RENDU.epaisseurLigneGrille,
-      alpha: this.theme.alphaLigneGrille,
+      alpha: themeEffectif.alphaLigneGrille,
     });
 
     const largeurMonde = this.grille.obtenirLargeur() * TAILLE_CASE_PX;
@@ -2848,12 +3054,13 @@ export class PixiRenderer {
     const rayonExterieur = TAILLE_CASE_PX * CONFIG_RENDU.echelleRayonEau;
     const rayonInterieur =
       rayonExterieur * CONFIG_RENDU.echelleBordureProfondeEau;
+    const themeEffectif = this.obtenirThemeEffectif();
 
     this.dessinerTerrainOrganique(
       graphiques,
       CASE_EAU,
       rayonExterieur,
-      this.theme.eauProfonde,
+      themeEffectif.eauProfonde,
       1,
       0,
       0,
@@ -2862,7 +3069,7 @@ export class PixiRenderer {
       graphiques,
       CASE_EAU,
       rayonInterieur,
-      this.theme.eau,
+      themeEffectif.eau,
       1,
       0,
       0,
@@ -2876,13 +3083,14 @@ export class PixiRenderer {
     const rayonBase = TAILLE_CASE_PX * CONFIG_RENDU.echelleRayonMontagne;
     const rayonContour = rayonBase * CONFIG_RENDU.echelleContourMontagne;
     const rayonSommet = rayonBase * CONFIG_RENDU.echelleSommetMontagne;
+    const themeEffectif = this.obtenirThemeEffectif();
 
     this.dessinerTerrainOrganique(
       graphiques,
       CASE_MONTAGNE,
       rayonContour,
-      this.theme.ombrePortee,
-      this.theme.alphaOmbrePortee,
+      themeEffectif.ombrePortee,
+      themeEffectif.alphaOmbrePortee,
       CONFIG_RENDU.decalageOmbreX,
       CONFIG_RENDU.decalageOmbreY,
     );
@@ -2901,7 +3109,7 @@ export class PixiRenderer {
       graphiques,
       CASE_MONTAGNE,
       rayonBase,
-      this.theme.montagne,
+      themeEffectif.montagne,
       1,
       0,
       0,
@@ -2911,7 +3119,7 @@ export class PixiRenderer {
       graphiques,
       CASE_MONTAGNE,
       rayonSommet,
-      this.theme.montagneSommet,
+      themeEffectif.montagneSommet,
       1,
       0,
       0,
@@ -3088,6 +3296,8 @@ export class PixiRenderer {
 
     this.calqueVignettage.clear();
 
+    const themeEffectif = this.obtenirThemeEffectif();
+
     for (let i = 0; i < nbAnneaux; i += 1) {
       const progression = i / (nbAnneaux - 1);
       const facteurRayon =
@@ -3096,11 +3306,11 @@ export class PixiRenderer {
           (CONFIG_RENDU.facteurRayonMaxVignette - CONFIG_RENDU.facteurRayonMinVignette);
       const rayonInterne = diagonale * facteurRayon;
       const alphaAnneau =
-        (this.theme.alphaVignettage / nbAnneaux) * (progression + 1);
+        (themeEffectif.alphaVignettage / nbAnneaux) * (progression + 1);
 
       this.calqueVignettage
         .rect(0, 0, largeur, hauteur)
-        .fill({ color: this.theme.vignettageCouleur, alpha: alphaAnneau })
+        .fill({ color: themeEffectif.vignettageCouleur, alpha: alphaAnneau })
         .circle(demiLargeur, demiHauteur, rayonInterne)
         .cut();
     }

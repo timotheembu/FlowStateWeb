@@ -1356,3 +1356,356 @@ body {
   opacity: 0;
   pointer-events: none;
 }
+
+/* Boutons Mode Nuit & Mode Daltonien */
+.btn-mode-nuit .icone-soleil-jour {
+  display: none;
+}
+
+.btn-mode-nuit.actif .icone-lune-nuit {
+  display: none;
+}
+
+.btn-mode-nuit.actif .icone-soleil-jour {
+  display: block;
+}
+
+.btn-mode-nuit.actif,
+.btn-mode-daltonien.actif {
+  background: #00f0ff;
+  color: #1e222b;
+  border-color: #1e222b;
+}
+
+/* Verrouillage progressif des villes */
+.colonne-liste-villes {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 18px;
+}
+
+.item-ville-editorial.verrouillee {
+  color: rgba(43, 46, 54, 0.22);
+}
+
+.badge-verrou-ville {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(30, 34, 43, 0.28);
+  background: rgba(244, 241, 234, 0.92);
+  color: #565d6b;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  vertical-align: middle;
+}
+
+.icone-svg-cadenas {
+  width: 14px;
+  height: 14px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.btn-lancer-ville.verrouille,
+.btn-lancer-ville:disabled {
+  background: #e3ded3;
+  color: #565d6b;
+  border-color: rgba(30, 34, 43, 0.35);
+  box-shadow: 0 3px 0 rgba(30, 34, 43, 0.22);
+  cursor: not-allowed;
+}
+
+.btn-lancer-ville.verrouille:hover,
+.btn-lancer-ville:disabled:hover {
+  background: #e3ded3;
+  transform: none;
+  box-shadow: 0 3px 0 rgba(30, 34, 43, 0.22);
+}
+
+/* Encart compact des records par ville */
+.encart-records-villes {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.92);
+  border: 2px solid #1e222b;
+  border-radius: 18px;
+  padding: 12px 16px;
+  box-shadow: 0 6px 0 #1e222b, 0 12px 24px rgba(30, 34, 43, 0.08);
+}
+
+.entete-records-villes {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.titre-records-villes {
+  font-size: 0.84rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #2b2e36;
+}
+
+.total-cumule-records {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #ff1493;
+  font-variant-numeric: tabular-nums;
+}
+
+.grille-records-villes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+}
+
+.ligne-record-ville {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: #faf8f5;
+  border: 1px solid rgba(30, 34, 43, 0.12);
+  font-size: 0.75rem;
+}
+
+.nom-record-ville {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 800;
+  color: #2b2e36;
+  white-space: nowrap;
+}
+
+.nom-record-ville.verrouille {
+  color: #7c8391;
+}
+
+.valeurs-record-ville {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: #565d6b;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pastille-record-mode {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #eae5d9;
+  color: #1e222b;
+  font-weight: 800;
+}
+
+.pastille-record-mode.blitz {
+  background: rgba(255, 107, 0, 0.16);
+  color: #cc5500;
+}
+
+/* Notification de déblocage au Game Over */
+.banniere-deblocage-gameover {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 2px solid #1e222b;
+  background: #e9fff1;
+  color: #165e2e;
+  font-size: 0.9rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.icone-svg-cadenas-ouvert {
+  width: 18px;
+  height: 18px;
+  display: block;
+  flex-shrink: 0;
+}
+
+/* Mode Nuit complet (#16181D) */
+body.mode-nuit {
+  background: #16181d;
+  color: #f3f4f6;
+}
+
+body.mode-nuit .ecran-selection-split {
+  background-color: #16181d;
+}
+
+body.mode-nuit .marque-selection,
+body.mode-nuit .titre-ville-selectionnee,
+body.mode-nuit .titre-modale,
+body.mode-nuit .valeur-stat,
+body.mode-nuit .titre-records-villes {
+  color: #f3f4f6;
+}
+
+body.mode-nuit .libelle-record-selection,
+body.mode-nuit .description-ville-selectionnee,
+body.mode-nuit .texte-modale,
+body.mode-nuit .etiquette-stat,
+body.mode-nuit .valeurs-record-ville {
+  color: #a0a7b7;
+}
+
+body.mode-nuit .pilule-record-selection,
+body.mode-nuit .carte-topographie-selection,
+body.mode-nuit .carte-action-ville,
+body.mode-nuit .barre-infos-topographie,
+body.mode-nuit .encart-records-villes,
+body.mode-nuit .boite-modale,
+body.mode-nuit .epingle-score,
+body.mode-nuit .bloc-horloge,
+body.mode-nuit .dock-outils,
+body.mode-nuit .btn-hud-rond:not(.actif) {
+  background: #1e212b;
+  color: #f3f4f6;
+  border-color: #343946;
+}
+
+body.mode-nuit .carte-topographie-selection,
+body.mode-nuit .carte-action-ville,
+body.mode-nuit .encart-records-villes {
+  box-shadow: 0 8px 0 #0b0c10, 0 18px 34px rgba(0, 0, 0, 0.45);
+}
+
+body.mode-nuit .apercu-topographique-conteneur {
+  background: #16181d;
+  border-bottom-color: #343946;
+}
+
+body.mode-nuit .badge-ressource-depart,
+body.mode-nuit .badge-score-ville,
+body.mode-nuit .selecteur-mode-jeu,
+body.mode-nuit .groupe-vitesses-horloge,
+body.mode-nuit .ligne-record-ville,
+body.mode-nuit .carte-stat,
+body.mode-nuit .carte-offre-lundi,
+body.mode-nuit .btn-inspection-lundi,
+body.mode-nuit .btn-pause-horloge:not(.en-pause),
+body.mode-nuit .badge-chrono-pause,
+body.mode-nuit .btn-dock:not(.actif):not(.edition-active) {
+  background: #22252d;
+  color: #f3f4f6;
+  border-color: #343946;
+}
+
+body.mode-nuit .btn-mode-jeu {
+  color: #a0a7b7;
+}
+
+body.mode-nuit .btn-mode-jeu.actif {
+  background: #343946;
+  color: #ffffff;
+}
+
+body.mode-nuit .btn-mode-jeu.actif[data-mode='blitz'] {
+  background: #ff6b00;
+  color: #ffffff;
+}
+
+body.mode-nuit .btn-vitesse-horloge {
+  color: #f3f4f6;
+}
+
+body.mode-nuit .btn-vitesse-horloge.actif {
+  background: #00f0ff;
+  color: #16181d;
+  border-color: #16181d;
+}
+
+body.mode-nuit .texte-jour,
+body.mode-nuit .valeur-record-selection,
+body.mode-nuit .nom-record-ville,
+body.mode-nuit .quantite-recompense-lundi,
+body.mode-nuit .pastille-passif {
+  color: #f3f4f6;
+}
+
+body.mode-nuit .cadran-horloge {
+  background: #22252d;
+  border-color: #a0a7b7;
+}
+
+body.mode-nuit .aiguille-horloge {
+  background: #f3f4f6;
+}
+
+body.mode-nuit .item-ville-editorial {
+  color: rgba(243, 244, 246, 0.28);
+}
+
+body.mode-nuit .item-ville-editorial:hover,
+body.mode-nuit .item-ville-editorial.actif {
+  color: #ffffff;
+}
+
+body.mode-nuit .badge-verrou-ville {
+  background: #22252d;
+  color: #a0a7b7;
+  border-color: #343946;
+}
+
+body.mode-nuit .pastille-record-mode {
+  background: #343946;
+  color: #f3f4f6;
+}
+
+body.mode-nuit .pastille-record-mode.blitz {
+  background: rgba(255, 107, 0, 0.26);
+  color: #ff9447;
+}
+
+body.mode-nuit .btn-lancer-ville {
+  background: #343946;
+  border-color: #0b0c10;
+  box-shadow: 0 5px 0 #0b0c10;
+}
+
+body.mode-nuit .btn-lancer-ville:hover {
+  background: #ff1493;
+}
+
+body.mode-nuit .btn-lancer-ville.verrouille,
+body.mode-nuit .btn-lancer-ville:disabled {
+  background: #22252d;
+  color: #7c8391;
+  border-color: #343946;
+}
+
+body.mode-nuit .btn-secondaire {
+  background: #2a2e39;
+  color: #f3f4f6;
+}
+
+body.mode-nuit .btn-primaire {
+  background: #ff1493;
+  color: #ffffff;
+}
+
+body.mode-nuit .banniere-deblocage-gameover {
+  background: #173624;
+  color: #7effad;
+  border-color: #39ff14;
+}
+
+@media (max-width: 720px) {
+  .grille-records-villes {
+    grid-template-columns: 1fr;
+  }
+}

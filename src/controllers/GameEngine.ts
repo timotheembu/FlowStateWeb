@@ -38,6 +38,7 @@ export interface DetailsGameOver {
   readonly trajetsEffectues: number;
   readonly meilleurScore: number;
   readonly nouveauRecord: boolean;
+  readonly villesDebloquees: readonly IdentifiantCarte[];
 }
 
 export interface CallbacksGameEngine {
@@ -610,7 +611,7 @@ export class GameEngine {
     this.assignerTrajetsDisponibles();
 
     for (const voiture of this.voitures) {
-      voiture.mettreAJour(dtEffectif, this.voitures, this.grille);
+      voiture.mettreAJour(dtEffectif, this.grille);
     }
 
     const casesOccupees = new Set<string>();
@@ -2241,9 +2242,10 @@ export class GameEngine {
     this.usineSatureeDefaite = usineSaturee;
     this.joursTenusDefaite = this.joursTotauxEcoules + 1;
     this.trajetsEffectuesDefaite = this.scoreActuel;
-    const nouveauRecord = this.scoreManager.enregistrerScore(
+    const resultatFin = this.scoreManager.enregistrerFinDePartie(
       this.carteId,
       this.scoreActuel,
+      this.joursTenusDefaite,
       this.modeJeu,
     );
     const meilleurScore = this.scoreManager.obtenirMeilleurScore(
@@ -2255,7 +2257,8 @@ export class GameEngine {
       joursTenus: this.joursTenusDefaite,
       trajetsEffectues: this.trajetsEffectuesDefaite,
       meilleurScore,
-      nouveauRecord,
+      nouveauRecord: resultatFin.nouveauRecord,
+      villesDebloquees: resultatFin.villesDebloquees,
     });
   }
 

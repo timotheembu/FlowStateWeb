@@ -82,6 +82,56 @@ export const COULEURS_RESEAU: Record<CouleurReseau, DefinitionCouleurReseau> = {
   },
 };
 
+export type SymboleDaltonien =
+  | 'CERCLE'
+  | 'TRIANGLE'
+  | 'CARRE'
+  | 'LOSANGE'
+  | 'CROIX';
+
+export const SYMBOLES_DALTONIEN: Record<CouleurReseau, SymboleDaltonien> = {
+  magenta: 'CERCLE',
+  turquoise: 'TRIANGLE',
+  orange: 'CARRE',
+  violet: 'LOSANGE',
+  vert_lime: 'CROIX',
+};
+
+export const CONFIG_MODE_DALTONIEN = {
+  couleurSymbole: 0xffffff,
+  couleurContourSymbole: COULEUR_CONTOUR_VECTORIEL,
+  epaisseurContourSymbolePx: 1.5,
+  rayonSymboleMaisonPx: 5.2,
+  rayonSymboleUsinePx: 6.4,
+  rayonSymboleVoiturePx: 3.1,
+  facteurEpaisseurCroix: 0.55,
+  decalageSymboleUsineXPx: 16,
+  decalageSymboleUsineYPx: 16,
+  facteurHauteurTriangleHaut: 1.05,
+  facteurHauteurTriangleBas: 0.85,
+  facteurLargeurTriangle: 0.95,
+} as const;
+
+export const PALETTE_NUIT = {
+  fondExterieur: 0x16181d,
+  fondExterieurCss: '#16181D',
+  fondTerrain: 0x16181d,
+  ligneGrille: 0x22252d,
+  alphaLigneGrille: 0.85,
+  asphalteRoute: 0x343946,
+  bordureRoute: 0x4b5263,
+  contourRoute: 0x0d0f14,
+  ilotRondPoint: 0x1e222b,
+  eau: 0x232b4d,
+  eauProfonde: 0x1a203b,
+  montagne: 0x2a2e39,
+  montagneSommet: 0x393f4f,
+  ombrePortee: 0x07080b,
+  alphaOmbrePortee: 0.38,
+  vignettageCouleur: 0x07080b,
+  alphaVignettage: 0.24,
+} as const;
+
 export type IdentifiantTheme = 'creme_sauge' | 'corail_lagon' | 'mode_nuit';
 
 export type IdentifiantCarte =
@@ -242,10 +292,18 @@ export interface ParametresPolygoneTerrain {
   readonly sommets: readonly PointTopographique[];
 }
 
+export const SEUIL_DEBLOCAGE_PARIS = 0;
+export const SEUIL_DEBLOCAGE_AMSTERDAM = 0;
+export const SEUIL_DEBLOCAGE_ZURICH = 150;
+export const SEUIL_DEBLOCAGE_NEW_YORK = 300;
+export const SEUIL_DEBLOCAGE_TOKYO = 500;
+export const SEUIL_DEBLOCAGE_STOCKHOLM = 750;
+
 export interface DefinitionCarte {
   readonly id: IdentifiantCarte;
   readonly nom: string;
   readonly description: string;
+  readonly scoreDeblocage: number;
   readonly couleurEnteteCss: string;
   readonly themeParDefaut: IdentifiantTheme;
   readonly variantesThemes: readonly [
@@ -288,6 +346,7 @@ export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
     nom: 'Paris',
     description:
       'Îles centrales et trafic convergent autour de la Seine et du canal Saint-Martin.',
+    scoreDeblocage: SEUIL_DEBLOCAGE_PARIS,
     couleurEnteteCss: '#FF1493',
     themeParDefaut: 'creme_sauge',
     variantesThemes: ['creme_sauge', 'mode_nuit', 'corail_lagon'],
@@ -382,6 +441,7 @@ export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
     nom: 'Amsterdam',
     description:
       'Quatre canaux concentriques en éventail découpant le cœur historique en îlots.',
+    scoreDeblocage: SEUIL_DEBLOCAGE_AMSTERDAM,
     couleurEnteteCss: '#FF6B00',
     themeParDefaut: 'creme_sauge',
     variantesThemes: ['creme_sauge', 'corail_lagon', 'mode_nuit'],
@@ -454,6 +514,7 @@ export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
     nom: 'Zurich',
     description:
       'Grand lac au sud-est, vallée étroite de la Limmat et versants alpins escarpés.',
+    scoreDeblocage: SEUIL_DEBLOCAGE_ZURICH,
     couleurEnteteCss: '#7B2CBF',
     themeParDefaut: 'creme_sauge',
     variantesThemes: ['creme_sauge', 'mode_nuit', 'corail_lagon'],
@@ -528,6 +589,7 @@ export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
     nom: 'New York',
     description:
       'Presqu’île diagonale de Manhattan entre Hudson, East River et grandes rives.',
+    scoreDeblocage: SEUIL_DEBLOCAGE_NEW_YORK,
     couleurEnteteCss: '#00B8C4',
     themeParDefaut: 'creme_sauge',
     variantesThemes: ['creme_sauge', 'mode_nuit', 'corail_lagon'],
@@ -579,6 +641,7 @@ export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
     nom: 'Tokyo',
     description:
       'Baie portuaire découpée, rivière Sumida et contreforts escarpés du Mont Takao.',
+    scoreDeblocage: SEUIL_DEBLOCAGE_TOKYO,
     couleurEnteteCss: '#E11D48',
     themeParDefaut: 'creme_sauge',
     variantesThemes: ['creme_sauge', 'mode_nuit', 'corail_lagon'],
@@ -658,6 +721,7 @@ export const CARTES_DISPONIBLES: Record<IdentifiantCarte, DefinitionCarte> = {
     nom: 'Stockholm',
     description:
       'Archipel d’îles rocheuses et grands chenaux maritimes exigeant ponts et autoroutes.',
+    scoreDeblocage: SEUIL_DEBLOCAGE_STOCKHOLM,
     couleurEnteteCss: '#2563EB',
     themeParDefaut: 'corail_lagon',
     variantesThemes: ['corail_lagon', 'creme_sauge', 'mode_nuit'],
@@ -1123,6 +1187,8 @@ export const CONFIG_SAUVEGARDE = {
   cleLocalStorage: 'flowstate_scores_v1',
   cleAudioMuet: 'flowstate_audio_muet_v1',
   cleTutorielTermine: 'flowstate_tutoriel_vu_v1',
+  cleModeNuit: 'flowstate_mode_nuit_v1',
+  cleModeDaltonien: 'flowstate_mode_daltonien_v1',
 } as const;
 
 export const CONFIG_AUDIO = {
@@ -1203,19 +1269,6 @@ export const SEUIL_APPROCHE_CAPTEUR_FEU = 0.15;
 export const DISTANCE_ARRET_FEU = 0.62;
 export const DISTANCE_DECELERATION_FEU = 1.45;
 export const DISTANCE_ENGAGEMENT_FEU = 0.44;
-export const DISTANCE_ARRET_ENTREE_ROND_POINT = 0.68;
-export const DISTANCE_APPROCHE_ROND_POINT = 1.25;
-export const ANGLE_CONFLIT_INSERTION_ROND_POINT_RAD = Math.PI * 0.65;
-export const MARGE_RAYON_ANNEAU_DETECTION_CASES = 0.28;
-export const DELAI_MAX_PRIORITE = 1.4;
-export const DISTANCE_DETECTION_PRIORITE_DROITE_CASES = 1.15;
-export const SEUIL_ALIGNEMENT_BRANCHE_DROITE = 0.35;
-export const SEUIL_APPROCHE_BRANCHE_DROITE = 0.2;
-export const DISTANCE_ARRET_INTERSECTION_CASES = 0.58;
-export const RAYON_SATURATION_SORTIE_CARREFOUR_CASES = 0.55;
-export const SEUIL_ALIGNEMENT_SORTIE_CARREFOUR = 0.25;
-export const DELAI_MAX_ANTI_GRIDLOCK_SEC = 2.0;
-export const FACTEUR_DEPARTAGE_DELAI_PRIORITE = 0.7;
 
 export const CONFIG_INFRASTRUCTURES = {
   stockInitialPonts: STOCK_PONTS_INITIAL,
@@ -1233,21 +1286,6 @@ export const CONFIG_INFRASTRUCTURES = {
   distanceArretFeuCases: DISTANCE_ARRET_FEU,
   distanceDecelerationFeuCases: DISTANCE_DECELERATION_FEU,
   distanceEngagementFeuCases: DISTANCE_ENGAGEMENT_FEU,
-  distanceArretEntreeRondPointCases: DISTANCE_ARRET_ENTREE_ROND_POINT,
-  distanceApprocheRondPointCases: DISTANCE_APPROCHE_ROND_POINT,
-  angleConflitInsertionRondPointRad: ANGLE_CONFLIT_INSERTION_ROND_POINT_RAD,
-  margeRayonAnneauDetectionCases: MARGE_RAYON_ANNEAU_DETECTION_CASES,
-  delaiMaxPrioriteSec: DELAI_MAX_PRIORITE,
-  distanceDetectionPrioriteDroiteCases:
-    DISTANCE_DETECTION_PRIORITE_DROITE_CASES,
-  seuilAlignementBrancheDroite: SEUIL_ALIGNEMENT_BRANCHE_DROITE,
-  seuilApprocheBrancheDroite: SEUIL_APPROCHE_BRANCHE_DROITE,
-  distanceArretIntersectionCases: DISTANCE_ARRET_INTERSECTION_CASES,
-  rayonSaturationSortieCarrefourCases:
-    RAYON_SATURATION_SORTIE_CARREFOUR_CASES,
-  seuilAlignementSortieCarrefour: SEUIL_ALIGNEMENT_SORTIE_CARREFOUR,
-  delaiMaxAntiGridlockSec: DELAI_MAX_ANTI_GRIDLOCK_SEC,
-  facteurDepartageDelaiPriorite: FACTEUR_DEPARTAGE_DELAI_PRIORITE,
   multiplicateurVitesseAutoroute: 2.0,
   coutAutorouteAStarParCase: 0.45,
 } as const;
@@ -1391,42 +1429,25 @@ export const CONFIG_ROUTES = {
   alphaTiretsFantome: ALPHA_TIRETS_FANTOME,
 } as const;
 
-export const FACTEUR_RALENTISSEMENT_INTERSECTION = 0.45;
-export const FACTEUR_VITESSE_ROND_POINT = 0.9;
 export const FACTEUR_VITESSE_FEU_VERT = 0.95;
-export const DISTANCE_APPROCHE_INTERSECTION_CASES = 0.85;
-export const RAYON_CONFLIT_INTERSECTION_CASES = 0.42;
-export const SEUIL_CONFLIT_BRANCHE_INTERSECTION = 0.65;
-export const FACTEUR_RAYON_ENGAGEMENT_INTERSECTION = 0.5;
-export const DUREE_MAX_ARRET_CONFLIT_INTERSECTION_SEC = 0.75;
 export const ACCELERATION_VOITURE = 4.2;
 export const DECELERATION_VOITURE = 8.5;
-export const DISTANCE_SECURITE_VOITURE = 28;
-export const DISTANCE_ANTICIPATION_SUIVI_PX = 52;
 export const VITESSE_ROTATION_ANGLE = 11.0;
 export const RAYON_COURBURE_VIRAGE_CASES = 0.34;
 export const NB_SOUS_SEGMENTS_VIRAGE = 4;
 export const SEUIL_ANGLE_VIRAGE_LISSAGE_RAD = 0.25;
 export const FACTEUR_MAX_COUPE_VIRAGE = 0.45;
-export const SEUIL_VITESSE_ARRET = 0.15;
-export const RAYON_COULOIR_SUIVI_CASES = 0.44;
-export const FACTEUR_SUIVI_VITESSE_PRECEDENT = 0.92;
 
 export const CONFIG_ENTITES = {
   voituresParMaison: VOITURES_PAR_MAISON,
   vitesseVoitureCasesParSec: 3.4,
   accelerationVoiture: ACCELERATION_VOITURE,
   decelerationVoiture: DECELERATION_VOITURE,
-  distanceSecuriteVoitureCases: DISTANCE_SECURITE_VOITURE / TAILLE_CASE_PX,
-  distanceAnticipationSuiviCases: DISTANCE_ANTICIPATION_SUIVI_PX / TAILLE_CASE_PX,
   vitesseRotationAngle: VITESSE_ROTATION_ANGLE,
   rayonCourbureVirageCases: RAYON_COURBURE_VIRAGE_CASES,
   nbSousSegmentsVirage: NB_SOUS_SEGMENTS_VIRAGE,
   seuilAngleVirageLissageRad: SEUIL_ANGLE_VIRAGE_LISSAGE_RAD,
   facteurMaxCoupeVirage: FACTEUR_MAX_COUPE_VIRAGE,
-  seuilVitesseArret: SEUIL_VITESSE_ARRET,
-  rayonCouloirSuiviCases: RAYON_COULOIR_SUIVI_CASES,
-  facteurSuiviVitessePrecedent: FACTEUR_SUIVI_VITESSE_PRECEDENT,
   deportVoieAutorouteCases: DEPORT_VOIE_AUTOROUTE / TAILLE_CASE_PX,
   dureeArretUsineSec: 1.5,
   dureeReposMaisonSec: DUREE_REPOS_MAISON,
@@ -1435,19 +1456,7 @@ export const CONFIG_ENTITES = {
   delaiPremiereDemandeSec: 1.5,
   maxDemandesParUsine: SEUIL_DEFAITE_USINE,
   maxDemandesParUsineNiveau2: SEUIL_DEFAITE_USINE_NIV2,
-  distanceDetectionTraficCases: 0.75,
-  distanceArretTraficCases: 0.42,
-  facteurRalentissementTrafic: 0.35,
-  seuilMemeSensProduitScalaire: 0.5,
-  facteurRalentissementIntersection: FACTEUR_RALENTISSEMENT_INTERSECTION,
-  facteurVitesseRondPoint: FACTEUR_VITESSE_ROND_POINT,
   facteurVitesseFeuVert: FACTEUR_VITESSE_FEU_VERT,
-  distanceApprocheIntersectionCases: DISTANCE_APPROCHE_INTERSECTION_CASES,
-  rayonConflitIntersectionCases: RAYON_CONFLIT_INTERSECTION_CASES,
-  seuilConflitBrancheIntersection: SEUIL_CONFLIT_BRANCHE_INTERSECTION,
-  facteurRayonEngagementIntersection: FACTEUR_RAYON_ENGAGEMENT_INTERSECTION,
-  dureeMaxArretConflitIntersectionSec:
-    DUREE_MAX_ARRET_CONFLIT_INTERSECTION_SEC,
   seuilArriveeEtapeCases: 0.05,
   seuilDistanceNulle: 0.0001,
   rayonTrajectoireRondPointCases: 0.42,
