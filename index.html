@@ -390,9 +390,29 @@
           <span class="marque-selection">FlowState</span>
         </div>
 
-        <div class="pilule-record-selection" aria-label="Record global">
-          <span class="libelle-record-selection">Record global</span>
-          <strong id="record-global-menu" class="valeur-record-selection">0</strong>
+        <div class="droite-entete-selection">
+          <div class="pilule-record-selection" aria-label="Record global">
+            <span class="libelle-record-selection">Record global</span>
+            <strong id="record-global-menu" class="valeur-record-selection">0</strong>
+          </div>
+          <button
+            id="btn-audio-menu"
+            class="btn-hud-rond btn-audio-hud"
+            type="button"
+            title="Son actif / Muet [M]"
+            aria-label="Activer ou couper le son"
+          >
+            <svg viewBox="0 0 24 24" class="icone-svg-hud icone-son-actif" aria-hidden="true">
+              <path d="M4 9.5H8L13 5V19L8 14.5H4Z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+              <path d="M16.5 8.5C17.8 9.8 18.4 10.9 18.4 12C18.4 13.1 17.8 14.2 16.5 15.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              <path d="M19 6C21 8.1 21.8 10 21.8 12C21.8 14 21 15.9 19 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <svg viewBox="0 0 24 24" class="icone-svg-hud icone-son-muet" aria-hidden="true">
+              <path d="M4 9.5H8L13 5V19L8 14.5H4Z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+              <line x1="16.5" y1="9" x2="21.5" y2="15" stroke="#ff1493" stroke-width="2.2" stroke-linecap="round" />
+              <line x1="21.5" y1="9" x2="16.5" y2="15" stroke="#ff1493" stroke-width="2.2" stroke-linecap="round" />
+            </svg>
+          </button>
         </div>
       </header>
 
@@ -412,6 +432,15 @@
               <span id="meilleur-score-ville" class="badge-score-ville">Record : 0</span>
             </div>
             <p id="description-ville-selectionnee" class="description-ville-selectionnee"></p>
+            <div id="selecteur-mode-jeu" class="selecteur-mode-jeu" role="group" aria-label="Mode de jeu">
+              <button class="btn-mode-jeu actif" data-mode="classique" type="button">Classique</button>
+              <button class="btn-mode-jeu" data-mode="blitz" type="button">
+                <svg viewBox="0 0 16 16" class="icone-svg-blitz" aria-hidden="true">
+                  <path d="M9.5 1.5L3.5 9H8L6.5 14.5L12.5 7H8Z" fill="currentColor" stroke="currentColor" stroke-width="0.9" stroke-linejoin="round" />
+                </svg>
+                <span>Blitz</span>
+              </button>
+            </div>
             <button id="btn-lancer-ville" class="btn-lancer-ville" type="button">
               <span>Jouer</span>
               <svg viewBox="0 0 20 20" class="icone-svg-lecture-bouton" aria-hidden="true">
@@ -436,6 +465,12 @@
       </button>
 
       <div class="hud-haut-droite">
+        <div id="badge-mode-jeu" class="badge-mode-jeu" aria-label="Mode de jeu actif">
+          <svg viewBox="0 0 16 16" class="icone-svg-blitz" aria-hidden="true">
+            <path d="M9.5 1.5L3.5 9H8L6.5 14.5L12.5 7H8Z" fill="currentColor" stroke="currentColor" stroke-width="0.9" stroke-linejoin="round" />
+          </svg>
+          <span id="texte-badge-mode-jeu">Classique</span>
+        </div>
         <div class="epingle-score" title="Trajets effectués">
           <svg viewBox="0 0 20 20" class="icone-svg-epingle" aria-hidden="true">
             <circle cx="10" cy="10" r="6.5" fill="#ff1493" stroke="#1e222b" stroke-width="2" />
@@ -471,37 +506,110 @@
             </svg>
             <span id="texte-chrono-pause" class="texte-chrono-pause">15s</span>
           </div>
-          <button
-            id="btn-vitesse-x2"
-            class="btn-vitesse-horloge"
-            type="button"
-            title="Vitesse accélérée x2 [2] / normale [1]"
-            aria-label="Basculer la vitesse x2"
-          >
-            <svg viewBox="0 0 22 16" class="icone-svg-vitesse" aria-hidden="true">
-              <path d="M2.5 3.2L9.5 8L2.5 12.8Z" fill="currentColor" />
-              <path d="M11.5 3.2L18.5 8L11.5 12.8Z" fill="currentColor" />
-            </svg>
-            <span class="libelle-vitesse-x2">x2</span>
-          </button>
+          <div class="groupe-vitesses-horloge" role="group" aria-label="Contrôle de vitesse">
+            <button
+              id="btn-vitesse-x1"
+              class="btn-vitesse-horloge actif"
+              type="button"
+              title="Vitesse normale 1x [1]"
+              aria-label="Vitesse normale 1x"
+            >
+              <svg viewBox="0 0 12 14" class="icone-svg-vitesse-compacte" aria-hidden="true">
+                <path d="M2 2.5L10.5 7L2 11.5Z" fill="currentColor" />
+              </svg>
+            </button>
+            <button
+              id="btn-vitesse-x2"
+              class="btn-vitesse-horloge"
+              type="button"
+              title="Vitesse rapide 2x [2]"
+              aria-label="Vitesse rapide 2x"
+            >
+              <svg viewBox="0 0 18 14" class="icone-svg-vitesse-compacte" aria-hidden="true">
+                <path d="M1.5 2.5L8.5 7L1.5 11.5Z" fill="currentColor" />
+                <path d="M9.5 2.5L16.5 7L9.5 11.5Z" fill="currentColor" />
+              </svg>
+            </button>
+            <button
+              id="btn-vitesse-x3"
+              class="btn-vitesse-horloge"
+              type="button"
+              title="Vitesse ultra 3x [3]"
+              aria-label="Vitesse ultra 3x"
+            >
+              <svg viewBox="0 0 24 14" class="icone-svg-vitesse-compacte" aria-hidden="true">
+                <path d="M1 2.5L7.5 7L1 11.5Z" fill="currentColor" />
+                <path d="M8.5 2.5L15 7L8.5 11.5Z" fill="currentColor" />
+                <path d="M16 2.5L22.5 7L16 11.5Z" fill="currentColor" />
+              </svg>
+            </button>
+          </div>
           <span id="texte-jour" class="texte-jour">LUN</span>
           <div class="cadran-horloge">
             <div id="aiguille-horloge" class="aiguille-horloge"></div>
           </div>
         </div>
+        <button
+          id="btn-audio-hud"
+          class="btn-hud-rond btn-audio-hud"
+          type="button"
+          title="Son actif / Muet [M]"
+          aria-label="Activer ou couper le son"
+        >
+          <svg viewBox="0 0 24 24" class="icone-svg-hud icone-son-actif" aria-hidden="true">
+            <path d="M4 9.5H8L13 5V19L8 14.5H4Z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+            <path d="M16.5 8.5C17.8 9.8 18.4 10.9 18.4 12C18.4 13.1 17.8 14.2 16.5 15.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            <path d="M19 6C21 8.1 21.8 10 21.8 12C21.8 14 21 15.9 19 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+          <svg viewBox="0 0 24 24" class="icone-svg-hud icone-son-muet" aria-hidden="true">
+            <path d="M4 9.5H8L13 5V19L8 14.5H4Z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+            <line x1="16.5" y1="9" x2="21.5" y2="15" stroke="#ff1493" stroke-width="2.2" stroke-linecap="round" />
+            <line x1="21.5" y1="9" x2="16.5" y2="15" stroke="#ff1493" stroke-width="2.2" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="overlay-tutoriel-visuel" class="overlay-tutoriel-visuel masque" aria-hidden="true">
+        <svg id="svg-tutoriel-visuel" class="svg-tutoriel-visuel" viewBox="0 0 1280 720" preserveAspectRatio="none">
+          <g id="tuto-phase-liaison">
+            <line id="tuto-ligne-guide" x1="0" y1="0" x2="0" y2="0" class="tuto-ligne-guide" />
+            <circle id="tuto-anneau-maison" cx="0" cy="0" r="24" class="tuto-anneau-depart" />
+            <circle id="tuto-anneau-usine" cx="0" cy="0" r="28" class="tuto-anneau-arrivee" />
+            <g id="tuto-curseur-glissement">
+              <rect x="-10" y="-14" width="20" height="28" rx="9" fill="#ffffff" stroke="#1e222b" stroke-width="2.2" />
+              <path d="M-10 -2 A10 10 0 0 1 0 -14 L0 -2 Z" fill="#ff1493" stroke="#1e222b" stroke-width="1.6" />
+              <line x1="0" y1="-14" x2="0" y2="-2" stroke="#1e222b" stroke-width="1.8" />
+              <line x1="-10" y1="-2" x2="10" y2="-2" stroke="#1e222b" stroke-width="1.8" />
+              <path d="M-18 -18 L-6 -14 L-12 -10 L-14 -4 Z" fill="#1e222b" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round" />
+            </g>
+          </g>
+          <g id="tuto-phase-gomme" class="masque">
+            <g id="tuto-curseur-gomme">
+              <circle cx="0" cy="0" r="22" class="tuto-anneau-gomme" />
+              <rect x="-10" y="-14" width="20" height="28" rx="9" fill="#ffffff" stroke="#1e222b" stroke-width="2.2" />
+              <path d="M0 -14 A10 10 0 0 1 10 -2 L0 -2 Z" fill="#ff1493" stroke="#1e222b" stroke-width="1.6" />
+              <line x1="0" y1="-14" x2="0" y2="-2" stroke="#1e222b" stroke-width="1.8" />
+              <line x1="-10" y1="-2" x2="10" y2="-2" stroke="#1e222b" stroke-width="1.8" />
+              <g transform="translate(14, -18) scale(0.78)">
+                <path d="M 5 18 L 15 8 A 2.5 2.5 0 0 1 18.5 8 L 22.5 12 A 2.5 2.5 0 0 1 22.5 15.5 L 16 22 L 9 22 L 5 18 Z" fill="#faf8f5" stroke="#1e222b" stroke-width="2" stroke-linejoin="round" />
+                <path d="M 12.5 10.5 L 18.5 16.5 L 22.5 12.5 A 2 2 0 0 0 22.5 9.7 L 19.3 6.5 A 2 2 0 0 0 16.5 6.5 Z" fill="#ff1493" stroke="#1e222b" stroke-width="2" stroke-linejoin="round" />
+              </g>
+            </g>
+          </g>
+        </svg>
       </div>
 
       <nav class="dock-outils" aria-label="Outils de construction">
-        <button id="btn-outil-route" class="btn-dock actif" data-outil="ROUTE" type="button" title="Route" aria-label="Outil Route">
+        <button id="btn-outil-route" class="btn-dock actif" data-outil="ROUTE" type="button" title="Route [R]" aria-label="Outil Route">
           <svg viewBox="0 0 32 32" class="icone-svg-dock" aria-hidden="true">
             <rect x="3" y="9" width="26" height="14" rx="2.5" fill="#1e222b" />
             <rect x="4" y="10.5" width="24" height="11" rx="1.5" fill="#8d95a5" />
             <rect x="4" y="12" width="24" height="8" rx="1" fill="#2b2e36" />
           </svg>
-          <span id="stock-routes" class="badge-stock badge-stock-routes">20</span>
+          <span id="stock-routes" class="badge-stock badge-stock-routes">15</span>
         </button>
 
-        <button id="btn-outil-feu" class="btn-dock" data-outil="FEU_CIRCULATION" type="button" title="Feu de circulation [2]" aria-label="Outil Feu de circulation">
+        <button id="btn-outil-feu" class="btn-dock" data-outil="FEU_CIRCULATION" type="button" title="Feu de circulation" aria-label="Outil Feu de circulation">
           <svg viewBox="0 0 32 32" class="icone-svg-dock" aria-hidden="true">
             <rect x="10" y="3" width="12" height="26" rx="4" fill="#2b2e36" stroke="#1e222b" stroke-width="2" />
             <circle cx="16" cy="9.2" r="2.7" fill="#ff3b5c" />
@@ -511,7 +619,7 @@
           <span id="stock-feux" class="badge-stock">0</span>
         </button>
 
-        <button id="btn-outil-rond-point" class="btn-dock" data-outil="ROND_POINT" type="button" title="Rond-point [3]" aria-label="Outil Rond-point">
+        <button id="btn-outil-rond-point" class="btn-dock" data-outil="ROND_POINT" type="button" title="Rond-point" aria-label="Outil Rond-point">
           <svg viewBox="0 0 32 32" class="icone-svg-dock" aria-hidden="true">
             <line x1="16" y1="2" x2="16" y2="30" stroke="#1e222b" stroke-width="7.5" stroke-linecap="round" />
             <line x1="2" y1="16" x2="30" y2="16" stroke="#1e222b" stroke-width="7.5" stroke-linecap="round" />

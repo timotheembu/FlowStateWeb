@@ -3,6 +3,7 @@ import {
   CASE_MAISON,
   CASE_USINE,
   CASE_VIDE,
+  CONFIG_MODE_BLITZ,
   CONFIG_ONDE_APPARITION,
   CONFIG_PROGRESSION,
   CONFIG_RENDU,
@@ -14,6 +15,7 @@ import {
   IdentifiantTheme,
   LARGEUR_DOUBLE_USINE_CASES,
   LARGEUR_USINE_CASES,
+  ModeJeu,
   NIVEAU_USINE_INITIAL,
   ORDRE_COULEURS_RESEAU,
   OffreHebdomadaire,
@@ -22,6 +24,7 @@ import {
   VITESSE_SIMULATION_NORMALE,
   VITESSE_SIMULATION_PAUSE,
   VITESSE_SIMULATION_RAPIDE,
+  VITESSE_SIMULATION_X3,
   VitesseSimulation,
 } from '../config';
 import { Maison, Usine, Voiture } from '../models/Entity';
@@ -46,6 +49,9 @@ export interface CallbacksGameEngine {
     centreQuartier?: CoordonneesGrille,
     progressionExpansion?: number,
   ) => void;
+  readonly surLivraisonUsine?: () => void;
+  readonly surNouvelleSemaine?: () => void;
+  readonly surAlerteSaturationUsine?: () => void;
 }
 
 export interface OndeApparition {
@@ -75,6 +81,7 @@ export class GameEngine {
   private grille: Grille;
   private carteId: IdentifiantCarte;
   private themeId: IdentifiantTheme;
+  private modeJeu: ModeJeu;
   private maisons: Maison[];
   private usines: Usine[];
   private voitures: Voiture[];
@@ -91,7 +98,8 @@ export class GameEngine {
   private vitesseSimulation: VitesseSimulation;
   private vitesseAvantPause:
     | typeof VITESSE_SIMULATION_NORMALE
-    | typeof VITESSE_SIMULATION_RAPIDE;
+    | typeof VITESSE_SIMULATION_RAPIDE
+    | typeof VITESSE_SIMULATION_X3;
   private choixHebdomadaireActif: boolean;
   private estGameOver: boolean;
   private usineSatureeDefaite: Usine | null;
@@ -119,6 +127,7 @@ export class GameEngine {
     this.callbacks = callbacks;
     this.carteId = carteInitiale;
     this.themeId = themeInitial;
+    this.modeJeu = CONFIG_MODE_BLITZ.modeParDefaut;
     this.grille = new Grille(carteInitiale);
     this.maisons = [];
     this.usines = [];
@@ -170,6 +179,55 @@ export class GameEngine {
     return this.themeId;
   }
 
+  public obtenirModeJeu(): ModeJeu {
+    return this.modeJeu;
+  }
+
+  public estPremierBatimentRelie(): boolean {
+    if (this.maisons.length === 0 || this.usines.length === 0) {
+      return false;
+    }
+    const premiereMaison = this.maisons[0];
+    for (const usine of this.usines) {
+      if (usine.couleur !== premiereMaison.couleur) {
+        continue;
+      }
+      const chemin = trouverCheminAvecCout(
+        this.grille,
+        { x: premiereMaison.x, y: premiereMaison.y },
+        {
+          x: usine.caseAncrageSortie.x,
+          y: usine.caseAncrageSortie.y,
+        },
+      );
+      if (chemin !== null) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private obtenirDureeJourActuelleSec(): number {
+    if (this.modeJeu === 'blitz') {
+      return CONFIG_MODE_BLITZ.dureeJourneeSec;
+    }
+    return CONFIG_TEMPS_ET_RECOMPENSES.dureeJourneeSec;
+  }
+
+  private obtenirFrequenceBonusActuelleSemaines(): number {
+    if (this.modeJeu === 'blitz') {
+      return CONFIG_MODE_BLITZ.frequenceBonusSemaines;
+    }
+    return CONFIG_TEMPS_ET_RECOMPENSES.frequenceBonusSemaines;
+  }
+
+  private obtenirFacteurCadenceActuel(): number {
+    if (this.modeJeu === 'blitz') {
+      return CONFIG_MODE_BLITZ.facteurCadence;
+    }
+    return 1;
+  }
+
   public obtenirMaisons(): readonly Maison[] {
     return this.maisons;
   }
@@ -195,7 +253,7 @@ export class GameEngine {
   }
 
   public obtenirProgressionJour(): number {
-    return this.chronoJourSec / CONFIG_TEMPS_ET_RECOMPENSES.dureeJourneeSec;
+    return this.chronoJourSec / this.obtenirDureeJourActuelleSec();
   }
 
   public estEnCoursDePartie(): boolean {
@@ -314,10 +372,22 @@ export class GameEngine {
   public demarrerNouvellePartie(
     carteId: IdentifiantCarte,
     themeId: IdentifiantTheme,
+    modeJeu: ModeJeu = CONFIG_MODE_BLITZ.modeParDefaut,
   ): void {
     this.carteId = carteId;
     this.themeId = themeId;
+    this.modeJeu = modeJeu;
     this.grille = new Grille(carteId);
+    if (this.modeJeu === 'blitz') {
+      this.grille.crediterBonus(
+        'ROND_POINT',
+        CONFIG_MODE_BLITZ.stockInitialRondsPoints,
+      );
+      this.grille.crediterBonus(
+        'FEU_CIRCULATION',
+        CONFIG_MODE_BLITZ.stockInitialFeux,
+      );
+    }
     this.maisons = [];
     this.usines = [];
     this.voitures = [];
@@ -345,8 +415,9 @@ export class GameEngine {
       CONFIG_PROGRESSION.zoneVisibleInitialeCases;
     this.chronoSpawnSec = 0;
     this.intervalleSpawnActuelSec =
-      CONFIG_PROGRESSION.intervalleSpawnInitialSec *
-      this.obtenirFacteurIntervalleSpawnCarte();
+      (CONFIG_PROGRESSION.intervalleSpawnInitialSec *
+        this.obtenirFacteurIntervalleSpawnCarte()) /
+      this.obtenirFacteurCadenceActuel();
     this.indiceCouleurSuivante = 0;
     this.compteurEntites = 0;
     this.compteurOrdreUsines = 0;
@@ -415,10 +486,13 @@ export class GameEngine {
     }
 
     const dtEffectif = dtSecondes * this.vitesseSimulation;
+    const dureeJour = this.obtenirDureeJourActuelleSec();
+    const frequenceBonus = this.obtenirFrequenceBonusActuelleSemaines();
+    const facteurCadence = this.obtenirFacteurCadenceActuel();
 
     this.chronoJourSec += dtEffectif;
-    if (this.chronoJourSec >= CONFIG_TEMPS_ET_RECOMPENSES.dureeJourneeSec) {
-      this.chronoJourSec -= CONFIG_TEMPS_ET_RECOMPENSES.dureeJourneeSec;
+    if (this.chronoJourSec >= dureeJour) {
+      this.chronoJourSec -= dureeJour;
       this.joursTotauxEcoules += 1;
       this.jourIndex =
         (this.jourIndex + 1) % CONFIG_TEMPS_ET_RECOMPENSES.joursSemaine.length;
@@ -426,6 +500,9 @@ export class GameEngine {
       if (this.jourIndex === 0) {
         this.numeroSemaine += 1;
         this.elargirRayonHebdomadaire();
+        if (this.callbacks.surNouvelleSemaine !== undefined) {
+          this.callbacks.surNouvelleSemaine();
+        }
         const couleurForcee = this.obtenirProchaineCouleurAIntroduireForcee();
         if (couleurForcee !== null) {
           if (
@@ -437,11 +514,7 @@ export class GameEngine {
             this.callbacks.surMiseAJourReseau();
           }
         }
-        if (
-          this.numeroSemaine %
-            CONFIG_TEMPS_ET_RECOMPENSES.frequenceBonusSemaines ===
-          0
-        ) {
+        if (this.numeroSemaine % frequenceBonus === 0) {
           this.declencherChoixHebdomadaire();
           return;
         }
@@ -457,8 +530,9 @@ export class GameEngine {
         facteurAcceleration = CONFIG_PROGRESSION.facteurAccelerationSpawnDebut;
       }
       const intervalleMin =
-        CONFIG_PROGRESSION.intervalleSpawnMinSec *
-        this.obtenirFacteurIntervalleSpawnCarte();
+        (CONFIG_PROGRESSION.intervalleSpawnMinSec *
+          this.obtenirFacteurIntervalleSpawnCarte()) /
+        facteurCadence;
       this.intervalleSpawnActuelSec = Math.max(
         intervalleMin,
         this.intervalleSpawnActuelSec * facteurAcceleration,
@@ -500,20 +574,37 @@ export class GameEngine {
 
     let totalLivrees = 0;
     let usineSaturee: Usine | null = null;
+    let alerteSaturationActive = false;
     for (const usine of this.usines) {
-      usine.mettreAJour(dtEffectif);
+      usine.mettreAJour(dtEffectif * facteurCadence);
       totalLivrees += usine.obtenirTotalDemandesLivrees();
+      const demandesAttente = usine.obtenirDemandesEnAttente();
+      if (demandesAttente >= usine.obtenirSeuilAlerteSaturation()) {
+        alerteSaturationActive = true;
+      }
       if (
         usineSaturee === null &&
-        usine.obtenirDemandesEnAttente() >= usine.obtenirSeuilDefaite()
+        demandesAttente >= usine.obtenirSeuilDefaite()
       ) {
         usineSaturee = usine;
       }
+    }
+    if (
+      totalLivrees > this.scoreActuel &&
+      this.callbacks.surLivraisonUsine !== undefined
+    ) {
+      this.callbacks.surLivraisonUsine();
     }
     this.scoreActuel = totalLivrees;
     if (usineSaturee !== null) {
       this.declencherGameOver(usineSaturee);
       return;
+    }
+    if (
+      alerteSaturationActive &&
+      this.callbacks.surAlerteSaturationUsine !== undefined
+    ) {
+      this.callbacks.surAlerteSaturationUsine();
     }
 
     this.assignerTrajetsDisponibles();
@@ -2153,8 +2244,12 @@ export class GameEngine {
     const nouveauRecord = this.scoreManager.enregistrerScore(
       this.carteId,
       this.scoreActuel,
+      this.modeJeu,
     );
-    const meilleurScore = this.scoreManager.obtenirMeilleurScore(this.carteId);
+    const meilleurScore = this.scoreManager.obtenirMeilleurScore(
+      this.carteId,
+      this.modeJeu,
+    );
     this.callbacks.surGameOver({
       usineSatureeDefaite: usineSaturee,
       joursTenus: this.joursTenusDefaite,

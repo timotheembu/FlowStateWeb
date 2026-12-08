@@ -1,15 +1,22 @@
 import {
+  CONFIG_MODE_BLITZ,
   CONFIG_TEST_ETAPE_1,
+  CONFIG_TUTORIEL,
   IdentifiantCarte,
   IdentifiantTheme,
+  ModeJeu,
   OffreHebdomadaire,
   OutilEdition,
   THEMES_VISUELS,
   VITESSE_SIMULATION_NORMALE,
+  VITESSE_SIMULATION_RAPIDE,
+  VITESSE_SIMULATION_X3,
+  VitesseSimulation,
 } from './config';
 import { DetailsGameOver, GameEngine } from './controllers/GameEngine';
 import { InputHandler } from './controllers/InputHandler';
 import { ScoreManager } from './models/ScoreManager';
+import { AudioManager } from './views/AudioManager';
 import { PixiRenderer } from './views/PixiRenderer';
 import { UiManager } from './views/UiManager';
 
@@ -20,9 +27,26 @@ async function demarrer(): Promise<void> {
   }
 
   const scoreManager = new ScoreManager();
+  const audioManager = new AudioManager();
+  window.addEventListener(
+    'pointerdown',
+    () => {
+      audioManager.deverrouillerAudio();
+    },
+    { passive: true },
+  );
+  window.addEventListener(
+    'keydown',
+    () => {
+      audioManager.deverrouillerAudio();
+    },
+    { passive: true },
+  );
+
   let rendu: PixiRenderer | null = null;
   let entrees: InputHandler | null = null;
   let ui: UiManager | null = null;
+  let aPosePremiereRoute = false;
 
   const moteur = new GameEngine(
     scoreManager,
@@ -39,10 +63,15 @@ async function demarrer(): Promise<void> {
       },
       surChoixHebdomadaire: (offres: readonly OffreHebdomadaire[]) => {
         if (ui !== null) {
+          ui.masquerTutorielVisuel();
           ui.afficherModaleLundi(offres);
         }
       },
       surGameOver: (details: DetailsGameOver) => {
+        audioManager.jouerGameOver();
+        if (ui !== null) {
+          ui.masquerTutorielVisuel();
+        }
         if (entrees !== null) {
           entrees.definirActifEnPartie(false);
         }
@@ -77,6 +106,15 @@ async function demarrer(): Promise<void> {
           );
         }
       },
+      surLivraisonUsine: () => {
+        audioManager.jouerLivraisonUsine();
+      },
+      surNouvelleSemaine: () => {
+        audioManager.jouerNouvelleSemaine();
+      },
+      surAlerteSaturationUsine: () => {
+        audioManager.jouerAlerteSaturation();
+      },
     },
   );
 
@@ -103,18 +141,40 @@ async function demarrer(): Promise<void> {
       moteur.definirVitesseSimulation(VITESSE_SIMULATION_NORMALE);
     },
     () => {
-      moteur.basculerVitesseRapide();
+      moteur.definirVitesseSimulation(VITESSE_SIMULATION_RAPIDE);
     },
   );
+  entrees.definirCallbackVitesseX3(() => {
+    moteur.definirVitesseSimulation(VITESSE_SIMULATION_X3);
+  });
+  entrees.definirCallbacksActionsReseau({
+    surPoseRoute: (indexPasContinu: number) => {
+      aPosePremiereRoute = true;
+      audioManager.jouerPoseRoute(indexPasContinu);
+    },
+    surSuppressionRoute: () => {
+      audioManager.jouerSuppressionRoute();
+    },
+    surPoseEquipement: () => {
+      audioManager.jouerPoseEquipement();
+    },
+    surActionGomme: () => {
+      if (ui !== null) {
+        ui.notifierActionGommeTutoriel();
+      }
+    },
+  });
 
   const lancerNouvelleSession = (
     carteId: IdentifiantCarte,
     themeId: IdentifiantTheme,
+    modeJeu: ModeJeu = CONFIG_MODE_BLITZ.modeParDefaut,
   ): void => {
     const theme = THEMES_VISUELS[themeId];
     document.body.style.backgroundColor = theme.fondExterieurCss;
+    aPosePremiereRoute = false;
 
-    moteur.demarrerNouvellePartie(carteId, themeId);
+    moteur.demarrerNouvellePartie(carteId, themeId, modeJeu);
 
     if (rendu !== null) {
       rendu.annulerAnimationDefaite();
@@ -132,12 +192,17 @@ async function demarrer(): Promise<void> {
 
     if (ui !== null) {
       ui.afficherHudJeu();
+      ui.demarrerTutorielSiPremierePartie();
     }
   };
 
   ui = new UiManager(scoreManager, {
-    surLancerPartie: (carteId: IdentifiantCarte, themeId: IdentifiantTheme) => {
-      lancerNouvelleSession(carteId, themeId);
+    surLancerPartie: (
+      carteId: IdentifiantCarte,
+      themeId: IdentifiantTheme,
+      modeJeu: ModeJeu,
+    ) => {
+      lancerNouvelleSession(carteId, themeId, modeJeu);
     },
     surRetourMenu: () => {
       moteur.arreterPartie();
@@ -152,7 +217,11 @@ async function demarrer(): Promise<void> {
       }
     },
     surRejouer: () => {
-      lancerNouvelleSession(moteur.obtenirCarteId(), moteur.obtenirThemeId());
+      lancerNouvelleSession(
+        moteur.obtenirCarteId(),
+        moteur.obtenirThemeId(),
+        moteur.obtenirModeJeu(),
+      );
     },
     surChoixOffreLundi: (indexOffre: number) => {
       moteur.appliquerChoixHebdomadaire(indexOffre);
@@ -170,8 +239,14 @@ async function demarrer(): Promise<void> {
     surBasculePause: () => {
       moteur.basculerPause();
     },
-    surBasculeVitesseRapide: () => {
-      moteur.basculerVitesseRapide();
+    surDefinirVitesse: (vitesse: VitesseSimulation) => {
+      moteur.definirVitesseSimulation(vitesse);
+    },
+    surBasculeAudioMuet: () => {
+      const estMuet = audioManager.basculerMuet();
+      if (ui !== null) {
+        ui.mettreAJourEtatAudio(estMuet);
+      }
     },
     surDebutGlisserRondPoint: (clientX: number, clientY: number) => {
       if (entrees !== null) {
@@ -194,6 +269,7 @@ async function demarrer(): Promise<void> {
       }
     },
   });
+  ui.mettreAJourEtatAudio(audioManager.estMuet());
 
   if (entrees !== null && ui !== null) {
     const uiRef = ui;
@@ -239,7 +315,40 @@ async function demarrer(): Promise<void> {
         moteur.obtenirVitesseSimulation(),
         moteur.obtenirTempsEditionPauseRestant(),
         moteur.obtenirDureeMaxEditionPause(),
+        moteur.obtenirModeJeu(),
       );
+
+      if (
+        rendu !== null &&
+        !moteur.estEnGameOver() &&
+        !moteur.estChoixHebdomadaireActif()
+      ) {
+        const maisons = moteur.obtenirMaisons();
+        const usines = moteur.obtenirUsines();
+        let posMaisonEcran: { x: number; y: number } | null = null;
+        let posUsineEcran: { x: number; y: number } | null = null;
+        if (maisons.length > 0) {
+          posMaisonEcran = rendu.convertirGrilleVersEcran(
+            maisons[0].x,
+            maisons[0].y,
+          );
+        }
+        if (usines.length > 0) {
+          posUsineEcran = rendu.convertirGrilleVersEcran(
+            usines[0].x + CONFIG_TUTORIEL.decalageCentreUsineXCases,
+            usines[0].y + CONFIG_TUTORIEL.decalageCentreUsineYCases,
+          );
+        }
+        ui.mettreAJourTutorielVisuel(
+          dtSecondes,
+          posMaisonEcran,
+          posUsineEcran,
+          aPosePremiereRoute,
+          moteur.estPremierBatimentRelie(),
+        );
+      } else {
+        ui.masquerTutorielVisuel();
+      }
     }
   });
 }

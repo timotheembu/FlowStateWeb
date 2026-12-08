@@ -389,6 +389,27 @@ export class PixiRenderer {
     return { x: col, y: lig };
   }
 
+  public convertirGrilleVersEcran(
+    col: number,
+    lig: number,
+  ): { x: number; y: number } {
+    const rect = this.application.canvas.getBoundingClientRect();
+    const demiCase = TAILLE_CASE_PX / CONFIG_RENDU.diviseurDemiCase;
+    const mondeX = col * TAILLE_CASE_PX + demiCase;
+    const mondeY = lig * TAILLE_CASE_PX + demiCase;
+
+    const ecranX =
+      (mondeX - this.conteneurMonde.pivot.x) * this.zoomActuel +
+      this.conteneurMonde.position.x +
+      rect.left;
+    const ecranY =
+      (mondeY - this.conteneurMonde.pivot.y) * this.zoomActuel +
+      this.conteneurMonde.position.y +
+      rect.top;
+
+    return { x: ecranX, y: ecranY };
+  }
+
   public convertirEcranVersGrilleAvecRayon(
     clientX: number,
     clientY: number,

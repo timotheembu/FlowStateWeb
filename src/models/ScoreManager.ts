@@ -1,6 +1,6 @@
-import { CONFIG_SAUVEGARDE, IdentifiantCarte } from '../config';
+import { CONFIG_SAUVEGARDE, IdentifiantCarte, ModeJeu } from '../config';
 
-type DictionnaireScores = Partial<Record<IdentifiantCarte, number>>;
+type DictionnaireScores = Record<string, number>;
 
 /**
  * Gestionnaire de sauvegarde des meilleurs scores dans localStorage
@@ -13,18 +13,34 @@ export class ScoreManager {
     this.scores = this.chargerScores();
   }
 
-  public obtenirMeilleurScore(carteId: IdentifiantCarte): number {
-    const score = this.scores[carteId];
+  private construireCleScore(carteId: IdentifiantCarte, mode: ModeJeu): string {
+    if (mode === 'blitz') {
+      return `${carteId}_blitz`;
+    }
+    return carteId;
+  }
+
+  public obtenirMeilleurScore(
+    carteId: IdentifiantCarte,
+    mode: ModeJeu = 'classique',
+  ): number {
+    const cle = this.construireCleScore(carteId, mode);
+    const score = this.scores[cle];
     if (score === undefined) {
       return 0;
     }
     return score;
   }
 
-  public enregistrerScore(carteId: IdentifiantCarte, nouveauScore: number): boolean {
-    const actuel = this.obtenirMeilleurScore(carteId);
+  public enregistrerScore(
+    carteId: IdentifiantCarte,
+    nouveauScore: number,
+    mode: ModeJeu = 'classique',
+  ): boolean {
+    const cle = this.construireCleScore(carteId, mode);
+    const actuel = this.obtenirMeilleurScore(carteId, mode);
     if (nouveauScore > actuel) {
-      this.scores[carteId] = nouveauScore;
+      this.scores[cle] = nouveauScore;
       this.persisterScores();
       return true;
     }

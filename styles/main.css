@@ -289,6 +289,12 @@ body {
   color: #2b2e36;
 }
 
+.droite-entete-selection {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .pilule-record-selection {
   display: inline-flex;
   align-items: center;
@@ -435,6 +441,53 @@ body {
   line-height: 1.48;
   color: #565d6b;
   min-height: 2.8em;
+}
+
+.selecteur-mode-jeu {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 4px;
+  gap: 4px;
+  border-radius: 999px;
+  background: #f4f1ea;
+  border: 2px solid #1e222b;
+}
+
+.btn-mode-jeu {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 15px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #565d6b;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+.btn-mode-jeu:hover {
+  color: #1e222b;
+}
+
+.btn-mode-jeu.actif {
+  background: #2b2e36;
+  color: #ffffff;
+}
+
+.btn-mode-jeu.actif[data-mode='blitz'] {
+  background: #ff6b00;
+  color: #ffffff;
+}
+
+.icone-svg-blitz {
+  width: 13px;
+  height: 13px;
+  display: block;
 }
 
 .btn-lancer-ville {
@@ -782,41 +835,143 @@ body {
 }
 
 .btn-vitesse-horloge {
-  height: 32px;
-  padding: 0 10px;
+  height: 30px;
+  padding: 0 8px;
   border-radius: 999px;
-  border: 2px solid #1e222b;
-  background: #faf8f5;
-  color: #1e222b;
+  border: 2px solid transparent;
+  background: transparent;
+  color: #2b2e36;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
   cursor: pointer;
-  transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.groupe-vitesses-horloge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: #eae5d9;
+  border: 2px solid #1e222b;
 }
 
 .btn-vitesse-horloge:hover {
-  transform: scale(1.06);
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.72);
 }
 
-.btn-vitesse-horloge.actif-x2 {
+.btn-vitesse-horloge.actif {
   background: #00f0ff;
   color: #1e222b;
   border-color: #1e222b;
 }
 
-.icone-svg-vitesse {
-  width: 16px;
-  height: 12px;
+.icone-svg-vitesse-compacte {
+  height: 11px;
+  width: auto;
   display: block;
 }
 
-.libelle-vitesse-x2 {
+.badge-mode-jeu {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 2px solid #1e222b;
+  background: rgba(255, 255, 255, 0.92);
+  color: #2b2e36;
   font-size: 0.78rem;
-  font-weight: 900;
-  letter-spacing: 0.02em;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.1);
+}
+
+.badge-mode-jeu .icone-svg-blitz {
+  display: none;
+}
+
+.badge-mode-jeu.mode-blitz {
+  background: #ff6b00;
+  color: #ffffff;
+}
+
+.badge-mode-jeu.mode-blitz .icone-svg-blitz {
+  display: block;
+}
+
+.btn-audio-hud .icone-son-muet {
+  display: none;
+}
+
+.btn-audio-hud.est-muet .icone-son-actif {
+  display: none;
+}
+
+.btn-audio-hud.est-muet .icone-son-muet {
+  display: block;
+}
+
+.overlay-tutoriel-visuel {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.svg-tutoriel-visuel {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.tuto-ligne-guide {
+  stroke: #1e222b;
+  stroke-width: 3.5;
+  stroke-dasharray: 8 8;
+  stroke-linecap: round;
+  opacity: 0.55;
+  animation: tuto-defilement-tirets 1.2s linear infinite;
+}
+
+.tuto-anneau-depart,
+.tuto-anneau-arrivee,
+.tuto-anneau-gomme {
+  fill: none;
+  stroke-width: 3;
+  animation: tuto-pulsation-anneau 1.4s ease-in-out infinite;
+}
+
+.tuto-anneau-depart {
+  stroke: #ff1493;
+}
+
+.tuto-anneau-arrivee {
+  stroke: #00b8c4;
+}
+
+.tuto-anneau-gomme {
+  stroke: #ff1493;
+}
+
+@keyframes tuto-defilement-tirets {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+
+@keyframes tuto-pulsation-anneau {
+  0%,
+  100% {
+    opacity: 0.35;
+    stroke-width: 2.5;
+  }
+  50% {
+    opacity: 0.9;
+    stroke-width: 4;
+  }
 }
 
 .texte-jour {

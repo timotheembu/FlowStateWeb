@@ -4,17 +4,23 @@ import {
   CASE_MONTAGNE,
   CONFIG_APERCU_CARTE,
   CONFIG_CONTROLES,
+  CONFIG_MODE_BLITZ,
+  CONFIG_SAUVEGARDE,
   CONFIG_TEMPS_ET_RECOMPENSES,
+  CONFIG_TUTORIEL,
   DefinitionCarte,
   IdentifiantCarte,
   IdentifiantTheme,
+  ModeJeu,
   ORDRE_CARTES_CARROUSEL,
   OffreHebdomadaire,
   OutilEdition,
   TAILLE_GRILLE,
   THEMES_VISUELS,
   TypeBonusHebdomadaire,
+  VITESSE_SIMULATION_NORMALE,
   VITESSE_SIMULATION_RAPIDE,
+  VITESSE_SIMULATION_X3,
   VitesseSimulation,
 } from '../config';
 import { Grille } from '../models/Grid';
@@ -24,6 +30,7 @@ export interface CallbacksUiManager {
   readonly surLancerPartie: (
     carteId: IdentifiantCarte,
     themeId: IdentifiantTheme,
+    modeJeu: ModeJeu,
   ) => void;
   readonly surRetourMenu: () => void;
   readonly surRejouer: () => void;
@@ -31,7 +38,8 @@ export interface CallbacksUiManager {
   readonly surSelectionOutil: (outil: OutilEdition) => void;
   readonly surBasculeModeEdition: () => void;
   readonly surBasculePause: () => void;
-  readonly surBasculeVitesseRapide: () => void;
+  readonly surDefinirVitesse: (vitesse: VitesseSimulation) => void;
+  readonly surBasculeAudioMuet?: () => void;
   readonly surDebutGlisserRondPoint?: (
     clientX: number,
     clientY: number,
@@ -59,25 +67,33 @@ export class UiManager {
   private readonly scoreManager: ScoreManager;
   private readonly callbacks: CallbacksUiManager;
   private indexCarteActive: number;
+  private modeSelectionne: ModeJeu;
   private estSurPageAccueil: boolean;
   private estSurMenuSelection: boolean;
   private modaleLundiOuverte: boolean;
   private inspectionCarteLundi: boolean;
+  private tutorielPhase: 'INACTIF' | 'LIAISON' | 'GOMME' | 'TERMINE';
+  private chronoTutorielSec: number;
+  private chronoGommeTutorielSec: number;
   private readonly themesChoisisParCarte: Map<IdentifiantCarte, IdentifiantTheme>;
 
   private readonly ecranAccueil: HTMLElement;
   private readonly recordGlobalAccueil: HTMLElement;
   private readonly ecranMenu: HTMLElement;
   private readonly recordGlobalMenu: HTMLElement;
+  private readonly btnAudioMenu: HTMLElement;
   private readonly apercuTopographiqueSvg: HTMLElement;
   private readonly ressourcesDepartVille: HTMLElement;
   private readonly pastillesThemesVille: HTMLElement;
   private readonly titreVilleSelectionnee: HTMLElement;
   private readonly meilleurScoreVille: HTMLElement;
   private readonly descriptionVilleSelectionnee: HTMLElement;
+  private readonly selecteurModeJeu: HTMLElement;
   private readonly btnLancerVille: HTMLElement;
   private readonly listeVillesEditoriale: HTMLElement;
   private readonly hudJeu: HTMLElement;
+  private readonly badgeModeJeu: HTMLElement;
+  private readonly texteBadgeModeJeu: HTMLElement;
   private readonly valeurScore: HTMLElement;
   private readonly texteJour: HTMLElement;
   private readonly aiguilleHorloge: HTMLElement;
@@ -86,7 +102,19 @@ export class UiManager {
   private readonly anneauChronoPause: SVGCircleElement | null;
   private readonly texteChronoPause: HTMLElement;
   private readonly circonferenceAnneauPause: number;
+  private readonly btnVitesseX1: HTMLElement;
   private readonly btnVitesseX2: HTMLElement;
+  private readonly btnVitesseX3: HTMLElement;
+  private readonly btnAudioHud: HTMLElement;
+  private readonly overlayTutorielVisuel: HTMLElement;
+  private readonly svgTutorielVisuel: HTMLElement;
+  private readonly tutoPhaseLiaison: HTMLElement;
+  private readonly tutoPhaseGomme: HTMLElement;
+  private readonly tutoLigneGuide: HTMLElement;
+  private readonly tutoAnneauMaison: HTMLElement;
+  private readonly tutoAnneauUsine: HTMLElement;
+  private readonly tutoCurseurGlissement: HTMLElement;
+  private readonly tutoCurseurGomme: HTMLElement;
   private readonly stockRoutes: HTMLElement;
   private readonly stockFeux: HTMLElement;
   private readonly stockRondsPoints: HTMLElement;
@@ -109,10 +137,14 @@ export class UiManager {
     this.scoreManager = scoreManager;
     this.callbacks = callbacks;
     this.indexCarteActive = 0;
+    this.modeSelectionne = CONFIG_MODE_BLITZ.modeParDefaut;
     this.estSurPageAccueil = true;
     this.estSurMenuSelection = false;
     this.modaleLundiOuverte = false;
     this.inspectionCarteLundi = false;
+    this.tutorielPhase = 'INACTIF';
+    this.chronoTutorielSec = 0;
+    this.chronoGommeTutorielSec = 0;
     this.themesChoisisParCarte = new Map<IdentifiantCarte, IdentifiantTheme>();
 
     for (const id of ORDRE_CARTES_CARROUSEL) {
@@ -126,6 +158,7 @@ export class UiManager {
     this.recordGlobalAccueil = this.obtenirElement('record-global-accueil');
     this.ecranMenu = this.obtenirElement('ecran-menu');
     this.recordGlobalMenu = this.obtenirElement('record-global-menu');
+    this.btnAudioMenu = this.obtenirElement('btn-audio-menu');
     this.apercuTopographiqueSvg = this.obtenirElement('apercu-topographique-svg');
     this.ressourcesDepartVille = this.obtenirElement('ressources-depart-ville');
     this.pastillesThemesVille = this.obtenirElement('pastilles-themes-ville');
@@ -134,9 +167,12 @@ export class UiManager {
     this.descriptionVilleSelectionnee = this.obtenirElement(
       'description-ville-selectionnee',
     );
+    this.selecteurModeJeu = this.obtenirElement('selecteur-mode-jeu');
     this.btnLancerVille = this.obtenirElement('btn-lancer-ville');
     this.listeVillesEditoriale = this.obtenirElement('liste-villes-editoriale');
     this.hudJeu = this.obtenirElement('hud-jeu');
+    this.badgeModeJeu = this.obtenirElement('badge-mode-jeu');
+    this.texteBadgeModeJeu = this.obtenirElement('texte-badge-mode-jeu');
     this.valeurScore = this.obtenirElement('valeur-score');
     this.texteJour = this.obtenirElement('texte-jour');
     this.aiguilleHorloge = this.obtenirElement('aiguille-horloge');
@@ -159,7 +195,19 @@ export class UiManager {
       );
       this.anneauChronoPause.style.strokeDashoffset = '0';
     }
+    this.btnVitesseX1 = this.obtenirElement('btn-vitesse-x1');
     this.btnVitesseX2 = this.obtenirElement('btn-vitesse-x2');
+    this.btnVitesseX3 = this.obtenirElement('btn-vitesse-x3');
+    this.btnAudioHud = this.obtenirElement('btn-audio-hud');
+    this.overlayTutorielVisuel = this.obtenirElement('overlay-tutoriel-visuel');
+    this.svgTutorielVisuel = this.obtenirElement('svg-tutoriel-visuel');
+    this.tutoPhaseLiaison = this.obtenirElement('tuto-phase-liaison');
+    this.tutoPhaseGomme = this.obtenirElement('tuto-phase-gomme');
+    this.tutoLigneGuide = this.obtenirElement('tuto-ligne-guide');
+    this.tutoAnneauMaison = this.obtenirElement('tuto-anneau-maison');
+    this.tutoAnneauUsine = this.obtenirElement('tuto-anneau-usine');
+    this.tutoCurseurGlissement = this.obtenirElement('tuto-curseur-glissement');
+    this.tutoCurseurGomme = this.obtenirElement('tuto-curseur-gomme');
     this.stockRoutes = this.obtenirElement('stock-routes');
     this.stockFeux = this.obtenirElement('stock-feux');
     this.stockRondsPoints = this.obtenirElement('stock-ronds-points');
@@ -196,6 +244,7 @@ export class UiManager {
   public afficherPageAccueil(): void {
     this.estSurPageAccueil = true;
     this.estSurMenuSelection = false;
+    this.masquerTutorielVisuel();
     this.mettreAJourStatistiquesAccueil();
     this.ecranAccueil.classList.remove('masque');
     this.ecranMenu.classList.add('masque');
@@ -207,6 +256,7 @@ export class UiManager {
   public afficherMenuPrincipal(): void {
     this.estSurPageAccueil = false;
     this.estSurMenuSelection = true;
+    this.masquerTutorielVisuel();
     this.mettreAJourStatistiquesAccueil();
     this.ecranAccueil.classList.add('masque');
     this.ecranMenu.classList.remove('masque');
@@ -224,6 +274,149 @@ export class UiManager {
     this.hudJeu.classList.remove('masque');
     this.reinitialiserEtatModaleLundi();
     this.modaleGameOver.classList.add('masque');
+  }
+
+  public mettreAJourEtatAudio(estMuet: boolean): void {
+    const boutons = [this.btnAudioMenu, this.btnAudioHud];
+    for (const bouton of boutons) {
+      if (estMuet) {
+        bouton.classList.add('est-muet');
+      } else {
+        bouton.classList.remove('est-muet');
+      }
+    }
+  }
+
+  public demarrerTutorielSiPremierePartie(): void {
+    if (this.aDejaVuTutoriel()) {
+      this.tutorielPhase = 'TERMINE';
+      this.masquerTutorielVisuel();
+      return;
+    }
+    this.tutorielPhase = 'LIAISON';
+    this.chronoTutorielSec = 0;
+    this.chronoGommeTutorielSec = 0;
+    this.tutoPhaseLiaison.classList.remove('masque');
+    this.tutoPhaseGomme.classList.add('masque');
+  }
+
+  public notifierActionGommeTutoriel(): void {
+    if (this.tutorielPhase === 'GOMME') {
+      this.marquerTutorielTermine();
+    }
+  }
+
+  public masquerTutorielVisuel(): void {
+    this.overlayTutorielVisuel.classList.add('masque');
+  }
+
+  public mettreAJourTutorielVisuel(
+    dtSecondes: number,
+    posMaisonEcran: { readonly x: number; readonly y: number } | null,
+    posUsineEcran: { readonly x: number; readonly y: number } | null,
+    aPosePremiereRoute: boolean,
+    estPremierBatimentRelie: boolean,
+  ): void {
+    if (
+      this.tutorielPhase === 'INACTIF' ||
+      this.tutorielPhase === 'TERMINE' ||
+      posMaisonEcran === null ||
+      posUsineEcran === null
+    ) {
+      this.overlayTutorielVisuel.classList.add('masque');
+      return;
+    }
+
+    this.overlayTutorielVisuel.classList.remove('masque');
+    this.svgTutorielVisuel.setAttribute(
+      'viewBox',
+      `0 0 ${window.innerWidth} ${window.innerHeight}`,
+    );
+
+    if (this.tutorielPhase === 'LIAISON') {
+      if (aPosePremiereRoute || estPremierBatimentRelie) {
+        this.tutorielPhase = 'GOMME';
+        this.chronoGommeTutorielSec = 0;
+        this.tutoPhaseLiaison.classList.add('masque');
+        this.tutoPhaseGomme.classList.remove('masque');
+      } else {
+        this.chronoTutorielSec += dtSecondes;
+        const dureeCycle = CONFIG_TUTORIEL.dureeCycleGlissementSec;
+        const phaseCycle = (this.chronoTutorielSec % dureeCycle) / dureeCycle;
+        const pDebut = CONFIG_TUTORIEL.fractionPauseDebutGlissement;
+        const pFin = CONFIG_TUTORIEL.fractionPauseFinGlissement;
+        let t = 0;
+        if (phaseCycle <= pDebut) {
+          t = 0;
+        } else if (phaseCycle >= pFin) {
+          t = 1;
+        } else {
+          t = (phaseCycle - pDebut) / (pFin - pDebut);
+        }
+
+        const cx = posMaisonEcran.x + (posUsineEcran.x - posMaisonEcran.x) * t;
+        const cy = posMaisonEcran.y + (posUsineEcran.y - posMaisonEcran.y) * t;
+
+        this.tutoLigneGuide.setAttribute('x1', posMaisonEcran.x.toFixed(1));
+        this.tutoLigneGuide.setAttribute('y1', posMaisonEcran.y.toFixed(1));
+        this.tutoLigneGuide.setAttribute('x2', posUsineEcran.x.toFixed(1));
+        this.tutoLigneGuide.setAttribute('y2', posUsineEcran.y.toFixed(1));
+        this.tutoAnneauMaison.setAttribute('cx', posMaisonEcran.x.toFixed(1));
+        this.tutoAnneauMaison.setAttribute('cy', posMaisonEcran.y.toFixed(1));
+        this.tutoAnneauUsine.setAttribute('cx', posUsineEcran.x.toFixed(1));
+        this.tutoAnneauUsine.setAttribute('cy', posUsineEcran.y.toFixed(1));
+        this.tutoCurseurGlissement.setAttribute(
+          'transform',
+          `translate(${cx.toFixed(1)}, ${cy.toFixed(1)})`,
+        );
+      }
+    }
+
+    if (this.tutorielPhase === 'GOMME') {
+      this.chronoGommeTutorielSec += dtSecondes;
+      const gx =
+        (posMaisonEcran.x + posUsineEcran.x) *
+        CONFIG_TUTORIEL.facteurMilieuSegment;
+      const gy =
+        (posMaisonEcran.y + posUsineEcran.y) *
+          CONFIG_TUTORIEL.facteurMilieuSegment +
+        CONFIG_TUTORIEL.decalageCurseurGommePx;
+      this.tutoCurseurGomme.setAttribute(
+        'transform',
+        `translate(${gx.toFixed(1)}, ${gy.toFixed(1)})`,
+      );
+
+      if (
+        estPremierBatimentRelie &&
+        this.chronoGommeTutorielSec >= CONFIG_TUTORIEL.dureeAnimationGommeSec
+      ) {
+        this.marquerTutorielTermine();
+      }
+    }
+  }
+
+  private aDejaVuTutoriel(): boolean {
+    try {
+      if (typeof localStorage === 'undefined') {
+        return false;
+      }
+      return localStorage.getItem(CONFIG_SAUVEGARDE.cleTutorielTermine) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  private marquerTutorielTermine(): void {
+    this.tutorielPhase = 'TERMINE';
+    this.masquerTutorielVisuel();
+    try {
+      if (typeof localStorage === 'undefined') {
+        return;
+      }
+      localStorage.setItem(CONFIG_SAUVEGARDE.cleTutorielTermine, '1');
+    } catch {
+      // Ignorer si le stockage local est indisponible.
+    }
   }
 
   private reinitialiserEtatModaleLundi(): void {
@@ -293,13 +486,27 @@ export class UiManager {
   private mettreAJourStatistiquesAccueil(): void {
     let recordGlobal = 0;
     for (const id of ORDRE_CARTES_CARROUSEL) {
-      const meilleur = this.scoreManager.obtenirMeilleurScore(id);
+      const meilleur = this.scoreManager.obtenirMeilleurScore(
+        id,
+        this.modeSelectionne,
+      );
       if (meilleur > recordGlobal) {
         recordGlobal = meilleur;
       }
     }
     this.recordGlobalAccueil.textContent = String(recordGlobal);
     this.recordGlobalMenu.textContent = String(recordGlobal);
+  }
+
+  private mettreAJourBoutonVitesse(
+    bouton: HTMLElement,
+    estActif: boolean,
+  ): void {
+    if (estActif) {
+      bouton.classList.add('actif');
+    } else {
+      bouton.classList.remove('actif');
+    }
   }
 
   public mettreAJourHud(
@@ -313,7 +520,16 @@ export class UiManager {
     vitesseSimulation: VitesseSimulation,
     tempsEditionPauseRestant: number,
     dureeMaxEditionPause: number,
+    modeJeu: ModeJeu,
   ): void {
+    if (modeJeu === 'blitz') {
+      this.badgeModeJeu.classList.add('mode-blitz');
+      this.texteBadgeModeJeu.textContent = 'Blitz';
+    } else {
+      this.badgeModeJeu.classList.remove('mode-blitz');
+      this.texteBadgeModeJeu.textContent = 'Classique';
+    }
+
     this.valeurScore.textContent = String(score);
     this.texteJour.textContent = jourAbrege;
     const angle = progressionJour * CONFIG_APERCU_CARTE.degresTourComplet;
@@ -353,11 +569,18 @@ export class UiManager {
       this.badgeChronoPause.classList.remove('alerte', 'epuise');
     }
 
-    if (vitesseSimulation === VITESSE_SIMULATION_RAPIDE) {
-      this.btnVitesseX2.classList.add('actif-x2');
-    } else {
-      this.btnVitesseX2.classList.remove('actif-x2');
-    }
+    this.mettreAJourBoutonVitesse(
+      this.btnVitesseX1,
+      !enPause && vitesseSimulation === VITESSE_SIMULATION_NORMALE,
+    );
+    this.mettreAJourBoutonVitesse(
+      this.btnVitesseX2,
+      !enPause && vitesseSimulation === VITESSE_SIMULATION_RAPIDE,
+    );
+    this.mettreAJourBoutonVitesse(
+      this.btnVitesseX3,
+      !enPause && vitesseSimulation === VITESSE_SIMULATION_X3,
+    );
 
     this.stockRoutes.textContent = String(grille.obtenirStockRoutes());
     this.stockFeux.textContent = String(grille.obtenirStockFeux());
@@ -496,6 +719,14 @@ export class UiManager {
     });
 
     window.addEventListener('keydown', (evenement: KeyboardEvent) => {
+      if (evenement.code === CONFIG_CONTROLES.toucheMuetAudio) {
+        evenement.preventDefault();
+        if (this.callbacks.surBasculeAudioMuet !== undefined) {
+          this.callbacks.surBasculeAudioMuet();
+        }
+        return;
+      }
+
       if (this.estSurPageAccueil) {
         if (
           evenement.code === CONFIG_CONTROLES.toucheValiderEntree ||
@@ -630,9 +861,52 @@ export class UiManager {
       this.callbacks.surBasculePause();
     });
 
-    this.btnVitesseX2.addEventListener('click', () => {
-      this.callbacks.surBasculeVitesseRapide();
+    this.btnVitesseX1.addEventListener('click', () => {
+      this.callbacks.surDefinirVitesse(VITESSE_SIMULATION_NORMALE);
     });
+
+    this.btnVitesseX2.addEventListener('click', () => {
+      this.callbacks.surDefinirVitesse(VITESSE_SIMULATION_RAPIDE);
+    });
+
+    this.btnVitesseX3.addEventListener('click', () => {
+      this.callbacks.surDefinirVitesse(VITESSE_SIMULATION_X3);
+    });
+
+    const boutonsAudio = [this.btnAudioMenu, this.btnAudioHud];
+    for (const btnAudio of boutonsAudio) {
+      btnAudio.addEventListener('click', () => {
+        if (this.callbacks.surBasculeAudioMuet !== undefined) {
+          this.callbacks.surBasculeAudioMuet();
+        }
+      });
+    }
+
+    const boutonsModes =
+      this.selecteurModeJeu.querySelectorAll<HTMLElement>('.btn-mode-jeu');
+    for (const btnMode of boutonsModes) {
+      btnMode.addEventListener('click', () => {
+        const modeBrut = btnMode.dataset.mode;
+        if (modeBrut === 'classique' || modeBrut === 'blitz') {
+          this.definirModeSelectionne(modeBrut);
+        }
+      });
+    }
+  }
+
+  private definirModeSelectionne(mode: ModeJeu): void {
+    this.modeSelectionne = mode;
+    const boutonsModes =
+      this.selecteurModeJeu.querySelectorAll<HTMLElement>('.btn-mode-jeu');
+    for (const btn of boutonsModes) {
+      if (btn.dataset.mode === mode) {
+        btn.classList.add('actif');
+      } else {
+        btn.classList.remove('actif');
+      }
+    }
+    this.mettreAJourStatistiquesAccueil();
+    this.mettreAJourPanneauVilleActive();
   }
 
   private lancerVilleActive(): void {
@@ -640,7 +914,7 @@ export class UiManager {
     const definition = CARTES_DISPONIBLES[carteId];
     const themeChoisi =
       this.themesChoisisParCarte.get(carteId) ?? definition.themeParDefaut;
-    this.callbacks.surLancerPartie(carteId, themeChoisi);
+    this.callbacks.surLancerPartie(carteId, themeChoisi, this.modeSelectionne);
   }
 
   private rendreSelectionVilles(): void {
@@ -709,7 +983,10 @@ export class UiManager {
     this.rendrePastillesThemesVille(definition, themeActif);
 
     this.titreVilleSelectionnee.textContent = definition.nom;
-    const meilleur = this.scoreManager.obtenirMeilleurScore(carteId);
+    const meilleur = this.scoreManager.obtenirMeilleurScore(
+      carteId,
+      this.modeSelectionne,
+    );
     this.meilleurScoreVille.textContent = `Record : ${meilleur}`;
     this.descriptionVilleSelectionnee.textContent = definition.description;
   }
@@ -742,7 +1019,19 @@ export class UiManager {
       this.ressourcesDepartVille.appendChild(badge);
     }
 
-    if (nbPonts === 0 && nbTunnels === 0) {
+    if (this.modeSelectionne === 'blitz') {
+      const badgeRp = document.createElement('span');
+      badgeRp.className = 'badge-ressource-depart';
+      badgeRp.innerHTML = `${this.obtenirSvgRecompense('ROND_POINT').replace('icone-svg-lundi', 'icone-svg-ressource-depart')}<span>${CONFIG_MODE_BLITZ.stockInitialRondsPoints} Rond-point</span>`;
+      this.ressourcesDepartVille.appendChild(badgeRp);
+
+      const badgeFeu = document.createElement('span');
+      badgeFeu.className = 'badge-ressource-depart';
+      badgeFeu.innerHTML = `${this.obtenirSvgRecompense('FEU_CIRCULATION').replace('icone-svg-lundi', 'icone-svg-ressource-depart')}<span>${CONFIG_MODE_BLITZ.stockInitialFeux} Feu</span>`;
+      this.ressourcesDepartVille.appendChild(badgeFeu);
+    }
+
+    if (nbPonts === 0 && nbTunnels === 0 && this.modeSelectionne !== 'blitz') {
       const badge = document.createElement('span');
       badge.className = 'badge-ressource-depart badge-ressource-depart-neutre';
       badge.textContent = 'Départ routier standard';

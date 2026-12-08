@@ -774,6 +774,10 @@ export const TOUCHE_VITESSE_1X = 'Digit1';
 export const TOUCHE_VITESSE_1X_PAVE = 'Numpad1';
 export const TOUCHE_VITESSE_2X = 'Digit2';
 export const TOUCHE_VITESSE_2X_PAVE = 'Numpad2';
+export const TOUCHE_VITESSE_3X = 'Digit3';
+export const TOUCHE_VITESSE_3X_PAVE = 'Numpad3';
+export const TOUCHE_OUTIL_ROUTE_R = 'KeyR';
+export const TOUCHE_MUET_AUDIO = 'KeyM';
 export const TOUCHE_INSPECTION_BONUS_TAB = 'Tab';
 export const TOUCHE_INSPECTION_BONUS_V = 'KeyV';
 export const MODE_EDITION_INITIAL = false;
@@ -792,11 +796,30 @@ export const RAYON_ANNEAU_CHRONO_PAUSE_PX = 9;
 export const VITESSE_SIMULATION_PAUSE = 0;
 export const VITESSE_SIMULATION_NORMALE = 1;
 export const VITESSE_SIMULATION_RAPIDE = 2;
+export const VITESSE_SIMULATION_X3 = 3;
 
 export type VitesseSimulation =
   | typeof VITESSE_SIMULATION_PAUSE
   | typeof VITESSE_SIMULATION_NORMALE
-  | typeof VITESSE_SIMULATION_RAPIDE;
+  | typeof VITESSE_SIMULATION_RAPIDE
+  | typeof VITESSE_SIMULATION_X3;
+
+export type ModeJeu = 'classique' | 'blitz';
+
+export const FACTEUR_CADENCE_BLITZ = 1.85;
+export const DUREE_JOUR_BLITZ = 3.8;
+export const FREQUENCE_BONUS_BLITZ = 1;
+export const STOCK_FEUX_INITIAL_BLITZ = 1;
+export const STOCK_RONDS_POINTS_INITIAL_BLITZ = 1;
+
+export const CONFIG_MODE_BLITZ = {
+  modeParDefaut: 'classique' as ModeJeu,
+  facteurCadence: FACTEUR_CADENCE_BLITZ,
+  dureeJourneeSec: DUREE_JOUR_BLITZ,
+  frequenceBonusSemaines: FREQUENCE_BONUS_BLITZ,
+  stockInitialFeux: STOCK_FEUX_INITIAL_BLITZ,
+  stockInitialRondsPoints: STOCK_RONDS_POINTS_INITIAL_BLITZ,
+} as const;
 
 export const CONFIG_CONTROLES = {
   toucheModeEdition: TOUCHE_MODE_EDITION,
@@ -805,6 +828,10 @@ export const CONFIG_CONTROLES = {
   toucheVitesseNormalePave: TOUCHE_VITESSE_1X_PAVE,
   toucheVitesseRapide: TOUCHE_VITESSE_2X,
   toucheVitesseRapidePave: TOUCHE_VITESSE_2X_PAVE,
+  toucheVitesseX3: TOUCHE_VITESSE_3X,
+  toucheVitesseX3Pave: TOUCHE_VITESSE_3X_PAVE,
+  toucheOutilRouteR: TOUCHE_OUTIL_ROUTE_R,
+  toucheMuetAudio: TOUCHE_MUET_AUDIO,
   toucheInspectionBonusTab: TOUCHE_INSPECTION_BONUS_TAB,
   toucheInspectionBonusV: TOUCHE_INSPECTION_BONUS_V,
   modeEditionInitial: MODE_EDITION_INITIAL,
@@ -813,7 +840,7 @@ export const CONFIG_CONTROLES = {
   rayonDetectionBadgeAutoroutePx: RAYON_DETECTION_BADGE_AUTOROUTE_PX,
   margeAnnulationDockPx: MARGE_ANNULATION_DOCK_PX,
   seuilGlissementDockPx: SEUIL_GLISSEMENT_DOCK_PX,
-  toucheOutilRoute: 'Digit1',
+  toucheOutilRoute: TOUCHE_OUTIL_ROUTE_R,
   toucheOutilFeu: 'Digit2',
   toucheOutilRondPoint: 'Digit3',
   toucheOutilAutoroute: 'Digit4',
@@ -1094,6 +1121,59 @@ export const CONFIG_TEMPS_ET_RECOMPENSES = {
 
 export const CONFIG_SAUVEGARDE = {
   cleLocalStorage: 'flowstate_scores_v1',
+  cleAudioMuet: 'flowstate_audio_muet_v1',
+  cleTutorielTermine: 'flowstate_tutoriel_vu_v1',
+} as const;
+
+export const CONFIG_AUDIO = {
+  gammePentatoniqueHz: [
+    523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51,
+  ] as readonly number[],
+  frequenceFiltreRouteHz: 1400,
+  qFiltreRoute: 0.9,
+  dureePoseRouteSec: 0.065,
+  gainPoseRoute: 0.09,
+  frequenceSuppressionDebutHz: 280,
+  frequenceSuppressionFinHz: 155,
+  dureeSuppressionSec: 0.08,
+  gainSuppression: 0.08,
+  accordEquipementHz: [392.0, 493.88, 587.33] as readonly number[],
+  decalageNoteEquipementSec: 0.03,
+  dureeEquipementSec: 0.24,
+  gainEquipement: 0.07,
+  frequencesLivraisonHz: [1046.5, 1174.66, 1318.51] as readonly number[],
+  dureeLivraisonSec: 0.14,
+  gainLivraison: 0.055,
+  intervalleMinLivraisonMs: 95,
+  maxVoixLivraisonSimultanees: 3,
+  carillonSemaineHz: [523.25, 659.25, 783.99, 1046.5] as readonly number[],
+  decalageNoteSemaineSec: 0.085,
+  dureeNoteSemaineSec: 0.28,
+  gainSemaine: 0.075,
+  frequenceAlerteSaturationHz: 130.81,
+  dureeImpulsionAlerteSec: 0.14,
+  decalageDoubleImpulsionAlerteSec: 0.18,
+  gainAlerteSaturation: 0.09,
+  intervalleMinAlerteSaturationMs: 1900,
+  accordGameOverHz: [392.0, 349.23, 311.13, 261.63] as readonly number[],
+  decalageNoteGameOverSec: 0.14,
+  dureeNoteGameOverSec: 0.42,
+  gainGameOver: 0.1,
+  gainMinimalEnveloppe: 0.0001,
+  dureeAttaqueSec: 0.008,
+  margeFinOscillateurSec: 0.02,
+} as const;
+
+export const CONFIG_TUTORIEL = {
+  dureeAnimationGommeSec: 3.5,
+  dureeCycleGlissementSec: 2.2,
+  fractionPauseDebutGlissement: 0.15,
+  fractionPauseFinGlissement: 0.85,
+  decalageCurseurGommePx: 26,
+  decalageCentreUsineXCases: 1,
+  decalageCentreUsineYCases: 0.5,
+  margeBordLigneTutorielPx: 14,
+  facteurMilieuSegment: 0.5,
 } as const;
 
 export const CONFIG_APERCU_CARTE = {

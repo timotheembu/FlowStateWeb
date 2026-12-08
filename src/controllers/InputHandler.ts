@@ -37,6 +37,11 @@ export class InputHandler {
   private readonly surBasculePause?: () => void;
   private readonly surVitesseNormale?: () => void;
   private readonly surBasculeVitesseRapide?: () => void;
+  private surVitesseX3?: () => void;
+  private surPoseRoute?: (indexPasContinu: number) => void;
+  private surSuppressionRoute?: () => void;
+  private surPoseEquipement?: () => void;
+  private surActionGomme?: () => void;
   private estPointSurDockOutils?: (clientX: number, clientY: number) => boolean;
   private surBasculeInspectionBonus?: () => void;
   private surChangementOutil?: (outil: OutilEdition) => void;
@@ -151,6 +156,37 @@ export class InputHandler {
     callback: (outil: OutilEdition) => void,
   ): void {
     this.surChangementOutil = callback;
+  }
+
+  public definirCallbackVitesseX3(callback: () => void): void {
+    this.surVitesseX3 = callback;
+  }
+
+  public definirCallbacksActionsReseau(callbacks: {
+    readonly surPoseRoute?: (indexPasContinu: number) => void;
+    readonly surSuppressionRoute?: () => void;
+    readonly surPoseEquipement?: () => void;
+    readonly surActionGomme?: () => void;
+  }): void {
+    this.surPoseRoute = callbacks.surPoseRoute;
+    this.surSuppressionRoute = callbacks.surSuppressionRoute;
+    this.surPoseEquipement = callbacks.surPoseEquipement;
+    this.surActionGomme = callbacks.surActionGomme;
+  }
+
+  private aGesteActifEnCours(): boolean {
+    return (
+      this.enTrainDeTracer ||
+      this.enTrainDeGommer ||
+      this.enTrainDeGlisserRondPoint ||
+      this.enTrainDeGlisserFeu ||
+      this.enTrainDeGlisserAutorouteDepuisDock ||
+      this.enTrainDeTracerAutoroute ||
+      this.autorouteEnDeplacement !== null ||
+      this.batimentEnReorientation !== null ||
+      this.departAutoroute !== null ||
+      this.outilActif !== 'ROUTE'
+    );
   }
 
   public definirContextePartie(
@@ -466,6 +502,15 @@ export class InputHandler {
         }
         return;
       }
+      if (evenement.code === CONFIG_CONTROLES.toucheRetourEchap) {
+        evenement.preventDefault();
+        if (this.aGesteActifEnCours()) {
+          this.annulerGlissementVersRoute();
+        } else if (this.surBasculePause !== undefined) {
+          this.surBasculePause();
+        }
+        return;
+      }
       if (evenement.code === CONFIG_CONTROLES.touchePause) {
         evenement.preventDefault();
         if (this.surBasculePause !== undefined) {
@@ -491,6 +536,15 @@ export class InputHandler {
         }
         return;
       }
+      if (
+        evenement.code === CONFIG_CONTROLES.toucheVitesseX3 ||
+        evenement.code === CONFIG_CONTROLES.toucheVitesseX3Pave
+      ) {
+        if (this.surVitesseX3 !== undefined) {
+          this.surVitesseX3();
+        }
+        return;
+      }
       if (evenement.code === CONFIG_CONTROLES.toucheModeEdition) {
         this.basculerModeEdition();
         return;
@@ -500,8 +554,8 @@ export class InputHandler {
         return;
       }
 
-      if (evenement.code === CONFIG_CONTROLES.toucheOutilRondPoint) {
-        this.definirOutilActif('ROND_POINT');
+      if (evenement.code === CONFIG_CONTROLES.toucheOutilRouteR) {
+        this.definirOutilActif('ROUTE');
       } else if (evenement.code === CONFIG_CONTROLES.toucheOutilAutoroute) {
         this.definirOutilActif('AUTOROUTE');
       } else if (evenement.code === CONFIG_CONTROLES.toucheOutilGomme) {
@@ -545,6 +599,12 @@ export class InputHandler {
             this.grille.supprimerAutorouteParId(poigneeSuppression.idAutoroute)
           ) {
             this.surChangementReseau();
+            if (this.surSuppressionRoute !== undefined) {
+              this.surSuppressionRoute();
+            }
+            if (this.surActionGomme !== undefined) {
+              this.surActionGomme();
+            }
           }
           return;
         }
@@ -560,6 +620,12 @@ export class InputHandler {
           )
         ) {
           this.surChangementReseau();
+          if (this.surSuppressionRoute !== undefined) {
+            this.surSuppressionRoute();
+          }
+          if (this.surActionGomme !== undefined) {
+            this.surActionGomme();
+          }
         }
         return;
       }
@@ -731,6 +797,12 @@ export class InputHandler {
           )
         ) {
           this.surChangementReseau();
+          if (this.surSuppressionRoute !== undefined) {
+            this.surSuppressionRoute();
+          }
+          if (this.surActionGomme !== undefined) {
+            this.surActionGomme();
+          }
         }
       }
     });
@@ -761,6 +833,9 @@ export class InputHandler {
         this.rendu.definirApercuAutoroute(null);
         if (aDeplace) {
           this.surChangementReseau();
+          if (this.surPoseEquipement !== undefined) {
+            this.surPoseEquipement();
+          }
         }
         this.reinitialiserGestes();
         return;
@@ -803,6 +878,9 @@ export class InputHandler {
         );
         if (poseRondPointReussie) {
           this.surChangementReseau();
+          if (this.surPoseEquipement !== undefined) {
+            this.surPoseEquipement();
+          }
         }
         this.rendu.definirApercuRondPoint(null);
         this.reinitialiserGestes();
@@ -849,6 +927,9 @@ export class InputHandler {
         );
         if (poseFeuReussie) {
           this.surChangementReseau();
+          if (this.surPoseEquipement !== undefined) {
+            this.surPoseEquipement();
+          }
         }
         this.rendu.definirApercuFeu(null);
         this.reinitialiserGestes();
@@ -941,6 +1022,9 @@ export class InputHandler {
         );
         if (poseAutorouteReussie) {
           this.surChangementReseau();
+          if (this.surPoseEquipement !== undefined) {
+            this.surPoseEquipement();
+          }
         }
         this.departAutoroute = null;
         this.rendu.definirApercuAutoroute(null);
@@ -984,6 +1068,9 @@ export class InputHandler {
       this.historiqueTrace = [cellule];
       if (this.grille.placerRoute(cellule.x, cellule.y)) {
         this.surChangementReseau();
+        if (this.surPoseRoute !== undefined) {
+          this.surPoseRoute(0);
+        }
       }
       return;
     }
@@ -1081,6 +1168,9 @@ export class InputHandler {
       this.enTrainDeTracer = true;
       this.historiqueTrace = [cellule];
       this.surChangementReseau();
+      if (this.surPoseRoute !== undefined) {
+        this.surPoseRoute(0);
+      }
     }
   }
 
@@ -1132,6 +1222,9 @@ export class InputHandler {
           ) {
             this.historiqueTrace.pop();
             this.surChangementReseau();
+            if (this.surSuppressionRoute !== undefined) {
+              this.surSuppressionRoute();
+            }
           }
           return;
         }
@@ -1146,6 +1239,9 @@ export class InputHandler {
           this.grille.supprimerRouteOuInfrastructure(dernier.x, dernier.y);
         }
         this.surChangementReseau();
+        if (this.surSuppressionRoute !== undefined) {
+          this.surSuppressionRoute();
+        }
         return;
       }
     }
@@ -1166,7 +1262,12 @@ export class InputHandler {
         etaitEnOuvrageProvisoire &&
         !this.grille.aOuvrageProvisoireEnCours()
       ) {
+        if (this.surPoseEquipement !== undefined) {
+          this.surPoseEquipement();
+        }
         this.definirOutilActif('ROUTE');
+      } else if (this.surPoseRoute !== undefined) {
+        this.surPoseRoute(Math.max(0, this.historiqueTrace.length - 1));
       }
     }
   }
