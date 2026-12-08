@@ -114,6 +114,7 @@ export class PixiRenderer {
   private readonly calqueRondsPoints: Graphics;
   private readonly calqueBatiments: Graphics;
   private readonly calqueVoitures: Container;
+  private readonly calqueToitsMaisons: Graphics;
   private readonly calqueToitsUsines: Graphics;
   private readonly calqueDemandes: Graphics;
   private readonly calqueFeux: Graphics;
@@ -155,6 +156,7 @@ export class PixiRenderer {
     this.calqueRondsPoints = new Graphics();
     this.calqueBatiments = new Graphics();
     this.calqueVoitures = new Container();
+    this.calqueToitsMaisons = new Graphics();
     this.calqueToitsUsines = new Graphics();
     this.calqueDemandes = new Graphics();
     this.calqueFeux = new Graphics();
@@ -597,6 +599,7 @@ export class PixiRenderer {
     this.conteneurMonde.addChild(this.calqueRondsPoints);
     this.conteneurMonde.addChild(this.calqueBatiments);
     this.conteneurMonde.addChild(this.calqueVoitures);
+    this.conteneurMonde.addChild(this.calqueToitsMaisons);
     this.conteneurMonde.addChild(this.calqueToitsUsines);
     this.conteneurMonde.addChild(this.calqueDemandes);
     this.conteneurMonde.addChild(this.calqueFeux);
@@ -1593,6 +1596,7 @@ export class PixiRenderer {
     usines: readonly Usine[],
   ): void {
     this.calqueBatiments.clear();
+    this.calqueToitsMaisons.clear();
     this.calqueToitsUsines.clear();
     const demiCase = TAILLE_CASE_PX / CONFIG_RENDU.diviseurDemiCase;
 
@@ -1740,6 +1744,56 @@ export class PixiRenderer {
       alpha: CONFIG_RENDU_ENTITES.alphaOmbreEntite,
     });
 
+    const debutParvis = CONFIG_RENDU_ENTITES.debutParvisGaragePx;
+    const finParvis = CONFIG_RENDU_ENTITES.finParvisGaragePx;
+    const demiLargeurParvis = CONFIG_RENDU_ENTITES.demiLargeurParvisGaragePx;
+    const polyParvisGarage = this.projeterPolygoneLocal(
+      cx,
+      cy,
+      cosAngle,
+      sinAngle,
+      [
+        { x: debutParvis, y: -demiLargeurParvis },
+        { x: finParvis, y: -demiLargeurParvis },
+        { x: finParvis, y: demiLargeurParvis },
+        { x: debutParvis, y: demiLargeurParvis },
+      ],
+    );
+    this.calqueBatiments
+      .poly(polyParvisGarage)
+      .fill({ color: this.obtenirCouleurAsphalte() })
+      .stroke({
+        color: this.obtenirCouleurContourRoute(),
+        width: CONFIG_RENDU_ENTITES.epaisseurContourVoiturePx,
+        join: 'round',
+      });
+
+    const pSeparateurDebut = this.projeterPointLocal(
+      cx,
+      cy,
+      cosAngle,
+      sinAngle,
+      debutParvis,
+      0,
+    );
+    const pSeparateurFin = this.projeterPointLocal(
+      cx,
+      cy,
+      cosAngle,
+      sinAngle,
+      finParvis,
+      0,
+    );
+    this.calqueBatiments
+      .moveTo(pSeparateurDebut.x, pSeparateurDebut.y)
+      .lineTo(pSeparateurFin.x, pSeparateurFin.y)
+      .stroke({
+        color: CONFIG_RENDU_ENTITES.couleurMarquageParking,
+        width: CONFIG_RENDU_ENTITES.epaisseurLigneSeparationGaragePx,
+        alpha: CONFIG_RENDU_ENTITES.alphaLigneSeparationGarage,
+        cap: 'round',
+      });
+
     const polyCorps = this.projeterPolygoneLocal(
       cx,
       cy,
@@ -1747,7 +1801,7 @@ export class PixiRenderer {
       sinAngle,
       contourLocal,
     );
-    this.calqueBatiments
+    this.calqueToitsMaisons
       .poly(polyCorps)
       .fill({ color: palette.principal })
       .stroke({
@@ -1768,7 +1822,7 @@ export class PixiRenderer {
         { x: demiTaille, y: 0 },
       ],
     );
-    this.calqueBatiments.poly(polyPanClair).fill({ color: palette.clair });
+    this.calqueToitsMaisons.poly(polyPanClair).fill({ color: palette.clair });
 
     const polyPanFonce = this.projeterPolygoneLocal(
       cx,
@@ -1782,7 +1836,7 @@ export class PixiRenderer {
         { x: 0, y: demiTaille },
       ],
     );
-    this.calqueBatiments.poly(polyPanFonce).fill({ color: palette.fonce });
+    this.calqueToitsMaisons.poly(polyPanFonce).fill({ color: palette.fonce });
 
     const pArriereCentre = this.projeterPointLocal(
       cx,
@@ -1817,7 +1871,7 @@ export class PixiRenderer {
       demiTaille,
     );
 
-    this.calqueBatiments
+    this.calqueToitsMaisons
       .moveTo(pArriereCentre.x, pArriereCentre.y)
       .lineTo(pAvantCentre.x, pAvantCentre.y)
       .moveTo(pArriereHaut.x, pArriereHaut.y)
@@ -1845,7 +1899,7 @@ export class PixiRenderer {
         { x: lx0, y: ly0 + tailleLucarne },
       ],
     );
-    this.calqueBatiments
+    this.calqueToitsMaisons
       .poly(polyLucarne)
       .fill({ color: palette.principal })
       .stroke({
@@ -1854,7 +1908,7 @@ export class PixiRenderer {
         join: 'round',
       });
 
-    this.calqueBatiments.poly(polyCorps).stroke({
+    this.calqueToitsMaisons.poly(polyCorps).stroke({
       color: CONFIG_RENDU_ENTITES.couleurContourVectoriel,
       width: CONFIG_RENDU_ENTITES.epaisseurContourVectorielPx,
       join: 'round',
@@ -1862,7 +1916,7 @@ export class PixiRenderer {
 
     if (this.modeDaltonienActif) {
       this.dessinerSymboleDaltonien(
-        this.calqueBatiments,
+        this.calqueToitsMaisons,
         maison.couleur,
         cx,
         cy,
@@ -2566,14 +2620,29 @@ export class PixiRenderer {
       }
 
       gfx.visible = true;
+      if (voiture.estAuGarage()) {
+        const posGarage = voiture.maisonOrigine.obtenirPositionPlaceGarage(
+          voiture.indicePlaceGarage,
+        );
+        const angleGarage = voiture.maisonOrigine.obtenirAngleSortie();
+        const px = posGarage.x * TAILLE_CASE_PX + demiCase;
+        const py = posGarage.y * TAILLE_CASE_PX + demiCase;
+        gfx.position.set(px, py);
+        gfx.rotation = angleGarage;
+        continue;
+      }
+
       let decalageX = 0;
       let decalageY = 0;
 
-      if (voiture.estSurVoieRoutiere() && !voiture.surAutoroute) {
+      const facteurDeport = voiture.obtenirFacteurDeportVoieDroite();
+      if (facteurDeport > 0) {
         const droiteX = -Math.sin(voiture.angleActuel);
         const droiteY = Math.cos(voiture.angleActuel);
-        decalageX = droiteX * CONFIG_ROUTES.decalageVoieDroitePx;
-        decalageY = droiteY * CONFIG_ROUTES.decalageVoieDroitePx;
+        decalageX =
+          droiteX * CONFIG_ROUTES.decalageVoieDroitePx * facteurDeport;
+        decalageY =
+          droiteY * CONFIG_ROUTES.decalageVoieDroitePx * facteurDeport;
       }
 
       const px = voiture.x * TAILLE_CASE_PX + demiCase + decalageX;

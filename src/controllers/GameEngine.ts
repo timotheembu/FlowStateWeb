@@ -112,6 +112,9 @@ export class GameEngine {
   private zoneVisibleActuelleCases: number;
   private chronoSpawnSec: number;
   private intervalleSpawnActuelSec: number;
+  private tempsSimulationEcouleSec: number;
+  private tempsDerniereMaison: number;
+  private fileMaisonsEnAttente: CouleurReseau[];
   private indiceCouleurSuivante: number;
   private compteurEntites: number;
   private compteurOrdreUsines: number;
@@ -161,6 +164,9 @@ export class GameEngine {
     this.intervalleSpawnActuelSec =
       CONFIG_PROGRESSION.intervalleSpawnInitialSec *
       this.obtenirFacteurIntervalleSpawnCarte();
+    this.tempsSimulationEcouleSec = 0;
+    this.tempsDerniereMaison = -CONFIG_PROGRESSION.delaiMinEntreDeuxMaisonsSec;
+    this.fileMaisonsEnAttente = [];
     this.indiceCouleurSuivante = 0;
     this.compteurEntites = 0;
     this.compteurOrdreUsines = 0;
@@ -419,6 +425,9 @@ export class GameEngine {
       (CONFIG_PROGRESSION.intervalleSpawnInitialSec *
         this.obtenirFacteurIntervalleSpawnCarte()) /
       this.obtenirFacteurCadenceActuel();
+    this.tempsSimulationEcouleSec = 0;
+    this.tempsDerniereMaison = -CONFIG_PROGRESSION.delaiMinEntreDeuxMaisonsSec;
+    this.fileMaisonsEnAttente = [];
     this.indiceCouleurSuivante = 0;
     this.compteurEntites = 0;
     this.compteurOrdreUsines = 0;
@@ -487,6 +496,7 @@ export class GameEngine {
     }
 
     const dtEffectif = dtSecondes * this.vitesseSimulation;
+    this.tempsSimulationEcouleSec += dtEffectif;
     const dureeJour = this.obtenirDureeJourActuelleSec();
     const frequenceBonus = this.obtenirFrequenceBonusActuelleSemaines();
     const facteurCadence = this.obtenirFacteurCadenceActuel();
@@ -521,6 +531,8 @@ export class GameEngine {
         }
       }
     }
+
+    this.traiterFileMaisonsEnAttente();
 
     this.chronoSpawnSec += dtEffectif;
     if (this.chronoSpawnSec >= this.intervalleSpawnActuelSec) {
@@ -611,7 +623,7 @@ export class GameEngine {
     this.assignerTrajetsDisponibles();
 
     for (const voiture of this.voitures) {
-      voiture.mettreAJour(dtEffectif, this.grille);
+      voiture.mettreAJour(dtEffectif, this.grille, this.voitures);
     }
 
     const casesOccupees = new Set<string>();
@@ -980,13 +992,14 @@ export class GameEngine {
     }
 
     if (
+      this.fileMaisonsEnAttente.length === 0 &&
       this.maisons.length < CONFIG_PROGRESSION.nbMaxMaisons &&
       this.usines.length > 0
     ) {
       const couleurMaison = this.choisirCouleurMaisonEquilibree();
       if (
         couleurMaison !== null &&
-        this.faireApparaitreMaisonPourCouleur(couleurMaison)
+        this.planifierOuFaireApparaitreMaison(couleurMaison)
       ) {
         this.callbacks.surMiseAJourReseau();
         return;
@@ -1140,7 +1153,7 @@ export class GameEngine {
         (extension.hauteurExt - 1) / CONFIG_RENDU.diviseurDemiCase,
       couleur,
     );
-    this.faireApparaitreMaisonPourCouleur(couleur);
+    this.planifierOuFaireApparaitreMaison(couleur);
     return true;
   }
 
@@ -1241,12 +1254,78 @@ export class GameEngine {
     }
 
     for (let i = 0; i < nbMaisonsAssociees; i += 1) {
-      this.faireApparaitreMaisonPourCouleur(couleur);
+      this.planifierOuFaireApparaitreMaison(couleur);
     }
     return true;
   }
 
+  private peutFaireApparaitreMaisonMaintenant(): boolean {
+    return (
+      this.tempsSimulationEcouleSec - this.tempsDerniereMaison >=
+      CONFIG_PROGRESSION.delaiMinEntreDeuxMaisonsSec
+    );
+  }
+
+  private compterMaisonsEnAttenteParCouleur(couleur: CouleurReseau): number {
+    let total = 0;
+    for (const c of this.fileMaisonsEnAttente) {
+      if (c === couleur) {
+        total += 1;
+      }
+    }
+    return total;
+  }
+
+  private peutPlanifierMaisonPourCouleur(couleur: CouleurReseau): boolean {
+    if (
+      this.maisons.length + this.fileMaisonsEnAttente.length >=
+      CONFIG_PROGRESSION.nbMaxMaisons
+    ) {
+      return false;
+    }
+    const quotaMax = this.calculerQuotaMaisonsPourCouleur(couleur);
+    const totalPrevus =
+      this.compterMaisonsParCouleur(couleur) +
+      this.compterMaisonsEnAttenteParCouleur(couleur);
+    return totalPrevus < quotaMax;
+  }
+
+  private planifierOuFaireApparaitreMaison(couleur: CouleurReseau): boolean {
+    if (
+      this.fileMaisonsEnAttente.length === 0 &&
+      this.peutFaireApparaitreMaisonMaintenant()
+    ) {
+      return this.faireApparaitreMaisonPourCouleur(couleur);
+    }
+    if (!this.peutPlanifierMaisonPourCouleur(couleur)) {
+      return false;
+    }
+    this.fileMaisonsEnAttente.push(couleur);
+    return true;
+  }
+
+  private traiterFileMaisonsEnAttente(): void {
+    while (
+      this.fileMaisonsEnAttente.length > 0 &&
+      this.peutFaireApparaitreMaisonMaintenant()
+    ) {
+      const couleur = this.fileMaisonsEnAttente.shift();
+      if (couleur === undefined) {
+        break;
+      }
+      if (this.faireApparaitreMaisonPourCouleur(couleur)) {
+        this.mettreAJourZoneJouable(false);
+        this.notifierCadrageCamera();
+        this.callbacks.surMiseAJourReseau();
+        return;
+      }
+    }
+  }
+
   private faireApparaitreMaisonPourCouleur(couleur: CouleurReseau): boolean {
+    if (!this.peutFaireApparaitreMaisonMaintenant()) {
+      return false;
+    }
     if (!this.peutAjouterMaisonPourCouleur(couleur)) {
       return false;
     }
@@ -1294,6 +1373,7 @@ export class GameEngine {
     );
     this.maisons.push(maison);
     this.voitures.push(...maison.voitures);
+    this.tempsDerniereMaison = this.tempsSimulationEcouleSec;
     this.ajouterOndeApparition(posMaison.x, posMaison.y, couleur);
     return true;
   }

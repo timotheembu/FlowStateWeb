@@ -1000,6 +1000,7 @@ export const HAUTEUR_DOUBLE_USINE_CASES = 2;
 export const PROBABILITE_DOUBLE_USINE = 0.15;
 export const DELAI_MIN_DOUBLE_USINE_JOURS = 10;
 export const PROBABILITE_ACTIVATION_DOUBLE_USINE = 0.35;
+export const DELAI_MIN_ENTRE_DEUX_MAISONS = 3.5;
 export const INTERVALLE_SPAWN_INITIAL = 34.0;
 export const ZONE_VISIBLE_INITIALE = 9;
 export const RAYON_SPAWN_INITIAL = 3;
@@ -1121,6 +1122,7 @@ export const CONFIG_PROGRESSION = {
   seuilSemaineEvolutionUsine: SEMAINE_MIN_EVOLUTION_USINE,
   probabiliteEvolutionUsine: PROBABILITE_EVOLUTION_USINE,
   bonusQuotaMaisonsUsineNiv2: BONUS_QUOTA_MAISONS_USINE_NIV2,
+  delaiMinEntreDeuxMaisonsSec: DELAI_MIN_ENTRE_DEUX_MAISONS,
 } as const;
 
 export const BONUS_PRIORITAIRES_TRAFIC: readonly TypeBonusHebdomadaire[] = [
@@ -1433,6 +1435,12 @@ export const FACTEUR_VITESSE_FEU_VERT = 0.95;
 export const ACCELERATION_VOITURE = 4.2;
 export const DECELERATION_VOITURE = 8.5;
 export const VITESSE_ROTATION_ANGLE = 11.0;
+export const DISTANCE_SUIVI_MIN_VOITURE = 20;
+export const DISTANCE_ANTICIPATION_FREINAGE = 48;
+export const LARGEUR_BANDE_SUIVI = 11;
+export const SEUIL_ALIGNEMENT_SUIVI = 0.88;
+export const DECALAGE_LONGITUDINAL_GARAGE_MAISON_PX = 12.5;
+export const DECALAGE_LATERAL_GARAGE_MAISON_PX = 5.4;
 export const RAYON_COURBURE_VIRAGE_CASES = 0.34;
 export const NB_SOUS_SEGMENTS_VIRAGE = 4;
 export const SEUIL_ANGLE_VIRAGE_LISSAGE_RAD = 0.25;
@@ -1444,6 +1452,15 @@ export const CONFIG_ENTITES = {
   accelerationVoiture: ACCELERATION_VOITURE,
   decelerationVoiture: DECELERATION_VOITURE,
   vitesseRotationAngle: VITESSE_ROTATION_ANGLE,
+  distanceSuiviMinCases: DISTANCE_SUIVI_MIN_VOITURE / TAILLE_CASE_PX,
+  distanceAnticipationFreinageCases:
+    DISTANCE_ANTICIPATION_FREINAGE / TAILLE_CASE_PX,
+  largeurBandeSuiviCases: LARGEUR_BANDE_SUIVI / TAILLE_CASE_PX,
+  seuilAlignementSuivi: SEUIL_ALIGNEMENT_SUIVI,
+  decalageLongitudinalGarageMaisonCases:
+    DECALAGE_LONGITUDINAL_GARAGE_MAISON_PX / TAILLE_CASE_PX,
+  decalageLateralGarageMaisonCases:
+    DECALAGE_LATERAL_GARAGE_MAISON_PX / TAILLE_CASE_PX,
   rayonCourbureVirageCases: RAYON_COURBURE_VIRAGE_CASES,
   nbSousSegmentsVirage: NB_SOUS_SEGMENTS_VIRAGE,
   seuilAngleVirageLissageRad: SEUIL_ANGLE_VIRAGE_LISSAGE_RAD,
@@ -1532,6 +1549,11 @@ export const CONFIG_RENDU_ENTITES = {
   couleurCorpsMaison: COULEUR_FOND_PRINCIPAL,
   tailleLucarneMaisonPx: 5,
   decalageLucarneMaisonPx: 4.5,
+  debutParvisGaragePx: 6,
+  finParvisGaragePx: 21,
+  demiLargeurParvisGaragePx: 11.5,
+  epaisseurLigneSeparationGaragePx: 1.4,
+  alphaLigneSeparationGarage: 0.72,
   margeExterieureUsinePx: 3,
   ecartToitsDoubleUsinePx: 6,
   largeurUsinePx: LARGEUR_USINE_CASES * TAILLE_CASE_PX - 6,
